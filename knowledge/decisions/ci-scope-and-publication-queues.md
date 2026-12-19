@@ -9,6 +9,8 @@ code_refs:
   - .github/workflows/registry-mirror.yml
   - scripts/ci_scope.py
   - scripts/test_ci_scope.py
+  - scripts/race_ci.py
+  - scripts/test_race_ci.py
   - scripts/workflow-contract.test.mjs
 sources:
   - title: GitHub required status check behavior
@@ -28,7 +30,9 @@ sources:
   or unavailable comparison retains full PR checks.
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
   checks, publication contracts and the established merge-group policy.
-  Main push CI retains full coverage for exact-commit publication qualification.
+  Partition the long services race package on PRs from its compiled test inventory.
+  Run the remaining race packages in parallel. Main retains the original unsharded
+  race command for exact-commit publication qualification.
 - Mirror followers that cannot write use run-specific concurrency groups.
   Every eligible mirror run still shares the non-cancelling publication lock.
 

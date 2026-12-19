@@ -486,3 +486,13 @@ test('registry mirror deploy serialization matches its mutating job eligibility'
   assert.equal(concurrency, writer + " && 'pages-deploy' || format('registry-mirror-skip-{0}', github.run_id)");
   assert.match(source, /cancel-in-progress: false\n  queue: max/);
 });
+
+test('PR race lanes share one aggregate dependency and main keeps the full lane', () => {
+  const source = read('ci.yml');
+  const race = jobSection(source, 'test-race');
+  const gate = jobSection(source, 'merge-queue-gate');
+  assert.match(race, /fail-fast: false/);
+  assert.match(race, /fromJSON\(github\.event_name == 'pull_request' && '\["packages","services-1","services-2"\]' \|\| '\["full"\]'\)/);
+  assert.match(race, /run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
+  assert.match(gate, /^      - test-race$/m);
+});
