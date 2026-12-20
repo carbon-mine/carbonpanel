@@ -146,7 +146,7 @@ try {
   const workspace = page.getByTestId("showcase-studio-workspace");
   await workspace.getByRole("button", { name: "Check Updates", exact: true }).click();
   const badge = workspace.getByText("Update Ready", { exact: true });
-  await badge.waitFor();
+  await badge.waitFor({ state: "attached" });
   await workspace.getByRole("button", { name: "Updates (1)", exact: true }).waitFor();
   await page.screenshot({ path: resolve(out, "01-update-available.png") });
 
@@ -163,7 +163,7 @@ try {
   const firstSaved = await readPack();
   assert.equal(firstSaved.name, seedName + " edited");
   assert.equal(firstSaved.mod_loader, "fabric", "first request captured the old loader");
-  await badge.waitFor();
+  await badge.waitFor({ state: "attached" });
   const [secondReply] = await Promise.all([
     page.waitForResponse((response) => isPut(response.request())),
     save.click(),
@@ -171,7 +171,7 @@ try {
   assert.equal(secondReply.status(), 200);
   assert.equal(secondReply.request().postDataJSON().mod_loader, "neoforge");
   await save.waitFor();
-  await badge.waitFor({ state: "hidden" });
+  await badge.waitFor({ state: "detached" });
   await workspace.getByRole("button", { name: "Updates (0)", exact: true }).waitFor();
   assert.equal(puts, 2, "exactly two settings writes reached the fixture");
   const runtimeSaved = await readPack();
