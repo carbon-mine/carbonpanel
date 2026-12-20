@@ -114,3 +114,6 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - name: Verify changelog H1, release banner and deep-path switcher in Chromium
         run: python3 scripts/changelog_browser_check.py
+      - name: Verify version switching under loopback restrictive CSP
+        if: github.event_name == 'pull_request'
+        run: python3 -B scripts/verify_local_csp_switcher.py --checkout . --site .website-build/site
