@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: MPL-2.0
+name: OSS-569 SQLite fixture screen 1221
+
+on:
+  push:
+    branches:
+      - codex/oss569-sqlite-fixture-proof-1221
+
+permissions:
+  contents: read
+
+jobs:
+  paired-screen:
+    name: Same-runner services SQLite race screen
+    if: github.repository == 'carbon-mine/carbonpanel' && github.event_name == 'push' && github.ref == 'refs/heads/codex/oss569-sqlite-fixture-proof-1221'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BASELINE_SHA: 68e495cfaa163f42a1e5c19e1a10aff776b992bb
+      CANDIDATE_SHA: 54954e5a87510d080397b5c1928db5a557b87ba3
+    steps:
+      - name: Check out the protected baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 68e495cfaa163f42a1e5c19e1a10aff776b992bb
+          path: baseline
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check out the reviewed fixture candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 54954e5a87510d080397b5c1928db5a557b87ba3
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install the pinned Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Verify scope, warm both sources, and measure four processes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "$BASELINE_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C candidate show -s --format=%P HEAD)" = "$BASELINE_SHA"
+          test "$(git -C candidate diff --numstat "$BASELINE_SHA" HEAD)" = $'0\t3\tinternal/rpc/services/node_test.go'
+          git -C candidate diff --check "$BASELINE_SHA" HEAD
+          cmp baseline/go.mod candidate/go.mod
+          cmp baseline/go.sum candidate/go.sum
+          for tree in baseline candidate; do
+            test -z "$(git -C "$tree" status --porcelain --untracked-files=all)"
+            mkdir -p "$tree/web/carbon-panel/build"
+            touch "$tree/web/carbon-panel/build/.gitkeep"
+          done
+
+          export GOTOOLCHAIN=local CGO_ENABLED=1
+          unset CARBONPANEL_TEST_WORLD_DOCKER CARBON_OSS388_E2E_DOCKER
+          test "$(go env GOVERSION)" = go1.26.12
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
+          test -z "$(go env GOFLAGS)"
+          go version
+          cc --version | sed -n '1p'
+          nproc
+          printf 'run=%s attempt=%s workflow_commit=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          printf 'baseline=%s candidate=%s\n' "$BASELINE_SHA" "$CANDIDATE_SHA"
+
+          proof_dir=$(mktemp -d "$RUNNER_TEMP/oss569-sqlite-proof.XXXXXX")
+          export GOCACHE="$proof_dir/go-build"
+          export GOMODCACHE="$proof_dir/go-mod"
+          mkdir -p "$GOCACHE" "$GOMODCACHE"
+          (cd baseline; timeout 10m python3 scripts/go_mod_download.py)
+
+          for tree in baseline candidate; do
+            (cd "$tree"
+             /usr/bin/time -f 'wall=%e user=%U sys=%S maxrss_kib=%M' \
+               -o "$proof_dir/$tree-warm.time" \
+               go test -race -count=1 -timeout=35m -list . ./internal/rpc/services \
+               >"$proof_dir/$tree-raw.inventory")
+            awk '/^(Test|Fuzz|Example)[[:alnum:]_]+$/{print}' "$proof_dir/$tree-raw.inventory" \
+              | LC_ALL=C sort >"$proof_dir/$tree.inventory"
+            test -s "$proof_dir/$tree.inventory"
+            test -z "$(uniq -d "$proof_dir/$tree.inventory")"
+            printf '%s warm/list ' "$tree"
+            cat "$proof_dir/$tree-warm.time"
+          done
+          cmp "$proof_dir/baseline.inventory" "$proof_dir/candidate.inventory"
+          printf 'Identical inventory with %s runnable names per revision\n' "$(wc -l < "$proof_dir/baseline.inventory")"
+          sha256sum "$proof_dir/baseline.inventory" "$proof_dir/candidate.inventory"
+
+          screen='^TestNodeService_(CreateAndGetNode|ListNodes|UpdateNode|StorageRoots|DeleteNode)$'
+          measure() (
+            tree=$1
+            sample=$2
+            cd "$GITHUB_WORKSPACE/$tree"
+            if ! /usr/bin/time -f 'wall=%e user=%U sys=%S maxrss_kib=%M' \
+              -o "$proof_dir/$sample.time" \
+              timeout --kill-after=20s 3m \
+              go test -race -count=1 -timeout=35m -json -run "$screen" ./internal/rpc/services \
+              >"$proof_dir/$sample.jsonl" 2>"$proof_dir/$sample.stderr"; then
+              printf 'Screen failed: %s\n' "$sample" >&2
+              tail -n 30 "$proof_dir/$sample.jsonl" >&2
+              tail -n 12 "$proof_dir/$sample.stderr" >&2
+              exit 1
+            fi
+          )
+          measure baseline screen-a1
+          measure candidate screen-b1
+          measure candidate screen-b2
+          measure baseline screen-a2
+
+          python3 - "$proof_dir" <<'PY'
+          import json
+          import math
+          import sys
+          from collections import Counter
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          package = 'github.com/athNdev/carbon-panel/internal/rpc/services'
+          names = {
+              'TestNodeService_CreateAndGetNode',
+              'TestNodeService_ListNodes',
+              'TestNodeService_UpdateNode',
+              'TestNodeService_StorageRoots',
+              'TestNodeService_DeleteNode',
+          }
+          samples = ('screen-a1', 'screen-b1', 'screen-b2', 'screen-a2')
+          reference_outcomes = None
+          timings = {}
+          inventory_count = len((root / 'baseline.inventory').read_text().splitlines())
+
+          for sample in samples:
+              events = [json.loads(line) for line in (root / f'{sample}.jsonl').read_text().splitlines()]
+              if any(event['Action'] in {'fail', 'build-fail'} or
+                     'WARNING: DATA RACE' in event.get('Output', '') for event in events):
+                  raise SystemExit(f'{sample}: failed Go event or race report')
+              terminal = [event for event in events if event.get('Package') == package
+                          and event['Action'] in {'pass', 'skip'}]
+              passes = [event for event in terminal if 'Test' not in event and event['Action'] == 'pass']
+              if len(passes) != 1:
+                  raise SystemExit(f'{sample}: expected exactly one successful package process')
+              elapsed = passes[0].get('Elapsed')
+              if not isinstance(elapsed, (int, float)) or not math.isfinite(elapsed) or elapsed <= 0:
+                  raise SystemExit(f'{sample}: invalid package elapsed')
+              outcomes = Counter((event['Test'], event['Action']) for event in terminal if 'Test' in event)
+              expected = Counter((name, 'pass') for name in names)
+              top_level = Counter({key: count for key, count in outcomes.items() if '/' not in key[0]})
+              if top_level != expected:
+                  raise SystemExit(f'{sample}: unexpected top-level outcomes {top_level}')
+              if reference_outcomes is None:
+                  reference_outcomes = outcomes
+              elif outcomes != reference_outcomes:
+                  raise SystemExit(f'{sample}: test and subtest terminal outcomes changed')
+              timings[sample] = elapsed
+              print('SQLITE_RACE_SAMPLE ' + json.dumps({
+                  'sample': sample,
+                  'package_seconds': elapsed,
+                  'process_resources': (root / f'{sample}.time').read_text().strip(),
+                  'test_outcomes': sorted([test, action, total] for (test, action), total in outcomes.items()),
+              }, sort_keys=True))
+
+          pairs = [
+              [a, b, round(timings[a] - timings[b], 3),
+               round(100 * (timings[a] - timings[b]) / timings[a], 2)]
+              for a, b in (('screen-a1', 'screen-b1'), ('screen-a2', 'screen-b2'))
+          ]
+          print('SQLITE_RACE_SCREEN ' + json.dumps({
+              'inventory_parity': True,
+              'inventory_names': inventory_count,
+              'test_outcome_parity': True,
+              'pairs_baseline_candidate_seconds_percent': pairs,
+          }, sort_keys=True))
+          PY
