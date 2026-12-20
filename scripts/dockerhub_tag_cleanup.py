@@ -183,21 +183,28 @@ def ensure_preserved_present(tags):
     return present
 
 
+def require_tag_digest(name, item):
+    digest = item.get("digest")
+    if not isinstance(digest, str) or not release_contract.valid_digest(digest):
+        raise CleanupError("missing or invalid digest metadata for tag: " + name)
+    return digest
+
+
 def preserved_tag_digests(present):
     """Map a manifest digest to the preserved tag names that own it.
 
     The protected set includes the channel aliases checked by
     ensure_preserved_bound and every exact product version protected by the
     version guard. Any other tag sharing one of these digests is an alias of
-    live published bytes, not surplus.
+    live published bytes, not surplus. Missing protected metadata prevents
+    the planner from proving that any allowlisted candidate is independent.
     """
     owners = {}
     for name, item in present.items():
         if not release_contract.protected_dockerhub_tag(name):
             continue
-        digest = item.get("digest")
-        if isinstance(digest, str) and digest:
-            owners.setdefault(digest, set()).add(name)
+        digest = require_tag_digest(name, item)
+        owners.setdefault(digest, set()).add(name)
     return {digest: sorted(names) for digest, names in owners.items()}
 
 
@@ -217,7 +224,7 @@ def plan_cleanup(tags, allowed_tags):
     unknown = [tag for tag in allowed if tag not in present]
     if unknown:
         raise CleanupError("allowlisted tags are not present in the repository: " + ", ".join(unknown))
-    protected_digests = preserved_tag_digests(present)
+    protected_digests = preserved_tag_digests(present) if allowed else {}
     deletable = []
     blocked = []
     skipped_preserved = []
@@ -227,8 +234,8 @@ def plan_cleanup(tags, allowed_tags):
             skipped_preserved.append(name)
             continue
         if name in allowed:
-            digest = present[name].get("digest")
-            owners = protected_digests.get(digest) if isinstance(digest, str) and digest else None
+            digest = require_tag_digest(name, present[name])
+            owners = protected_digests.get(digest)
             if owners:
                 blocked.append({
                     "tag": name,

@@ -108,6 +108,35 @@ class PlanTests(unittest.TestCase):
         }])
         self.assertTrue(plan["noop"])
 
+    def test_allowlisted_plan_refuses_incomplete_protected_history(self):
+        shared = "sha256:" + "9" * 64
+        aliases = [{"name": "2.2", "digest": shared},
+                   {"name": "build-2026-01-01", "digest": OTHER_DIGEST}]
+        for metadata in ({}, {"digest": None}, {"digest": ""}, {"digest": 123},
+                         {"digest": "sha256:short"}):
+            history = {"name": "2.2.0", **metadata}
+            tags = BASE_TAGS + [history] + aliases
+            with self.subTest(metadata=metadata):
+                with self.assertRaisesRegex(cleanup.CleanupError, r"digest metadata.*2\.2\.0"):
+                    cleanup.plan_cleanup(tags, ["build-2026-01-01", "2.2"])
+                with self.assertRaisesRegex(cleanup.CleanupError, "preserved tag cannot be deleted"):
+                    cleanup.plan_cleanup(tags, ["2.2.0"])
+                inventory = cleanup.plan_cleanup(tags, [])
+                self.assertIn("2.2.0", inventory["preserved"])
+                self.assertTrue(inventory["noop"])
+
+        plan = cleanup.plan_cleanup(BASE_TAGS + [{"name": "2.2.0", "digest": shared}] + aliases,
+                                    ["2.2"])
+        self.assertEqual(plan["delete"], [])
+        self.assertEqual(plan["blocked"][0]["preserved_tags"], ["2.2.0"])
+
+    def test_allowlisted_plan_refuses_incomplete_candidate_digest(self):
+        for metadata in ({}, {"digest": None}, {"digest": "sha256:short"}):
+            tags = BASE_TAGS + [{"name": "minor-legacy", **metadata}]
+            with self.subTest(metadata=metadata):
+                with self.assertRaisesRegex(cleanup.CleanupError, "digest metadata.*minor-legacy"):
+                    cleanup.plan_cleanup(tags, ["sha-deadbeef", "minor-legacy"])
+
     def test_unique_digest_surplus_tag_remains_deletable(self):
         tags = BASE_TAGS + [{"name": "build-2026-01-01", "digest": "sha256:" + "7" * 64}]
         plan = cleanup.plan_cleanup(tags, ["build-2026-01-01"])
