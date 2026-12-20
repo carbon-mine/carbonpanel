@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: MPL-2.0
+name: OSS-569 SQLite fixture full pair 1221
+
+on:
+  push:
+    branches:
+      - codex/oss569-sqlite-fixture-proof-1221
+
+permissions:
+  contents: read
+
+jobs:
+  full-pair:
+    name: Same-runner full services race pair
+    if: github.repository == 'carbon-mine/carbonpanel' && github.event_name == 'push' && github.ref == 'refs/heads/codex/oss569-sqlite-fixture-proof-1221'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BASELINE_SHA: 68e495cfaa163f42a1e5c19e1a10aff776b992bb
+      CANDIDATE_SHA: 54954e5a87510d080397b5c1928db5a557b87ba3
+    steps:
+      - name: Check out the protected baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 68e495cfaa163f42a1e5c19e1a10aff776b992bb
+          path: baseline
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check out the reviewed fixture candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 54954e5a87510d080397b5c1928db5a557b87ba3
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install the pinned Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Verify scope and run the full services pair
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "$BASELINE_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C candidate show -s --format=%P HEAD)" = "$BASELINE_SHA"
+          test "$(git -C candidate diff --numstat "$BASELINE_SHA" HEAD)" = $'0\t3\tinternal/rpc/services/node_test.go'
+          git -C candidate diff --check "$BASELINE_SHA" HEAD
+          cmp baseline/go.mod candidate/go.mod
+          cmp baseline/go.sum candidate/go.sum
+          for tree in baseline candidate; do
+            test -z "$(git -C "$tree" status --porcelain --untracked-files=all)"
+            mkdir -p "$tree/web/carbon-panel/build"
+            touch "$tree/web/carbon-panel/build/.gitkeep"
+          done
+
+          export GOTOOLCHAIN=local CGO_ENABLED=1
+          unset CARBONPANEL_TEST_WORLD_DOCKER CARBON_OSS388_E2E_DOCKER
+          test "$(go env GOVERSION)" = go1.26.12
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/amd64
+          test -z "$(go env GOFLAGS)"
+          go version
+          cc --version | sed -n '1p'
+          nproc
+          printf 'run=%s attempt=%s workflow_commit=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          printf 'baseline=%s candidate=%s\n' "$BASELINE_SHA" "$CANDIDATE_SHA"
+
+          proof_dir=$(mktemp -d "$RUNNER_TEMP/oss569-sqlite-full.XXXXXX")
+          export GOCACHE="$proof_dir/go-build"
+          export GOMODCACHE="$proof_dir/go-mod"
+          mkdir -p "$GOCACHE" "$GOMODCACHE"
+          (cd baseline; timeout 10m python3 scripts/go_mod_download.py)
+
+          for tree in baseline candidate; do
+            (cd "$tree"
+             /usr/bin/time -f 'wall=%e user=%U sys=%S maxrss_kib=%M' \
+               -o "$proof_dir/$tree-warm.time" \
+               go test -race -count=1 -timeout=35m -list . ./internal/rpc/services \
+               >"$proof_dir/$tree-raw.inventory")
+            awk '/^(Test|Fuzz|Example)[[:alnum:]_]+$/{print}' "$proof_dir/$tree-raw.inventory" \
+              | LC_ALL=C sort >"$proof_dir/$tree.inventory"
+            test -s "$proof_dir/$tree.inventory"
+            test -z "$(uniq -d "$proof_dir/$tree.inventory")"
+            printf '%s warm/list ' "$tree"
+            cat "$proof_dir/$tree-warm.time"
+          done
+          cmp "$proof_dir/baseline.inventory" "$proof_dir/candidate.inventory"
+          printf 'Identical inventory with %s runnable names per revision\n' "$(wc -l < "$proof_dir/baseline.inventory")"
+          sha256sum "$proof_dir/baseline.inventory" "$proof_dir/candidate.inventory"
+
+          test "$(wc -l < "$proof_dir/baseline.inventory")" -eq 683
+          printf '%s  %s\n' \
+            3685d80446e6f80e1f3e1e7fe5a7d50ae53633168aab5f4f4f2da4cb001900c7 \
+            "$proof_dir/baseline.inventory" | sha256sum --check
+
+          measure() (
+            tree=$1
+            cd "$GITHUB_WORKSPACE/$tree"
+            printf 'Starting full services race process: %s\n' "$tree"
+            if ! /usr/bin/time -f 'wall=%e user=%U sys=%S maxrss_kib=%M' \
+              -o "$proof_dir/$tree.time" \
+              timeout --signal=KILL 38m \
+              go test -race -count=1 -timeout=35m -json ./internal/rpc/services \
+              >"$proof_dir/$tree.jsonl" 2>"$proof_dir/$tree.stderr"; then
+              printf 'Full services race failed: %s\n' "$tree" >&2
+              tail -n 35 "$proof_dir/$tree.jsonl" >&2
+              tail -n 15 "$proof_dir/$tree.stderr" >&2
+              cat "$proof_dir/$tree.time" >&2
+              exit 1
+            fi
+            printf 'Finished full services race process: %s\n' "$tree"
+            cat "$proof_dir/$tree.time"
+          )
+          measure baseline
+          measure candidate
+
+          python3 - "$proof_dir" <<'PY'
+          import hashlib
+          import json
+          import math
+          import sys
+          from collections import Counter
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          package = 'github.com/athNdev/carbon-panel/internal/rpc/services'
+          inventory_text = (root / 'baseline.inventory').read_bytes()
+          inventory = set(inventory_text.decode().splitlines())
+          terminal_actions = {'pass', 'skip', 'fail'}
+
+          def read_result(tree):
+              package_terminal = []
+              test_terminals = Counter()
+              with (root / f'{tree}.jsonl').open(encoding='utf-8') as stream:
+                  for line in stream:
+                      event = json.loads(line)
+                      action = event['Action']
+                      if action in {'fail', 'build-fail'} or 'WARNING: DATA RACE' in event.get('Output', ''):
+                          raise ValueError(f'{tree}: Go failure or race report')
+                      if event.get('Package') != package or action not in terminal_actions:
+                          continue
+                      if 'Test' in event:
+                          test_terminals[(event['Test'], action)] += 1
+                      else:
+                          package_terminal.append(event)
+
+              if len(package_terminal) != 1 or package_terminal[0]['Action'] != 'pass':
+                  raise ValueError(f'{tree}: expected one package terminal pass')
+              elapsed = package_terminal[0].get('Elapsed')
+              if not isinstance(elapsed, (int, float)) or not math.isfinite(elapsed) or elapsed <= 0:
+                  raise ValueError(f'{tree}: invalid Go package elapsed')
+
+              top_level = Counter()
+              for (test, _), count in test_terminals.items():
+                  if '/' not in test:
+                      top_level[test] += count
+              if top_level != Counter(inventory):
+                  missing = sorted(inventory - set(top_level))
+                  unexpected = sorted(set(top_level) - inventory)
+                  repeated = sorted(test for test, count in top_level.items() if count != 1)
+                  raise ValueError(f'{tree}: wrong top-level inventory; missing={missing}, '
+                                   f'unexpected={unexpected}, repeated={repeated}')
+
+              outcomes = sorted([test, action, count] for (test, action), count in test_terminals.items())
+              encoded = json.dumps(outcomes, separators=(',', ':')).encode()
+              summary = {
+                  'revision': tree,
+                  'package_seconds': elapsed,
+                  'process_resources': (root / f'{tree}.time').read_text().strip(),
+                  'top_level_terminals': sum(top_level.values()),
+                  'pass_terminals_including_subtests': sum(count for _, action, count in outcomes if action == 'pass'),
+                  'skip_terminals_including_subtests': sum(count for _, action, count in outcomes if action == 'skip'),
+                  'test_outcomes_sha256': hashlib.sha256(encoded).hexdigest(),
+              }
+              print('SQLITE_RACE_FULL_SAMPLE ' + json.dumps(summary, sort_keys=True))
+              return elapsed, test_terminals
+
+          baseline_elapsed, baseline_outcomes = read_result('baseline')
+          candidate_elapsed, candidate_outcomes = read_result('candidate')
+          if baseline_outcomes != candidate_outcomes:
+              for label, difference in (('baseline_only', baseline_outcomes - candidate_outcomes),
+                                        ('candidate_only', candidate_outcomes - baseline_outcomes)):
+                  for (test, action), count in sorted(difference.items()):
+                      print('SQLITE_RACE_FULL_DIFFERENCE ' + json.dumps([label, test, action, count]))
+              raise SystemExit('Test or subtest outcomes differ; elapsed comparison is unqualified')
+
+          for (test, action), count in sorted(baseline_outcomes.items()):
+              print('SQLITE_RACE_FULL_OUTCOME ' + json.dumps([test, action, count]))
+          print('SQLITE_RACE_FULL_PAIR ' + json.dumps({
+              'inventory_names': len(inventory),
+              'inventory_sha256': hashlib.sha256(inventory_text).hexdigest(),
+              'test_outcome_parity': True,
+              'candidate_minus_baseline_seconds': round(candidate_elapsed - baseline_elapsed, 3),
+              'baseline_percent_reduction': round(100 * (baseline_elapsed - candidate_elapsed) / baseline_elapsed, 2),
+          }, sort_keys=True))
+          PY
