@@ -167,9 +167,16 @@ class CopyablePromptTests(unittest.TestCase):
             container["mcpServers"]["carbon-panel"]["env"]["CARBONPANEL_URL"],
             "http://carbon-panel:8080",
         )
-        docker_args = container["mcpServers"]["carbon-panel"]["args"]
-        self.assertIn("--network", docker_args)
-        self.assertEqual(docker_args[-1], "<VERIFIED_MCP_OCI_REFERENCE>")
+        self.assertEqual(
+            container["mcpServers"]["carbon-panel"]["args"],
+            [
+                "run", "-i", "--rm",
+                "--network", "<COMPOSE_NETWORK>",
+                "-e", "CARBONPANEL_URL",
+                "-e", "CARBONPANEL_TOKEN",
+                "<VERIFIED_MCP_OCI_REFERENCE>",
+            ],
+        )
         self.assertIn(
             "digest-pinned package listed in the MCP Registry after you verify an anonymous pull",
             " ".join(guide.split()),
