@@ -6,7 +6,7 @@ paste only redacted material.
 **Reviewed code head:** `7b6758b9edbdc6640b40b81ef5de510880bfa208` (main). **Validated:** 2026-12-10 (UTC).
 
 Editing this checklist? Run `node --test` on `scripts/manual-review/checklist-rot-guard.test.mjs`;
-it fails when a removed stale claim returns or a referenced path goes missing.
+it checks the named legacy phrasings and repository references, including the Teardown script.
 
 ## A. Shell and auth
 
@@ -22,7 +22,7 @@ it fails when a removed stale claim returns or a referenced path goes missing.
 | --- | --- | --- |
 | B1 | Tab through sidebar, server tabs, dialogs | Visible focus; focus trapped in dialogs; Escape closes |
 | B2 | Inspect dark-surface text and icon-only buttons | Readable contrast; icon buttons have accessible names |
-| B3 | Create server -> Step 3: Resources & Network -> Additional ports; resize to 390px; add an invalid row | Fields stack, errors are indexed and announced, nothing clips |
+| B3 | Create server -> Step 3: Resources & Network -> Additional Ports; resize to 390px; enter an invalid host port and focus its field with a screen reader | Fields stack without clipping. The error is associated with the numbered host-port field and can be read when that field has focus |
 | B4 | Resize 1280 / 1024 / 768 / 390 on dashboard and server detail | No horizontal page scroll; tables scroll in-container |
 
 ## C. Ownership and quarantine (PR #230)
@@ -43,7 +43,7 @@ it fails when a removed stale claim returns or a referenced path goes missing.
 | D2 | After recovery, start then stop the same server | No "operation ... requires completion" errors; both succeed |
 | D3 | `docker logs <A>` after a normal start | Journal completion is logged only on failure; no repeated recovery |
 
-_Section E removed 2026-12-10: the five known gaps it listed (MINE-294 through MINE-298) are fixed at the reviewed head; re-verify a symptom against the code before adding it back._
+_Section E was removed 2026-12-10. It listed five historical reports (MINE-294 through MINE-298). Re-verify any symptom in the reviewed build before adding it back._
 
 ## F. Docs (PR #226)
 

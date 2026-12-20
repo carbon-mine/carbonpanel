@@ -22,6 +22,7 @@ const checklist = readFileSync(join(root, 'scripts/manual-review/CHECKLIST.md'),
 // reviewer could re-report fixed work, so fail instead of letting the checklist
 // drift back to its pre-fix state. Update this list only with a fresh code walk.
 const CLOSED_CLAIMS = [
+  ['the red pip for non-error states', /\bred pip for non[- ]error states\b/i],
   // The header has been "Carbon Panel" with a brand mark and profile menu for
   // some time; the legacy badge is not a current surface.
   ['the "CARBON UI" header badge', /CARBON UI/i],
@@ -78,18 +79,24 @@ test('every checklist section maps to a real artifact', () => {
   }
 });
 
-// Pull file-ish tokens out of inline code, plus `go test` package arguments.
+// Pull file-ish tokens out of inline code, `go test` package arguments and
+// the fenced Teardown command.
 // Commands, credentials and prose spans are ignored because they contain spaces
 // or have no path shape. Resolution also tries the web app and this directory so
 // a checklist can use the path a reviewer would type.
 const codeSpans = [...checklist.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]);
 const goTestPackages = [...checklist.matchAll(/go test (\.\/[^\s`]+)/g)].map((match) => match[1]);
+const teardownScript = checklist.match(
+  /^## Teardown\n\n```sh\nbash[ \t]+((?:\.\/)?scripts\/manual-review\/[^\s`]+\.sh)[ \t]+down[ \t]*\n```$/m
+)?.[1];
 const looksLikePath = (token) =>
   !/\s/.test(token) &&
   (token.startsWith('./') ||
     token.includes('/') ||
     /\.(?:md|go|ts|js|mjs|svelte|json|ya?ml|sh)$/.test(token));
-const references = new Set([...codeSpans.filter(looksLikePath), ...goTestPackages]);
+const references = new Set(
+  [...codeSpans.filter(looksLikePath), ...goTestPackages, teardownScript].filter(Boolean)
+);
 const resolutionRoots = [root, join(root, 'web/carbon-panel'), join(root, 'scripts/manual-review')];
 
 function resolveReference(reference) {
@@ -102,6 +109,7 @@ function resolveReference(reference) {
 }
 
 test('every path referenced by the checklist exists', () => {
+  assert.ok(teardownScript, 'the fenced Teardown command must name a repository-relative script');
   const missing = [...references].filter((reference) => resolveReference(reference) === null);
   assert.deepEqual(
     missing,
