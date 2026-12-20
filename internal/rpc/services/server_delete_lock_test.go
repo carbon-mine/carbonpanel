@@ -58,6 +58,27 @@ func TestDeleteRefusesWhileAJournalLockIsHeld(t *testing.T) {
 	if len(active) != 1 || active[0].Kind != "backup" {
 		t.Fatalf("active operations = %+v, want the backup lock to remain", active)
 	}
+	pending, err := svc.store.ListUnsettledDispositions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("refused delete queued %d dispositions for startup recovery", len(pending))
+	}
+
+	// An earlier admitted keep-data request can also be waiting for recovery.
+	// The refused full delete must preserve the operator's original choice.
+	_, err = svc.store.BeginServerDisposition(ctx, &storage.ServerDisposition{
+		ServerID: server.ID, DataPath: dataPath, Mode: storage.DispositionKeepData,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.DeleteServer(ctx, connect.NewRequest(&v1.DeleteServerRequest{Id: server.ID}))
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("second delete = %v, want CodeAborted", err)
+	}
+	requireDisposition(t, svc, server.ID, storage.DispositionKeepData, storage.DispositionPending, dataPath)
 }
 
 func TestStartRefusesWhileAJournalLockIsHeld(t *testing.T) {
