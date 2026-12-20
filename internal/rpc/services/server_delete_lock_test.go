@@ -41,9 +41,6 @@ func TestDeleteRefusesWhileAJournalLockIsHeld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeginServerOperation: %v", err)
 	}
-	if err := svc.store.AdvanceServerOperation(ctx, backup.ID, storage.ServerOperationPrepared, storage.ServerOperationExecuting, ""); err != nil {
-		t.Fatalf("start backup operation: %v", err)
-	}
 
 	_, err = svc.DeleteServer(ctx, connect.NewRequest(&v1.DeleteServerRequest{Id: server.ID}))
 	connErr, ok := err.(*connect.Error)
@@ -85,6 +82,9 @@ func TestDeleteRefusesWhileAJournalLockIsHeld(t *testing.T) {
 	}
 	requireDisposition(t, svc, server.ID, storage.DispositionKeepData, storage.DispositionPending, dataPath)
 
+	if err := svc.store.AdvanceServerOperation(ctx, backup.ID, storage.ServerOperationPrepared, storage.ServerOperationExecuting, ""); err != nil {
+		t.Fatalf("start backup operation: %v", err)
+	}
 	svc.removeData = func(string) error {
 		t.Fatal("keep-data recovery attempted to remove the world")
 		return nil
