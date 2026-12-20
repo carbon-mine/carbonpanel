@@ -74,10 +74,12 @@ const updateRow: UpdateRow = {
 };
 
 let packMcVersion = '1.21.1';
+let packModLoader = 'fabric';
 let updates: UpdateRow[] = [];
 let updateGate: Promise<void> | null = null;
 let modPostBody: Record<string, unknown> | null = null;
 let packPutBody: Record<string, unknown> | null = null;
+let packPutGate: Promise<void> | null = null;
 const requests: string[] = [];
 
 function json(body: unknown, status = 200): Response {
@@ -96,7 +98,7 @@ function currentPack() {
 		author: 'Tester',
 		version: '1.0.0',
 		mc_version: packMcVersion,
-		mod_loader: 'fabric',
+		mod_loader: packModLoader,
 		loader_version: '0.16.0',
 		updated_at: '2026-01-01T00:00:00Z',
 		mods: [
@@ -148,8 +150,11 @@ async function fakeApiFetch(input: RequestInfo | URL, init: RequestInit = {}): P
 		});
 	}
 	if (method === 'PUT') {
-		packPutBody = JSON.parse(String(init.body)) as Record<string, unknown>;
-		packMcVersion = String(packPutBody.mc_version ?? packMcVersion);
+		const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+		packPutBody = body;
+		if (packPutGate) await packPutGate;
+		packMcVersion = String(body.mc_version ?? packMcVersion);
+		packModLoader = String(body.mod_loader ?? packModLoader);
 		return json({});
 	}
 	return json(currentPack());
@@ -279,7 +284,9 @@ afterEach(() => {
 	updates = [];
 	modPostBody = null;
 	packPutBody = null;
+	packPutGate = null;
 	packMcVersion = '1.21.1';
+	packModLoader = 'fabric';
 	requests.length = 0;
 });
 
@@ -371,6 +378,38 @@ test('changing only the mod loader clears stale update results', async () => {
 	assert.ok(buttonWithText('Updates (0)'));
 });
 
+test('a runtime edit made during a save still invalidates updates when saved', async () => {
+	updates = [updateRow];
+	await mountPage();
+	buttonWithText('Check Updates').click();
+	await flush();
+	assert.match(bodyText(), /Update Ready/);
+	assert.ok(buttonWithText('Updates (1)'));
+
+	let releaseSave!: () => void;
+	packPutGate = new Promise<void>((resolve) => (releaseSave = resolve));
+	buttonWithText('Save Settings').click();
+	await flush(0);
+	assert.equal(packPutBody?.mod_loader, 'fabric');
+
+	const modLoader = selectForLabel('Mod Loader');
+	modLoader.value = 'neoforge';
+	modLoader.dispatchEvent(new Event('change', { bubbles: true }));
+	await flush(0);
+	packPutGate = null;
+	releaseSave();
+	await flush();
+	assert.equal(packModLoader, 'fabric');
+	assert.match(bodyText(), /Update Ready/);
+
+	buttonWithText('Save Settings').click();
+	await flush();
+	assert.equal(packPutBody?.mod_loader, 'neoforge');
+	assert.equal(packModLoader, 'neoforge');
+	assert.doesNotMatch(bodyText(), /Update Ready/);
+	assert.ok(buttonWithText('Updates (0)'));
+});
+
 test('pinning a mod clears stale update results', async () => {
 	updates = [updateRow];
 	await mountPage();
@@ -427,10 +466,7 @@ test('a check-updates response that resolves after invalidation is dropped', asy
 	assert.ok(buttonWithText('Updates (0)'));
 });
 
-test('the operator can install a non-default compatible version', async () => {
-	modBrowse.searchMods = async () => ({ results: [searchResult] });
-	modBrowse.getModVersions = async () => ({ versions: versionRows });
-
+async function openCatalog() {
 	await mountPage();
 	buttonWithText('Add Mods').click();
 	await flush();
@@ -443,6 +479,12 @@ test('the operator can install a non-default compatible version', async () => {
 	search.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
 	search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 	await flush();
+}
+
+test('the operator can install a non-default compatible version', async () => {
+	modBrowse.searchMods = async () => ({ results: [searchResult] });
+	modBrowse.getModVersions = async () => ({ versions: versionRows });
+	await openCatalog();
 
 	assert.match(bodyText(), /Beta Mod/);
 	buttonWithText('+ Client').click();
@@ -472,4 +514,37 @@ test('the operator can install a non-default compatible version', async () => {
 	assert.equal(modPostBody.file_name, 'beta-mod-0.9.0-alpha.jar');
 	assert.equal(modPostBody.slug, 'beta-mod');
 	assert.equal(modPostBody.side, 'client');
+});
+
+test('a late catalog response cannot replace the most recently requested picker', async () => {
+	const second = { ...searchResult, id: 'second-mod-id', slug: 'second-mod', title: 'Second Mod' };
+	modBrowse.searchMods = async () => ({ results: [searchResult, second] });
+	let resolveEarlier!: (result: { versions: typeof versionRows }) => void;
+	const earlier = new Promise<{ versions: typeof versionRows }>((resolve) => {
+		resolveEarlier = resolve;
+	});
+	modBrowse.getModVersions = async (request) =>
+		(request as { project: string }).project === searchResult.slug
+			? earlier
+			: { versions: versionRows };
+	await openCatalog();
+
+	const addClientButtons = document.querySelectorAll<HTMLButtonElement>(
+		'button[title="Add as client-only"]'
+	);
+	assert.equal(addClientButtons.length, 2);
+	addClientButtons[0].click();
+	addClientButtons[1].click();
+	await flush();
+	assert.match(bodyText(), /Choose a version of Second Mod/);
+
+	resolveEarlier({ versions: versionRows });
+	await flush();
+	assert.match(bodyText(), /Choose a version of Second Mod/);
+	assert.doesNotMatch(bodyText(), /Choose a version of Beta Mod/);
+
+	buttonWithText('Add to Pack').click();
+	await flush();
+	assert.ok(modPostBody);
+	assert.equal(modPostBody.slug, second.slug);
 });
