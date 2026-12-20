@@ -88,6 +88,9 @@ on:
       - 'go.work'
       - 'go.work.sum'
       - '.github/workflows/build-inputs.yml'
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
