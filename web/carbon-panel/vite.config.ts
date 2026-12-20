@@ -95,3 +95,4 @@ export default defineConfig({
 		include: ['monaco-editor']
 	}
 });
+// Disposable module-scope qualification fixture.
