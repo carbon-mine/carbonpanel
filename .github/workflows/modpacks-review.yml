@@ -78,8 +78,10 @@ jobs:
       - name: Boot owned review stack
         id: boot
         run: bash scripts/review/devstack.sh up-controller
-      - name: Run both checked-in Chromium plans
+      - name: Run library and editor Chromium proof
         id: review
+        env:
+          REVIEW_STUDIO_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           port="$(cat "${HOME}/.cache/carbon-panel-review/sessions/${REVIEW_STACK_NAME}/port")"
           output_dir="${RUNNER_TEMP}/modpacks-review"
@@ -92,6 +94,15 @@ jobs:
               --base "http://127.0.0.1:${port}" \
               --out "${output_dir}/${plan}" || result=1
           done
+          if [[ -n "${REVIEW_STUDIO_SHA}" ]]; then
+            export REVIEW_BASE="http://127.0.0.1:${port}"
+            export REVIEW_REPO="${GITHUB_WORKSPACE}"
+            REVIEW_STUDIO_OUT="${output_dir}/studio-editor-desktop" \
+              node scripts/studio-editor-proof.mjs || result=1
+            REVIEW_STUDIO_WIDTH=390 REVIEW_STUDIO_THEME=dark \
+              REVIEW_STUDIO_OUT="${output_dir}/studio-editor-narrow" \
+              node scripts/studio-editor-proof.mjs || result=1
+          fi
           exit "${result}"
       - name: Upload browser review receipts
         if: ${{ always() && steps.review.outcome != 'skipped' }}
