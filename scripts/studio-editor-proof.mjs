@@ -148,7 +148,9 @@ try {
   const badge = workspace.getByText("Update Ready", { exact: true });
   await badge.waitFor({ state: "attached" });
   await workspace.getByRole("button", { name: "Updates (1)", exact: true }).waitFor();
-  await page.screenshot({ path: resolve(out, "01-update-available.png") });
+  await workspace.getByRole("button", { name: "Updates (1)", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: resolve(out, "01-update-available.png"), animations: "disabled" });
 
   const save = workspace.getByRole("button", { name: "Save Settings", exact: true });
   const isPut = (request) => request.url() === packUrl && request.method() === "PUT";
@@ -173,6 +175,8 @@ try {
   await save.waitFor();
   await badge.waitFor({ state: "detached" });
   await workspace.getByRole("button", { name: "Updates (0)", exact: true }).waitFor();
+  await workspace.getByRole("button", { name: "Updates (0)", exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: "center" }));
   assert.equal(puts, 2, "exactly two settings writes reached the fixture");
   const runtimeSaved = await readPack();
   assert.equal(runtimeSaved.mod_loader, "neoforge");
@@ -181,7 +185,7 @@ try {
     status: "passed", submittedLoaders: ["fabric", "neoforge"],
     persistedLoader: runtimeSaved.mod_loader, updateCount: 0,
   };
-  await page.screenshot({ path: resolve(out, "02-update-cleared.png") });
+  await page.screenshot({ path: resolve(out, "02-update-cleared.png"), animations: "disabled" });
 
   const results = [
     { id: earlier + "-project", slug: earlier, title: earlierTitle, platform: "modrinth", downloads: "1" },
@@ -225,7 +229,7 @@ try {
   await earlierButton.and(page.locator("button:enabled")).waitFor({ state: "attached" });
   await picker.waitFor();
   assert.equal(await versionSelect.inputValue(), alpha.id, "late older response cannot replace the choice");
-  await page.screenshot({ path: resolve(out, "03-latest-picker.png") });
+  await page.screenshot({ path: resolve(out, "03-latest-picker.png"), animations: "disabled" });
 
   const [added] = await Promise.all([
     page.waitForResponse((response) => pathOf(response) === packPath + "/mods" &&
