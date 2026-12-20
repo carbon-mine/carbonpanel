@@ -582,3 +582,5 @@ for (const signal of [false, true]) {
 		}
 	);
 }
+
+// CI launcher scope fixture.
