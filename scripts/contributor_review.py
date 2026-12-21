@@ -75,16 +75,20 @@ def contributor_signal(pr, known_external_id):
     return "External or unverified contributor"
 
 
-def inspect(repo, number, known_external_id, api=read_api):
+def inspect(repo, number, known_external_id, api=read_api, *, expected_head=None):
     endpoint = f"repos/{repo}/pulls/{number}"
     result = {"number": number, "head": None, "base": None, "draft": None,
-              "reasons": [], "file_scope_complete": False}
+              "reasons": [], "file_scope_complete": False,
+              "file_count": None, "compare_url": None}
     try:
         before = api(endpoint)
         result["head"], result["base"] = revisions(before)
         result["draft"] = before["draft"]
         if before["state"] != "open":
             raise ValueError("PR is no longer open")
+        if expected_head is not None and result["head"] != expected_head:
+            result["reasons"].append("PR head differs from the requested revision")
+            return result
         association = contributor_signal(before, known_external_id)
         if association:
             result["reasons"].append(association)
@@ -102,6 +106,8 @@ def inspect(repo, number, known_external_id, api=read_api):
         result["draft"] = after["draft"]
         result["reasons"].extend(design_signals(paths_from(files), labels))
         result["file_scope_complete"] = True
+        result["file_count"] = len(files)
+        result["compare_url"] = f"https://github.com/{repo}/compare/{result['base']}...{result['head']}"
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
         result["reasons"].append("PR evidence incomplete or changed during inspection")
     return result
@@ -115,6 +121,9 @@ def render(repo, results):
     for row in sorted(results, key=lambda item: (not item["reasons"], item["number"])):
         print(f"- [#{row['number']}](https://github.com/{repo}/pull/{row['number']})"
               f" at {row['head'] or 'unverified head'}")
+        if row["file_scope_complete"]:
+            print(f"  - [{row['file_count']} changed files in the exact base and head comparison]"
+                  f"({row['compare_url']})")
         if row["reasons"]:
             print("  - Owner review · " + " · ".join(row["reasons"]))
         else:
@@ -127,6 +136,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default="carbon-mine/carbonpanel", help="GitHub owner/repository")
     parser.add_argument("--pr", type=int, help="Inspect a single PR instead of all open PRs")
+    parser.add_argument("--expected-head", help="Refuse a single PR unless its head matches this full Git SHA")
     parser.add_argument("--known-external-id", type=int,
                         help="An owner-confirmed numeric GitHub account ID for this run only")
     parser.add_argument("--json", action="store_true", help="Write structured results to stdout")
@@ -136,6 +146,8 @@ def main():
     if (args.pr is not None and args.pr <= 0
             or args.known_external_id is not None and args.known_external_id <= 0):
         parser.error("PR numbers and account IDs must be positive")
+    if args.expected_head is not None and (args.pr is None or not SHA.fullmatch(args.expected_head)):
+        parser.error("--expected-head requires --pr and a full lowercase Git SHA")
     try:
         numbers = [args.pr] if args.pr is not None else [
             pr["number"] for pr in read_api(f"repos/{args.repo}/pulls?state=open&per_page=100", pages=True)
@@ -144,7 +156,9 @@ def main():
         print("Could not list open pull requests. Check GitHub CLI access and rerun.", file=sys.stderr)
         return 1
     with ThreadPoolExecutor(max_workers=4) as workers:
-        rows = list(workers.map(lambda number: inspect(args.repo, number, args.known_external_id), numbers))
+        rows = list(workers.map(lambda number: inspect(
+            args.repo, number, args.known_external_id, expected_head=args.expected_head
+        ), numbers))
     if args.json:
         print(json.dumps(rows, indent=2))
     else:

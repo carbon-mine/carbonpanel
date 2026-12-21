@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 from copy import deepcopy
 import io
+import json
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -15,11 +16,11 @@ def metadata(association="MEMBER", count=1):
 
 
 class ContributorReviewTests(unittest.TestCase):
-    def classify(self, pr, files, *, after=None, accepted=None):
+    def classify(self, pr, files, *, after=None, accepted=None, expected_head=None):
         def read(path, *, pages=False):
             return self.responses.pop(0)
         self.responses = [pr, files, after or pr]
-        result = review.inspect("example/panel", 12, accepted, api=read)
+        result = review.inspect("example/panel", 12, accepted, api=read, expected_head=expected_head)
         self.assertFalse(self.responses)
         return result
 
@@ -34,9 +35,36 @@ class ContributorReviewTests(unittest.TestCase):
         )
 
     def test_routine_owner_file_gets_standard_review(self):
-        result = self.classify(metadata(), [{"filename": "README.md", "status": "modified"}])
+        result = self.classify(metadata(), [{"filename": "README.md", "status": "modified"}],
+                               expected_head="c" * 40)
         self.assertTrue(result["file_scope_complete"])
         self.assertEqual(result["reasons"], [])
+        self.assertEqual(result["file_count"], 1)
+        self.assertEqual(result["compare_url"], f"https://github.com/example/panel/compare/{'d' * 40}...{'c' * 40}")
+
+    def test_cli_rejects_stale_head_without_fetching_files(self):
+        response = subprocess.CompletedProcess([], 0, stdout=json.dumps(metadata()).encode())
+        args = ["contributor_review", "--repo", "example/panel", "--pr", "12",
+                "--expected-head", "a" * 40, "--json"]
+        with patch("sys.argv", args), patch("sys.stdout", new_callable=io.StringIO) as output:
+            with patch.object(subprocess, "run", return_value=response) as run:
+                self.assertEqual(review.main(), 1)
+        run.assert_called_once_with(
+            ["gh", "api", "--method", "GET", "repos/example/panel/pulls/12"],
+            check=True, capture_output=True, timeout=90,
+        )
+        row, = json.loads(output.getvalue())
+        self.assertEqual(row["head"], "c" * 40)
+        self.assertFalse(row["file_scope_complete"])
+        self.assertIsNone(row["compare_url"])
+        self.assertEqual(row["reasons"], ["PR head differs from the requested revision"])
+
+    def test_expected_head_requires_single_pr_and_full_sha(self):
+        for options in (["--expected-head", "c" * 40], ["--pr", "12", "--expected-head", "c" * 8]):
+            with patch("sys.argv", ["contributor_review", *options]), patch("sys.stderr"):
+                with self.assertRaises(SystemExit) as error:
+                    review.main()
+            self.assertEqual(error.exception.code, 2)
 
     def test_external_exception_is_per_run_and_does_not_bypass_design_review(self):
         for association in ("CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "COLLABORATOR", "NONE"):
@@ -68,7 +96,9 @@ class ContributorReviewTests(unittest.TestCase):
         for ref in ("head", "base"):
             after = deepcopy(metadata())
             after[ref]["sha"] = "e" * 40
-            self.assertFalse(self.classify(metadata(), files, after=after)["file_scope_complete"])
+            row = self.classify(metadata(), files, after=after)
+            self.assertFalse(row["file_scope_complete"])
+            self.assertIsNone(row["compare_url"])
 
     def test_missing_rename_metadata_and_api_failure_escalate(self):
         files = [{"filename": "docs/file.md", "status": "renamed"}]

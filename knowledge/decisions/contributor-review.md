@@ -20,4 +20,6 @@ sources:
   public contracts or project direction require the owner's review.
 - Owner-confirmed contributor exceptions are private and apply per invocation.
   They do not bypass escalation for substantial changes or normal review gates.
-- Report incomplete evidence and recheck the exact head before acting.
+- Report incomplete evidence and recheck the exact head before acting. When the
+  caller supplies a full head SHA, refuse a different revision. Link the pinned
+  base and head comparison only after confirming the file scope is complete.
