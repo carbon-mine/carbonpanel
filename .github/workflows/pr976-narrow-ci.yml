@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_COMMIT: 4511ac13535cd5926cb90978bed21588d56986b5
+  SOURCE_COMMIT: 8cb5794f94536db796d51fce823634b794ba207f
   PLAYWRIGHT_BROWSERS_PATH: /tmp/pr976-browsers
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
       - name: Build the exact candidate
         working-directory: candidate
         env:
-          APP_VERSION: pr976-4511ac135
+          APP_VERSION: pr976-8cb5794f9
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
@@ -46,7 +46,7 @@ jobs:
           (cd web/carbon-panel && bun install --frozen-lockfile)
           CARBONPANEL_DEMO_SOURCE="$SOURCE_COMMIT" bash scripts/web-demo-build.sh
           test -z "$(git status --porcelain --untracked-files=no)"
-          jq -e --arg sha "$SOURCE_COMMIT" '.sourceRevision == $sha and .profile == "public-demo" and .version == "pr976-4511ac135"' web/carbon-panel/demo-build/demo.json
+          jq -e --arg sha "$SOURCE_COMMIT" '.sourceRevision == $sha and .profile == "public-demo" and .version == "pr976-8cb5794f9"' web/carbon-panel/demo-build/demo.json
           jq -e --arg sha "$SOURCE_COMMIT" '.sourceCommit == $sha and .buildProfile == "public-demo" and (.assetDigest | test("^[a-f0-9]{64}$"))' web/carbon-panel/demo-build/demo-manifest.json
           test -f web/carbon-panel/demo-build/index.html
           node --input-type=module <<'JS'
@@ -56,12 +56,12 @@ jobs:
           const root = 'web/carbon-panel/demo-build';
           const manifest = JSON.parse(readFileSync(root + '/demo-manifest.json'));
           assert.equal(hashArtifact(root), manifest.assetDigest);
-          assert.equal(JSON.parse(readFileSync(root + '/version.json')).version, 'pr976-4511ac135');
+          assert.equal(JSON.parse(readFileSync(root + '/version.json')).version, 'pr976-8cb5794f9');
           JS
       - name: Upload runnable demo bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pr976-runnable-demo-4511ac135
+          name: pr976-runnable-demo-8cb5794f9
           path: candidate/web/carbon-panel/demo-build/
           if-no-files-found: error
           retention-days: 14
