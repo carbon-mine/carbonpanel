@@ -1,27 +1,15 @@
-name: CodeQL Analysis
+name: CodeQL Exact Fork Proof
 
 on:
-  pull_request:
-  merge_group:
   push:
-    branches: [main]
-  schedule:
-    - cron: '23 4 * * 1'
-  workflow_dispatch:
-    inputs:
-      pull_request:
-        description: Open PR number to scan at a pinned head
-        type: string
-      head:
-        description: Full head SHA required when scanning an existing PR
-        type: string
+    branches: [codex/codeql-exact-fork-proof-1031]
 
 permissions:
   contents: read
 
 concurrency:
-  group: codeql-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pull_request || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: codeql-exact-fork-proof-1031
+  cancel-in-progress: false
 
 jobs:
   analyze:
@@ -41,8 +29,8 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pull_request }}
-          PR_HEAD: ${{ inputs.head }}
+          PR_NUMBER: "1031"
+          PR_HEAD: "360cc1824867c5dc111c1d4ed0ff43e031b1170b"
         run: |
           set -euo pipefail
           ref="$GITHUB_REF"
@@ -88,10 +76,9 @@ jobs:
           ref: ${{ steps.target.outputs.ref }}
           sha: ${{ steps.target.outputs.sha }}
           category: /language:${{ matrix.language }}
-          upload: ${{ vars.CODEQL_ADVANCED_PUBLISH == 'true' && 'always' || 'never' }}
+          upload: never
 
       - name: Preserve results from the migration rehearsal
-        if: vars.CODEQL_ADVANCED_PUBLISH != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: codeql-${{ matrix.language }}
