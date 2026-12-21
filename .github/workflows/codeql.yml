@@ -23,14 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [go]
+        language: [actions, go, javascript-typescript, python]
     steps:
       - name: Resolve and verify the scan target
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: "1031"
-          PR_HEAD: "360cc1824867c5dc111c1d4ed0ff43e031b1170b"
+          PR_HEAD: "ee14cf9491417791243ee1f88bcc411331a9d26e"
         run: |
           set -euo pipefail
           ref="$GITHUB_REF"
