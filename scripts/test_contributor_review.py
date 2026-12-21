@@ -16,11 +16,12 @@ def metadata(association="MEMBER", count=1):
 
 
 class ContributorReviewTests(unittest.TestCase):
-    def classify(self, pr, files, *, after=None, accepted=None, expected_head=None):
+    def classify(self, pr, files, *, after=None, accepted=None, expected_head=None, owner_reason=None):
         def read(path, *, pages=False):
             return self.responses.pop(0)
         self.responses = [pr, files, after or pr]
-        result = review.inspect("example/panel", 12, accepted, api=read, expected_head=expected_head)
+        result = review.inspect("example/panel", 12, accepted, api=read, expected_head=expected_head,
+                                owner_reason=owner_reason)
         self.assertFalse(self.responses)
         return result
 
@@ -35,10 +36,11 @@ class ContributorReviewTests(unittest.TestCase):
         )
 
     def test_routine_owner_file_gets_standard_review(self):
-        result = self.classify(metadata(), [{"filename": "README.md", "status": "modified"}],
+        result = self.classify(metadata(), [{"filename": "internal/example.go", "status": "modified"}],
                                expected_head="c" * 40)
         self.assertTrue(result["file_scope_complete"])
         self.assertEqual(result["reasons"], [])
+        self.assertEqual(result["sensitivity"], "routine")
         self.assertEqual(result["file_count"], 1)
         self.assertEqual(result["compare_url"], f"https://github.com/example/panel/compare/{'d' * 40}...{'c' * 40}")
 
@@ -69,12 +71,74 @@ class ContributorReviewTests(unittest.TestCase):
     def test_external_exception_is_per_run_and_does_not_bypass_design_review(self):
         for association in ("CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "COLLABORATOR", "NONE"):
             pr = metadata(association)
-            files = [{"filename": "README.md", "status": "modified"}]
-            self.assertIn("External or unverified contributor", self.classify(pr, files)["reasons"])
+            files = [{"filename": "internal/example.go", "status": "modified"}]
+            result = self.classify(pr, files)
+            self.assertIn("External or unverified contributor", result["reasons"])
+            self.assertEqual(result["sensitivity"], "elevated")
             self.assertFalse(self.classify(pr, files, accepted=100)["reasons"])
             changed = [{"filename": "docs/adr/0010-change.md", "status": "added"}]
             self.assertIn("Design, architecture, or contributor policy",
                           self.classify(pr, changed, accepted=100)["reasons"])
+
+    def test_restricted_changes_go_to_owner_regardless_of_author_or_size(self):
+        for path in ("landing/index.html", "assets/branding/preview.png",
+                     "docs/dockerhub-description.json", "README.md", ".github/profile/README.md",
+                     "docs/adr/0030-architecture.md", "knowledge/decisions/policy.md"):
+            with self.subTest(path=path):
+                row = self.classify(metadata("OWNER"), [{"filename": path, "status": "modified"}])
+                self.assertEqual(row["sensitivity"], "restricted")
+        files = [{"filename": "internal/example.go", "status": "modified"}]
+        for reason in ("architecture", "opinionated", "project-direction", "public-facing"):
+            with self.subTest(reason=reason):
+                self.assertEqual(self.classify(metadata(), files, owner_reason=reason)["sensitivity"],
+                                 "restricted")
+        pr = metadata()
+        pr["labels"] = [{"name": "Project-Direction"}]
+        self.assertEqual(self.classify(pr, files)["sensitivity"], "restricted")
+
+    def test_request_posts_only_to_the_review_endpoint(self):
+        endpoint = "repos/example/panel/pulls/12"
+        response = subprocess.CompletedProcess([], 0, stdout=b"{}")
+        with patch.object(subprocess, "run", return_value=response) as run:
+            self.assertEqual(review.post_review_request(endpoint, "owner-example"), {})
+        run.assert_called_once_with(
+            ["gh", "api", "--method", "POST", endpoint + "/requested_reviewers",
+             "--raw-field", "reviewers[]=owner-example"],
+            check=True, capture_output=True, timeout=90,
+        )
+
+    def test_owner_review_requests_are_pinned_and_reuse_existing_request(self):
+        row = self.classify(metadata(), [{"filename": "landing/index.html", "status": "modified"}])
+        owner = "owner-example"
+        before = metadata()
+        before["requested_reviewers"] = []
+        after = {**before, "requested_reviewers": [{"login": owner.upper()}]}
+        with patch.object(review, "post_review_request") as unused:
+            self.assertEqual(review.request_owner_review(
+                "example/panel", row, owner, api=lambda _: after, post=unused), "already requested")
+            changed = {**before, "head": {"sha": "a" * 40}}
+            self.assertIn("refused", review.request_owner_review(
+                "example/panel", row, owner, api=lambda _: changed, post=unused))
+            self.assertIn("refused", review.request_owner_review(
+                "example/panel", {**row, "sensitivity": "routine"}, owner, post=unused))
+            self.assertIn("refused", review.request_owner_review(
+                "example/panel", {**row, "file_scope_complete": False}, owner, post=unused))
+            unused.assert_not_called()
+        def requested(endpoint, reviewer):
+            self.assertEqual((endpoint, reviewer), ("repos/example/panel/pulls/12", owner))
+            return after
+        self.assertEqual(review.request_owner_review(
+            "example/panel", row, owner, api=lambda _: before, post=requested), "requested")
+        self.assertIn("unconfirmed", review.request_owner_review(
+            "example/panel", row, owner, api=lambda _: before, post=lambda *_: {**after, **changed}))
+
+    def test_cli_requires_explicit_head_pin_for_review_request(self):
+        args = ["contributor_review", "--pr", "12", "--request-owner-review", "owner-example"]
+        with patch("sys.argv", args), patch("sys.stderr"), patch.object(subprocess, "run") as run:
+            with self.assertRaises(SystemExit) as error:
+                review.main()
+        self.assertEqual(error.exception.code, 2)
+        run.assert_not_called()
 
     def test_deleted_user_and_bot_are_unverified(self):
         for author in (None, {"id": 100, "type": "Bot"}):

@@ -1,8 +1,8 @@
 # Contributor review harness
 
 Run this manually when the project owner asks for contributor review. It uses
-the authenticated GitHub CLI to read PR metadata and changed paths. It has no
-schedule, workflow trigger, approval action, or publishing credentials.
+the authenticated GitHub CLI to read PR metadata and changed paths. A separate
+option requests one GitHub review. The tool cannot approve, queue, or merge a PR.
 
 ## Run
 
@@ -33,19 +33,43 @@ owner. An owner-confirmed external account ID provided with
 out of tracked files and agent rules. Resolve the account through GitHub and
 confirm it with the owner before supplying an exception.
 
-## Escalate substantial changes
+## Route by sensitivity
 
 Bring changes to shared patterns, architecture, public contracts, or project
 direction to the owner regardless of author, existing approval, or change size.
-The harness highlights ADRs, design and policy files, protocol and migration
-changes, workflows, review labels, and broad diffs. These are review signals.
-Read the exact diff to catch changes those signals miss and to distinguish a
-small maintenance fix from a broader proposal.
+The report assigns one of the following levels.
+
+| Level | Examples | Review |
+| --- | --- | --- |
+| Routine | A bounded change from a known contributor | Standard review |
+| Elevated | An unverified external contributor or a broad change | Ask the owner to review before advancing |
+| Restricted | Architecture, project philosophy, opinionated design, public contracts, CI or publication policy, homepage, branding, and promotional material | Ask the owner to take over the review. Hold the PR outside the merge queue until the owner explicitly approves |
+| Unverified | Stale head, moving base, or incomplete GitHub file inventory | Stop and refresh evidence |
+
+File rules cover the homepage, social previews, brand and showcase assets, the
+project and organization READMEs, and Docker Hub overview sources. A path rule can
+flag a small edit intentionally. Opinionated changes and shifts in project
+direction can also occur in ordinary files. Read the exact diff and pass
+`--owner-reason opinionated` or `--owner-reason project-direction` to escalate
+those changes. The other manual reasons are `architecture` and `public-facing`.
+Recognized labels include `architecture`, `breaking-change`,
+`needs-owner-review`, `opinionated`, `project-direction`, and `public-facing`.
 
 For each escalation, include the PR and head, what would change, which
 contributors or users it affects, and the trade-offs or decisions that need an
 owner response. Wait for the owner before advancing an escalated PR. Standard
 review and repository protections still apply to every PR.
+
+## Request the owner's GitHub review
+
+The default scan is read-only. To notify the owner in GitHub, rerun a single
+escalated PR with `--pr NUMBER --expected-head SHA --request-owner-review LOGIN`.
+Supply the owner's account for this invocation. The tool uses GitHub's
+[review request endpoint](https://docs.github.com/en/rest/pulls/review-requests#request-reviewers-for-a-pull-request)
+with the current CLI credentials. It checks the head and base immediately before
+the request, reuses an existing request, and reports the confirmation from
+GitHub. GitHub requests apply to the PR as a whole. Review the new head if the
+author pushes after the request.
 
 Incomplete or changing GitHub evidence is surfaced for owner review. The
 command exits with a nonzero status for an incomplete scan. It does not execute
@@ -58,8 +82,9 @@ Use [GitHub CLI](https://cli.github.com/manual/gh_pr_view) to inspect PR details
 [check runs](https://cli.github.com/manual/gh_pr_checks) for CI status.
 [CODEOWNERS](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
 and [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
-can enforce reviews at merge time. Use the manual report to identify where the
-owner needs to decide before a PR enters the normal review process.
+can enforce reviews at merge time. Use them for path-based protections. Use the
+manual report and explicit owner review for changes whose intent requires
+reading the diff.
 
 Path signals draw on [GitHub's code ownership model](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
 The distinction between substantial changes and routine review follows the

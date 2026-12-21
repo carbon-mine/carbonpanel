@@ -14,12 +14,18 @@ sources:
 
 # Decision
 
-- Invoke contributor triage only at the owner's request. It reads GitHub
-  metadata and changed paths and records no contributor identities.
-- External contributions and changes to shared patterns, architecture,
-  public contracts or project direction require the owner's review.
+- Invoke contributor triage only at the owner's request. The default scan reads
+  GitHub metadata and changed paths and records no contributor identities.
+- Route unknown or external contributions and broad changes to owner review.
+  Treat shared patterns, architecture, opinionated design, project philosophy,
+  public contracts, homepage and promotional material as restricted regardless
+  of the author. Read the diff and escalate changes missed by path rules.
 - Owner-confirmed contributor exceptions are private and apply per invocation.
   They do not bypass escalation for substantial changes or normal review gates.
 - Report incomplete evidence and recheck the exact head before acting. When the
   caller supplies a full head SHA, refuse a different revision. Link the pinned
   base and head comparison only after confirming the file scope is complete.
+- An explicit single-PR action may request a review from the owner named for
+  that invocation, with the head pinned and an escalated report. The tool never
+  grants approval, adds to a merge queue, or merges. Hold restricted changes
+  until the owner approves.
