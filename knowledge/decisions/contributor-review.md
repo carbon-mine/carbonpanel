@@ -35,3 +35,5 @@ sources:
   Each run is read-only without explicit apply mode. The watch remembers
   requests by exact ready head, waits for included CodeRabbit quota after a
   refusal, and leaves findings for the contributor to address in a new revision.
+- On a GitHub CLI timeout, the watcher reports the method and resource category
+  without exposing command arguments or retrying a potentially accepted write.

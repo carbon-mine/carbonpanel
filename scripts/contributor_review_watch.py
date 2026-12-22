@@ -4,7 +4,6 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import errno
-from functools import partial
 import json
 from pathlib import Path
 import re
@@ -16,6 +15,8 @@ from scripts import contributor_review as triage
 HOUR = timedelta(hours=1)
 RESPONSE_GRACE = timedelta(minutes=10)
 CHECKS_GRACE = timedelta(minutes=2)
+GITHUB_TIMEOUT_SECONDS = 20
+GITHUB_RESOURCES = {"user", "pulls", "files", "check-runs", "comments", "reviews", "requested_reviewers"}
 RETRY_HINT = re.compile(
     r"next included review available in\s+(?:(\d+)\s*hours?)?"
     r"\s*(?:and\s+)?(?:(\d+)\s*minutes?)?"
@@ -337,6 +338,25 @@ def main(argv=None):
     session = args.session.resolve()
     state_path = session.with_name(f"{session.stem}.state.json")
     status_path = session.with_name(f"{session.stem}.status.json")
+    timed_out_request = None
+
+    def api(path, *, pages=False, fields=None):
+        nonlocal timed_out_request
+        try:
+            return triage.request_api(path, pages=pages, fields=fields,
+                                      timeout=GITHUB_TIMEOUT_SECONDS, quiet_window=True)
+        except subprocess.TimeoutExpired:
+            resource = path.split("?", 1)[0].rsplit("/", 1)[-1]
+            if resource.isdecimal():
+                resource = "pull"
+            elif resource not in GITHUB_RESOURCES:
+                resource = "other"
+            timed_out_request = {
+                "method": "GET" if fields is None else "POST",
+                "resource": resource,
+                "timeout_seconds": GITHUB_TIMEOUT_SECONDS,
+            }
+            raise
 
     def poll():
         config = load(session, {})
@@ -349,7 +369,6 @@ def main(argv=None):
             return (args.apply and config["enabled"] and utc() < stamp(config["expires_at"])
                     and load(session, {}) == config)
 
-        api = partial(triage.request_api, timeout=20, quiet_window=True)
         status = run(config, api, state, utc(), may_write=may_write,
                      persist_attempt=lambda: save(state_path, state), preview=not args.apply)
         if args.apply:
@@ -363,6 +382,8 @@ def main(argv=None):
             return poll()
         except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError) as error:
             failure = {"as_of": utc().isoformat(), "error": type(error).__name__}
+            if isinstance(error, subprocess.TimeoutExpired) and timed_out_request:
+                failure["github_request"] = timed_out_request
             if args.apply:
                 save(status_path, failure)
             print(json.dumps(failure))

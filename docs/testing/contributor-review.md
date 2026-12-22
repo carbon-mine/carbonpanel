@@ -112,6 +112,11 @@ maps individual PR numbers to the manual reasons listed above. If the session
 starts during a known quota window, set `seed_consumed_at` to the last accepted
 request time or `seed_hold_until` to the provider's reset time.
 
+If a GitHub CLI operation times out, the status records the HTTP method,
+resource category, and timeout. It omits the command and its arguments.
+A timed-out POST can still have reached GitHub. Check the PR for the request
+before retrying it manually.
+
 A pass checks the current ready head and sends at most one incremental
 [CodeRabbit review request](https://docs.coderabbit.ai/guides/commands#manually-request-code-reviews).
 A completed review is recorded against that head. Findings wait for a new

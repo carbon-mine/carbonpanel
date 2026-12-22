@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 import json
 from pathlib import Path
+from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -170,6 +171,26 @@ class WatchPass(unittest.TestCase):
                     self.assertFalse(contender)
             with exclusive(path) as next_owner:
                 self.assertTrue(next_owner)
+
+    def test_scheduled_timeout_reports_the_identity_read_without_leaking_command(self):
+        with TemporaryDirectory() as directory:
+            session = Path(directory) / "session.json"
+            session.write_text(json.dumps(self.config), encoding="utf-8")
+            timeout = TimeoutExpired(["gh", "api", "private-argument"], 20)
+            with patch("scripts.contributor_review_watch.utc", return_value=self.now), \
+                    patch("scripts.contributor_review.request_api", side_effect=timeout) as request, \
+                    patch("builtins.print") as output:
+                self.assertEqual(main(["--session", str(session), "--apply"]), 1)
+            request.assert_called_once_with("user", pages=False, fields=None,
+                                            timeout=20, quiet_window=True)
+            raw = session.with_suffix(".status.json").read_text(encoding="utf-8")
+            self.assertNotIn("private-argument", raw)
+            result = json.loads(raw)
+            self.assertEqual(result, json.loads(output.call_args.args[0]))
+            self.assertEqual(result["error"], "TimeoutExpired")
+            self.assertEqual(result["github_request"],
+                             {"method": "GET", "resource": "user", "timeout_seconds": 20})
+            self.assertFalse(session.with_suffix(".state.json").exists())
 
 
 if __name__ == "__main__":
