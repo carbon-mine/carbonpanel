@@ -7,6 +7,8 @@ owners: [oss-runtime]
 code_refs:
   - scripts/contributor_review.py
   - scripts/test_contributor_review.py
+  - scripts/contributor_review_watch.py
+  - scripts/test_contributor_review_watch.py
 sources:
   - title: Contributor review harness
     resource: ../../docs/testing/contributor-review.md
@@ -29,3 +31,7 @@ sources:
   that invocation, with the head pinned and an escalated report. The tool never
   grants approval, adds to a merge queue, or merges. Hold restricted changes
   until the owner approves.
+- A temporary watch requires owner opt-in and a private, expiring session.
+  Each run is read-only without explicit apply mode. The watch remembers
+  requests by exact ready head, waits for included CodeRabbit quota after a
+  refusal, and leaves findings for the contributor to address in a new revision.

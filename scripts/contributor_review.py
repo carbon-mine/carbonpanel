@@ -31,14 +31,21 @@ OWNER_REASONS = {
 REVIEW_PRIORITY = {"restricted": 0, "unverified": 1, "elevated": 2, "routine": 3}
 
 
-def read_api(path, *, pages=False):
-    command = ["gh", "api", "--method", "GET"]
+def request_api(path, *, pages=False, fields=None, timeout=90, quiet_window=False):
+    command = ["gh", "api", "--method", "POST" if fields else "GET"]
     if pages:
         command += ["--paginate", "--slurp"]
-    command += [path]
-    response = subprocess.run(command, check=True, capture_output=True, timeout=90)
+    command.append(path)
+    for key, value in (fields or {}).items():
+        command += ["--raw-field", f"{key}={value}"]
+    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if quiet_window and sys.platform == "win32" else {}
+    response = subprocess.run(command, check=True, capture_output=True, timeout=timeout, **options)
     data = json.loads(response.stdout)
     return [item for page in data for item in page] if pages else data
+
+
+def read_api(path, *, pages=False):
+    return request_api(path, pages=pages)
 
 
 def revisions(pr):
@@ -141,12 +148,7 @@ def inspect(repo, number, known_external_id, api=read_api, *, expected_head=None
 
 
 def post_review_request(endpoint, reviewer):
-    response = subprocess.run(
-        ["gh", "api", "--method", "POST", endpoint + "/requested_reviewers",
-         "--raw-field", f"reviewers[]={reviewer}"],
-        check=True, capture_output=True, timeout=90,
-    )
-    return json.loads(response.stdout)
+    return request_api(endpoint + "/requested_reviewers", fields={"reviewers[]": reviewer})
 
 
 def request_owner_review(repo, row, reviewer, api=read_api, post=post_review_request):

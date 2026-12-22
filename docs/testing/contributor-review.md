@@ -76,6 +76,59 @@ command exits with a nonzero status for an incomplete scan. It does not execute
 PR code. To test the harness without contacting GitHub, run
 `python -m unittest scripts.test_contributor_review`.
 
+## Temporary CodeRabbit watch
+
+The owner can opt in to a time-limited watch for one previously approved
+contributor. The watch scans existing open PRs and discovers new PRs from the
+same GitHub account. It reads the account from a merged PR named in a private
+session file. Keep that file and the generated state outside the checkout.
+
+Create the session JSON with your repository, a merged PR by the approved
+contributor, your authenticated GitHub login, and a deliberate expiry:
+
+```json
+{
+  "repo": "example/panel",
+  "anchor_pr": 123,
+  "owner": "project-owner",
+  "enabled": false,
+  "expires_at": "2030-01-02T12:00:00Z"
+}
+```
+
+Set `enabled` to `true` when the owner activates the session. Preview a single
+pass before enabling writes:
+
+```sh
+python -m scripts.contributor_review_watch --session /path/to/session.json
+python -m scripts.contributor_review_watch --session /path/to/session.json --apply
+```
+
+Each command performs one pass. Run it periodically from a scheduler you
+control if you need a watch. The `--apply` pass writes status and request state
+next to the session file and skips overlapping passes. Turning off `enabled`
+or reaching the expiry stops requests. An optional `owner_reasons` object
+maps individual PR numbers to the manual reasons listed above. If the session
+starts during a known quota window, set `seed_consumed_at` to the last accepted
+request time or `seed_hold_until` to the provider's reset time.
+
+A pass checks the current ready head and sends at most one incremental
+[CodeRabbit review request](https://docs.coderabbit.ai/guides/commands#manually-request-code-reviews).
+A completed review is recorded against that head. Findings wait for a new
+commit before another review. The watch skips active reviews and defers
+rate-limited requests until CodeRabbit's reported reset, using a one-hour
+fallback when the reset cannot be determined. If a previous request has no
+confirmed outcome, check GitHub before retrying it manually. Use the watch
+with an approved free allowance. It never changes billing or repository
+settings.
+
+Escalation still requests an owner review on the verified head, leaving
+approval and merge decisions to the owner. To test both entry points offline:
+
+```sh
+python -m unittest scripts.test_contributor_review scripts.test_contributor_review_watch
+```
+
 ## Related GitHub tools
 
 Use [GitHub CLI](https://cli.github.com/manual/gh_pr_view) to inspect PR details and
