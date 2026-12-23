@@ -77,6 +77,50 @@ jobs:
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
+      - name: Provision unzip into ~/.local/bin (pinned busybox_UNZIP, SHA-256 verified)
+        run: |
+          set -euo pipefail
+          t0="$(date +%s)"
+          expected_sha256='2f0b3dd9f33ef41b46ba0361ebc0ac7cb582bc5179dd0431f161c8db82be4315'
+          install_dir="$HOME/.local/bin"
+          download_path="$RUNNER_TEMP/busybox-unzip-1.35.0-x86_64-linux-musl"
+          mkdir -p "$install_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$download_path" \
+            'https://busybox.net/downloads/binaries/1.35.0-x86_64-linux-musl/busybox_UNZIP'
+          printf '%s  %s\n' "$expected_sha256" "$download_path" | sha256sum --check --strict -
+          header_hex="$(od -An -tx1 -N 20 "$download_path" | tr -d ' \n')"
+          echo "ELF header: $header_hex"
+          case "$header_hex" in
+            7f454c46020101*) : ;;
+            *)
+              echo "::error::Downloaded file is not an ELF64 LSB executable"
+              exit 1
+              ;;
+          esac
+          mv -f "$download_path" "$install_dir/unzip"
+          chmod 0755 "$install_dir/unzip"
+          usage_out="$( { "$install_dir/unzip" 2>&1 || true; } )"
+          case "$usage_out" in
+            *'Usage: unzip'*) : ;;
+            *)
+              echo "::error::Provisioned binary did not self-identify as unzip"
+              printf '%s\n' "$usage_out"
+              exit 1
+              ;;
+          esac
+          echo "$install_dir" >> "$GITHUB_PATH"
+          test -x "$install_dir/unzip"
+          echo "unzip provisioned: $install_dir/unzip (prepended to PATH via GITHUB_PATH)"
+          provision_duration_s=$(( $(date +%s) - t0 ))
+          echo "PROVISION_DURATION_S=$provision_duration_s" >> "$GITHUB_ENV"
+          {
+            echo '### Candidate: unzip provisioning / Bun setup timing'
+            echo ''
+            echo "- unzip provisioning (fetch + verify + install): ${provision_duration_s}s"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "unzip provisioning took ${provision_duration_s}s"
+
       - name: Verify non-root UID, toolchain utilities, and writable paths
         run: |
           set -euo pipefail
@@ -134,10 +178,24 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Capture Set up Bun start time
+        run: |
+          set -euo pipefail
+          echo "BUN_SETUP_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: '1.4.2'
+
+      - name: Record Set up Bun elapsed time
+        run: |
+          set -euo pipefail
+          bun_setup_duration_s=$(( $(date +%s) - BUN_SETUP_STARTED_AT ))
+          {
+            echo "- Set up Bun (cold-cache path: download + extractZip via provisioned unzip): ${bun_setup_duration_s}s"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Set up Bun took ${bun_setup_duration_s}s (unzip provisioning took ${PROVISION_DURATION_S}s)"
 
       - name: Install frontend dependencies
         working-directory: web/carbon-panel
