@@ -171,3 +171,4 @@ message InstallFabricOptimizationStackResponse {
   repeated string warnings = 2;
   string message = 3;
 }
+// canary e2e temporary lifecycle check
