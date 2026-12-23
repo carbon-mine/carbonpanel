@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -635,16 +636,23 @@ func applyConfigUpdates(config any, updates map[string]string) error {
 			}
 			val = reflect.ValueOf(b)
 		case reflect.Int, reflect.Int32, reflect.Int64:
-			i, err := strconv.ParseInt(strValue, 10, 64)
+			i, err := strconv.ParseInt(strValue, 10, targetType.Bits())
 			if err != nil {
 				return fmt.Errorf("invalid integer for key %s: %v", key, err)
 			}
-			// Convert to specific int type
-			if targetType.Kind() == reflect.Int {
+			// Convert to specific int type with explicit range guards.
+			switch targetType.Kind() {
+			case reflect.Int:
+				if i < math.MinInt || i > math.MaxInt {
+					return fmt.Errorf("integer out of range for key %s: %s", key, strValue)
+				}
 				val = reflect.ValueOf(int(i))
-			} else if targetType.Kind() == reflect.Int32 {
+			case reflect.Int32:
+				if i < math.MinInt32 || i > math.MaxInt32 {
+					return fmt.Errorf("integer out of range for key %s: %s", key, strValue)
+				}
 				val = reflect.ValueOf(int32(i))
-			} else {
+			default:
 				val = reflect.ValueOf(i)
 			}
 		case reflect.Float32, reflect.Float64:
