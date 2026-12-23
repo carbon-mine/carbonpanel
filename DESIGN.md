@@ -1,4 +1,4 @@
-﻿<!--
+<!--
 SPDX-License-Identifier: MPL-2.0
 This Source Code Form is subject to the terms of the Mozilla Public
 License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -7,7 +7,6 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 
 # Carbon Panel System Architecture & Design Specification
-
 The UI design contract and token source for Carbon Panel are in
 [docs/design-system](docs/design-system/README.md). Existing pages are being
 migrated; this architecture overview does not imply complete adoption.
