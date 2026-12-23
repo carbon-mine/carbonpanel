@@ -1,0 +1,19 @@
+name: Canary Guarded E2E Probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-zip-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Safe zip reader shim
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          def safe_join(dest_abs, info):
+              target = os.path.abspath(os.path.join(dest_abs, info.filename))
+              if os.path.commonpath([dest_abs, target]) != dest_abs:
+                  raise ValueError("unsafe zip member")
+              return target
+          PY
