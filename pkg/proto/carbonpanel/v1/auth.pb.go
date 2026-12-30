@@ -77,8 +77,11 @@ type GetAuthStatusResponse struct {
 	AllowRegistration      bool                   `protobuf:"varint,3,opt,name=allow_registration,json=allowRegistration,proto3" json:"allow_registration,omitempty"`
 	FirstUserSetup         bool                   `protobuf:"varint,4,opt,name=first_user_setup,json=firstUserSetup,proto3" json:"first_user_setup,omitempty"`
 	AnonymousAccessEnabled bool                   `protobuf:"varint,5,opt,name=anonymous_access_enabled,json=anonymousAccessEnabled,proto3" json:"anonymous_access_enabled,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Presentation name for a recognised OIDC provider (for example "Discord").
+	// Empty means the login UI keeps the generic SSO label.
+	OidcProviderName string `protobuf:"bytes,6,opt,name=oidc_provider_name,json=oidcProviderName,proto3" json:"oidc_provider_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetAuthStatusResponse) Reset() {
@@ -144,6 +147,13 @@ func (x *GetAuthStatusResponse) GetAnonymousAccessEnabled() bool {
 		return x.AnonymousAccessEnabled
 	}
 	return false
+}
+
+func (x *GetAuthStatusResponse) GetOidcProviderName() string {
+	if x != nil {
+		return x.OidcProviderName
+	}
+	return ""
 }
 
 // Local login credentials
@@ -2752,13 +2762,14 @@ var File_carbonpanel_v1_auth_proto protoreflect.FileDescriptor
 const file_carbonpanel_v1_auth_proto_rawDesc = "" +
 	"\n" +
 	"\x19carbonpanel/v1/auth.proto\x12\x0ecarbonpanel.v1\x1a\x1bcarbonpanel/v1/common.proto\x1a$gnostic/openapi/v3/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x16\n" +
-	"\x14GetAuthStatusRequest\"\xfb\x01\n" +
+	"\x14GetAuthStatusRequest\"\xa9\x02\n" +
 	"\x15GetAuthStatusResponse\x12,\n" +
 	"\x12local_auth_enabled\x18\x01 \x01(\bR\x10localAuthEnabled\x12!\n" +
 	"\foidc_enabled\x18\x02 \x01(\bR\voidcEnabled\x12-\n" +
 	"\x12allow_registration\x18\x03 \x01(\bR\x11allowRegistration\x12(\n" +
 	"\x10first_user_setup\x18\x04 \x01(\bR\x0efirstUserSetup\x128\n" +
-	"\x18anonymous_access_enabled\x18\x05 \x01(\bR\x16anonymousAccessEnabled\"F\n" +
+	"\x18anonymous_access_enabled\x18\x05 \x01(\bR\x16anonymousAccessEnabled\x12,\n" +
+	"\x12oidc_provider_name\x18\x06 \x01(\tR\x10oidcProviderName\"F\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"\xcd\x02\n" +

@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MPL-2.0
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -60,24 +60,30 @@ func TestOIDCTransactionStoreAtomicConsume(t *testing.T) {
 
 func TestOIDCExchangeStoreOneTime(t *testing.T) {
 	store := newOIDCExchangeStore()
-	code, err := store.create("session-token-value", "192.0.2.10")
+	if _, err := store.create("unbound-token", ""); err == nil {
+		t.Fatal("empty browser binding must be refused")
+	}
+	code, err := store.create("session-token-value", "browser-a")
 	if err != nil || code == "" {
 		t.Fatalf("create code=%q err=%v", code, err)
 	}
-	token, ok := store.consume(code, "192.0.2.10")
+	token, ok := store.consume(code, "browser-a")
 	if !ok || token != "session-token-value" {
 		t.Fatalf("consume token=%q ok=%v", token, ok)
 	}
-	if _, ok := store.consume(code, "192.0.2.10"); ok {
+	if _, ok := store.consume(code, "browser-a"); ok {
 		t.Fatal("exchange code replay must be refused")
 	}
 
-	other, err := store.create("other-token", "192.0.2.20")
+	other, err := store.create("other-token", "browser-b")
 	if err != nil {
 		t.Fatalf("create other: %v", err)
 	}
-	if _, ok := store.consume(other, "192.0.2.99"); ok {
-		t.Fatal("a different client must not redeem the code")
+	if _, ok := store.consume(other, "browser-c"); ok {
+		t.Fatal("a different browser must not redeem the code")
+	}
+	if _, ok := store.consume(other, "browser-b"); ok {
+		t.Fatal("a mismatched browser must consume the code")
 	}
 }
 
@@ -129,10 +135,13 @@ func TestOIDCHandleLoginUsesPKCEStateNonceAndCookieFlags(t *testing.T) {
 		t.Fatal("code_verifier must never appear in the authorization URL")
 	}
 	cookies := rec.Result().Cookies()
-	var stateCookie *http.Cookie
+	var stateCookie, browserCookie *http.Cookie
 	for _, c := range cookies {
-		if c.Name == oidcStateCookie {
+		switch c.Name {
+		case oidcStateCookie:
 			stateCookie = c
+		case oidcBrowserCookie:
+			browserCookie = c
 		}
 	}
 	if stateCookie == nil || !stateCookie.HttpOnly || stateCookie.SameSite != http.SameSiteLaxMode || stateCookie.MaxAge != 300 || stateCookie.Path != "/" {
@@ -140,6 +149,15 @@ func TestOIDCHandleLoginUsesPKCEStateNonceAndCookieFlags(t *testing.T) {
 	}
 	if stateCookie.Value != q.Get("state") {
 		t.Fatal("state cookie must bind to the redirect state")
+	}
+	if browserCookie == nil || browserCookie.Value == "" || browserCookie.Value == stateCookie.Value {
+		t.Fatalf("browser binding cookie: %+v", browserCookie)
+	}
+	if !browserCookie.HttpOnly || browserCookie.SameSite != http.SameSiteLaxMode || browserCookie.MaxAge != 300 || browserCookie.Path != oidcAPIPath {
+		t.Fatalf("browser binding cookie flags: %+v", browserCookie)
+	}
+	if strings.Contains(loc, browserCookie.Value) {
+		t.Fatal("browser binding secret must not appear in the authorization URL")
 	}
 }
 
@@ -355,11 +373,21 @@ func TestOIDCFullCallbackPKCENonceReplayAndExchange(t *testing.T) {
 	if tx == nil || tx.CodeVerifier == "" || tx.Nonce != f.nonce {
 		t.Fatalf("transaction not bound: %+v", tx)
 	}
+	var browserCookie *http.Cookie
+	for _, c := range loginRec.Result().Cookies() {
+		if c.Name == oidcBrowserCookie {
+			browserCookie = c
+		}
+	}
+	if browserCookie == nil || !sameOIDCSecret(tx.Browser, browserCookie.Value) {
+		t.Fatalf("transaction not bound to browser cookie: %+v", browserCookie)
+	}
 
 	callbackReq := func() *http.Request {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/callback?code=fixture-code&state="+url.QueryEscape(state), nil)
 		req.RemoteAddr = remote
 		req.AddCookie(&http.Cookie{Name: oidcStateCookie, Value: state})
+		req.AddCookie(browserCookie)
 		return req
 	}
 	cbRec := httptest.NewRecorder()
@@ -393,6 +421,7 @@ func TestOIDCFullCallbackPKCENonceReplayAndExchange(t *testing.T) {
 	exchangeReq := func(code, addr string) *http.Request {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/oidc/exchange", strings.NewReader(`{"code":"`+code+`"}`))
 		req.RemoteAddr = addr
+		req.AddCookie(browserCookie)
 		return req
 	}
 	exRec := httptest.NewRecorder()
@@ -442,11 +471,21 @@ func oidcCallbackWithFixture(t *testing.T, configure func(*fullOIDCFixture), aft
 	}
 	state := authURL.Query().Get("state")
 	f.nonce = authURL.Query().Get("nonce")
+	var browserCookie *http.Cookie
+	for _, c := range loginRec.Result().Cookies() {
+		if c.Name == oidcBrowserCookie {
+			browserCookie = c
+		}
+	}
+	if browserCookie == nil {
+		t.Fatal("login must set a browser binding cookie")
+	}
 
 	cbRec := httptest.NewRecorder()
 	cbReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/oidc/callback?code=fixture-code&state="+url.QueryEscape(state), nil)
 	cbReq.RemoteAddr = remote
 	cbReq.AddCookie(&http.Cookie{Name: oidcStateCookie, Value: state})
+	cbReq.AddCookie(browserCookie)
 	h.HandleCallback(cbRec, cbReq)
 	if after != nil {
 		after(t, store, f.issuer)

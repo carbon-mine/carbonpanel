@@ -309,8 +309,8 @@ var FamilyStreamAudit = []FamilyStreamSurface{
 		ACL:    "none (browser enrollment / session bootstrap)",
 		Sources: []string{
 			"internal/rpc/server.go:295:mux.HandleFunc(\"/api/v1/auth/oidc/exchange\"",
-			"internal/auth/oidc.go:693:func (h *OIDCHandler) HandleExchange",
-			"internal/auth/oidc.go:713:h.exchangeStore.consume(req.Code, clientIP(r))",
+			"internal/auth/oidc.go:786:func (h *OIDCHandler) HandleExchange",
+			"internal/auth/oidc.go:806:h.exchangeStore.consume(req.Code, browserBinding(r))",
 		},
 	},
 	{

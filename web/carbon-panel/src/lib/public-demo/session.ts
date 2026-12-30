@@ -61,6 +61,7 @@ function restoreDemoSession(isLoading: boolean) {
 		isLoading,
 		localAuthEnabled: true,
 		oidcEnabled: false,
+		oidcProviderName: '',
 		canLinkOidc: false,
 		firstUserSetup: false,
 		allowRegistration: false,

@@ -80,6 +80,10 @@ func (s *AuthService) GetAuthStatus(ctx context.Context, req *connect.Request[v1
 	}
 
 	oidcEnabled := s.oidcHandler != nil && s.oidcHandler.IsEnabled()
+	oidcProviderName := ""
+	if oidcEnabled {
+		oidcProviderName = s.oidcHandler.ProviderName()
+	}
 
 	return connect.NewResponse(&v1.GetAuthStatusResponse{
 		LocalAuthEnabled:       s.authManager.IsLocalAuthEnabled(),
@@ -87,6 +91,7 @@ func (s *AuthService) GetAuthStatus(ctx context.Context, req *connect.Request[v1
 		AllowRegistration:      s.authManager.IsRegistrationAllowed(),
 		FirstUserSetup:         userCount == 0,
 		AnonymousAccessEnabled: s.authManager.IsAnonymousAccessEnabled(),
+		OidcProviderName:       oidcProviderName,
 	}), nil
 }
 

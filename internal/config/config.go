@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -148,6 +149,28 @@ type OIDCConfig struct {
 	// CookieSecure forces Secure on auth cookies behind a TLS-terminating
 	// proxy. Forwarded headers are never trusted as proof of TLS.
 	CookieSecure bool `mapstructure:"cookie_secure" json:"cookie_secure"`
+	// FrontendURL is the optional absolute origin (or base path) of the web UI
+	// when it is served separately from the API, such as the Vite dev server.
+	// Empty keeps OIDC post-callback redirects on the API's own origin.
+	FrontendURL string `mapstructure:"frontend_url" json:"frontend_url"`
+}
+
+// NormalizeOIDCFrontendURL validates the optional OIDC frontend base URL and
+// removes trailing slashes so paths can be appended directly. An empty value
+// means post-callback redirects stay on the panel's own origin.
+func NormalizeOIDCFrontendURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Hostname() == "" {
+		return "", fmt.Errorf("oidc frontend_url must be an absolute http(s) URL")
+	}
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return "", fmt.Errorf("oidc frontend_url must not contain credentials, a query, or a fragment")
+	}
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 type LocalConfig struct {
@@ -539,6 +562,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("auth.oidc.absent_claim_policy", "deny")
 	v.SetDefault("auth.oidc.allow_raw_claim_roles", false)
 	v.SetDefault("auth.oidc.cookie_secure", false)
+	v.SetDefault("auth.oidc.frontend_url", "")
 	v.SetDefault("auth.local.enabled", true)
 	v.SetDefault("auth.local.allow_registration", false)
 	v.SetDefault("auth.allow_no_auth", false)
@@ -668,6 +692,9 @@ func validateConfig(cfg *Config) error {
 		}
 		if strings.TrimSpace(cfg.Auth.OIDC.ClientID) == "" {
 			return fmt.Errorf("oidc client ID cannot be empty when oidc is enabled")
+		}
+		if _, err := NormalizeOIDCFrontendURL(cfg.Auth.OIDC.FrontendURL); err != nil {
+			return err
 		}
 		if policy := cfg.Auth.OIDC.AbsentClaimPolicy; policy != "" && policy != "deny" && policy != "defaults_only" {
 			return fmt.Errorf("oidc absent_claim_policy must be deny or defaults_only, got %q", policy)

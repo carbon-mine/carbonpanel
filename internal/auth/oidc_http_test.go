@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"strings"
 	"testing"
@@ -37,6 +38,11 @@ type oidcHTTPEnv struct {
 
 func newOIDCHTTPEnv(t *testing.T, configure func(*testing.T, *fullOIDCFixture)) *oidcHTTPEnv {
 	t.Helper()
+	return newOIDCHTTPEnvWithFrontendURL(t, configure, "")
+}
+
+func newOIDCHTTPEnvWithFrontendURL(t *testing.T, configure func(*testing.T, *fullOIDCFixture), frontendURL string) *oidcHTTPEnv {
+	t.Helper()
 	f, idp := newFullOIDCFixture(t)
 	if configure != nil {
 		configure(t, f)
@@ -56,6 +62,7 @@ func newOIDCHTTPEnv(t *testing.T, configure func(*testing.T, *fullOIDCFixture)) 
 		ClientID:          "carbon-panel",
 		ClientSecret:      "fixture-secret",
 		RedirectURL:       ts.URL + "/api/v1/auth/oidc/callback",
+		FrontendURL:       frontendURL,
 		RoleClaim:         "groups",
 		RoleMapping:       map[string]string{"user": "user"},
 		AbsentClaimPolicy: "deny",
@@ -176,6 +183,240 @@ func readOIDCHTTPBody(t *testing.T, resp *http.Response) string {
 
 func oidcCallbackQuery(code, state string) url.Values {
 	return url.Values{"code": {code}, "state": {state}}
+}
+
+// TestOIDCCallbackRedirectsToConfiguredFrontendURL keeps post-auth browser
+// redirects on the Vite dev origin while the callback itself stays on the
+// registered API URL.
+func TestOIDCCallbackRedirectsToConfiguredFrontendURL(t *testing.T) {
+	env := newOIDCHTTPEnvWithFrontendURL(t, nil, "http://localhost:5174/")
+
+	authorize := env.login(t)
+	state := authorize.Query().Get("state")
+	env.fixture.nonce = authorize.Query().Get("nonce")
+
+	cb := env.callback(t, oidcCallbackQuery("fixture-code", state), false)
+	if cb.Scheme != "http" || cb.Host != "localhost:5174" || cb.Path != "/login" {
+		t.Fatalf("success redirect = %s, want http://localhost:5174/login?code=...", cb)
+	}
+	if cb.Query().Get("code") == "" || cb.Query().Get("error") != "" {
+		t.Fatalf("success redirect query = %s", cb.RawQuery)
+	}
+
+	rejected := env.callback(t, oidcCallbackQuery("fixture-code", "mismatched-state"), false)
+	if rejected.Scheme != "http" || rejected.Host != "localhost:5174" || rejected.Path != "/login" {
+		t.Fatalf("error redirect = %s, want http://localhost:5174/login?error=...", rejected)
+	}
+	if rejected.Query().Get("error") != "invalid_state" {
+		t.Fatalf("error redirect query = %s, want invalid_state", rejected.RawQuery)
+	}
+}
+
+// TestOIDCExchangeThroughFrontendProxyUsesBrowserBinding reproduces the Vite
+// dev split-origin flow: login and exchange go through the frontend proxy,
+// while the IdP callback reaches the API directly. Callback and exchange have
+// different transport addresses, so the one-time code is bound to the
+// HttpOnly browser binding cookie rather than the client IP.
+func TestOIDCExchangeThroughFrontendProxyUsesBrowserBinding(t *testing.T) {
+	f, idp := newFullOIDCFixture(t)
+	defer idp.Close()
+	m, store := newTestManager(t, testAuthConfig())
+
+	var h *OIDCHandler
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/auth/oidc/login", func(w http.ResponseWriter, r *http.Request) { h.HandleLogin(w, r) })
+	mux.HandleFunc("/api/v1/auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr = "192.0.2.10:43000"
+		h.HandleCallback(w, r)
+	})
+	mux.HandleFunc("/api/v1/auth/oidc/exchange", func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr = "192.0.2.20:43001"
+		h.HandleExchange(w, r)
+	})
+	api := httptest.NewServer(mux)
+	defer api.Close()
+	apiURL, err := url.Parse(api.URL)
+	if err != nil {
+		t.Fatalf("parse API URL: %v", err)
+	}
+	frontend := httptest.NewServer(httputil.NewSingleHostReverseProxy(apiURL))
+	defer frontend.Close()
+
+	handler, err := NewOIDCHandler(m, store, &config.OIDCConfig{
+		Enabled:           true,
+		IssuerURI:         f.issuer,
+		ClientID:          "carbon-panel",
+		ClientSecret:      "fixture-secret",
+		RedirectURL:       api.URL + "/api/v1/auth/oidc/callback",
+		FrontendURL:       frontend.URL,
+		RoleClaim:         "groups",
+		RoleMapping:       map[string]string{"user": "user"},
+		AbsentClaimPolicy: "deny",
+	}, logger.New())
+	if err != nil {
+		t.Fatalf("NewOIDCHandler: %v", err)
+	}
+	h = handler
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatalf("cookiejar: %v", err)
+	}
+	browser := &http.Client{
+		Jar:           jar,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+
+	// Start login on the frontend origin, as the SPA does.
+	loginResp, err := browser.Get(frontend.URL + "/api/v1/auth/oidc/login")
+	if err != nil {
+		t.Fatalf("GET login via frontend: %v", err)
+	}
+	loginBody := readOIDCHTTPBody(t, loginResp)
+	_ = loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusFound {
+		t.Fatalf("login status=%d body=%s", loginResp.StatusCode, loginBody)
+	}
+	authorize, err := url.Parse(loginResp.Header.Get("Location"))
+	if err != nil {
+		t.Fatalf("parse authorize URL: %v", err)
+	}
+	state := authorize.Query().Get("state")
+	f.nonce = authorize.Query().Get("nonce")
+
+	// The IdP redirects the browser straight to the API callback origin.
+	callbackResp, err := browser.Get(api.URL + "/api/v1/auth/oidc/callback?" + oidcCallbackQuery("fixture-code", state).Encode())
+	if err != nil {
+		t.Fatalf("GET callback: %v", err)
+	}
+	callbackBody := readOIDCHTTPBody(t, callbackResp)
+	_ = callbackResp.Body.Close()
+	if callbackResp.StatusCode != http.StatusFound {
+		t.Fatalf("callback status=%d body=%s", callbackResp.StatusCode, callbackBody)
+	}
+	loginRedirect, err := url.Parse(callbackResp.Header.Get("Location"))
+	if err != nil {
+		t.Fatalf("parse callback redirect: %v", err)
+	}
+	if loginRedirect.Host != strings.TrimPrefix(frontend.URL, "http://") || loginRedirect.Path != "/login" {
+		t.Fatalf("callback redirect = %s, want %s/login?code=...", loginRedirect, frontend.URL)
+	}
+	code := loginRedirect.Query().Get("code")
+	if code == "" || loginRedirect.Query().Get("error") != "" {
+		t.Fatalf("callback redirect = %s, want exchange code", loginRedirect)
+	}
+
+	// The SPA redeems the code at its own origin, so the frontend proxy
+	// forwards the request and the browser cookie to the API.
+	exchangeResp, err := browser.Post(frontend.URL+"/api/v1/auth/oidc/exchange", "application/json", strings.NewReader(`{"code":"`+code+`"}`))
+	if err != nil {
+		t.Fatalf("POST exchange via frontend: %v", err)
+	}
+	exchangeBody := readOIDCHTTPBody(t, exchangeResp)
+	_ = exchangeResp.Body.Close()
+	if exchangeResp.StatusCode != http.StatusOK {
+		t.Fatalf("exchange status=%d body=%s", exchangeResp.StatusCode, exchangeBody)
+	}
+	var payload struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(exchangeBody), &payload); err != nil || payload.Token == "" {
+		t.Fatalf("exchange payload err=%v body=%s", err, exchangeBody)
+	}
+	if _, err := m.AuthenticateFromHeader(context.Background(), "Bearer "+payload.Token); err != nil {
+		t.Fatalf("issued session token is not usable: %v", err)
+	}
+}
+
+func TestOIDCExchangeRequiresBrowserBindingCookie(t *testing.T) {
+	env := newOIDCHTTPEnv(t, nil)
+	authorize := env.login(t)
+	state := authorize.Query().Get("state")
+	env.fixture.nonce = authorize.Query().Get("nonce")
+	cb := env.callback(t, oidcCallbackQuery("fixture-code", state), false)
+	code := cb.Query().Get("code")
+	if code == "" {
+		t.Fatalf("callback did not issue exchange code: %s", cb)
+	}
+
+	// A different client on the same transport address cannot redeem the code.
+	attacker := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := attacker.Post(env.server.URL+"/api/v1/auth/oidc/exchange", "application/json", strings.NewReader(`{"code":"`+code+`"}`))
+	if err != nil {
+		t.Fatalf("POST exchange without binding cookie: %v", err)
+	}
+	body := readOIDCHTTPBody(t, resp)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("exchange without browser binding status=%d body=%s", resp.StatusCode, body)
+	}
+
+	// The mismatched attempt consumed the code, so the original browser also fails.
+	replay, replayBody := env.exchange(t, code)
+	_ = replay.Body.Close()
+	if replay.StatusCode != http.StatusBadRequest {
+		t.Fatalf("exchange after mismatched binding status=%d body=%s", replay.StatusCode, replayBody)
+	}
+}
+
+func TestOIDCCallbackRequiresBrowserBindingCookie(t *testing.T) {
+	env := newOIDCHTTPEnv(t, nil)
+	authorize := env.login(t)
+	state := authorize.Query().Get("state")
+	env.fixture.nonce = authorize.Query().Get("nonce")
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatalf("cookiejar: %v", err)
+	}
+	base, err := url.Parse(env.server.URL)
+	if err != nil {
+		t.Fatalf("parse server URL: %v", err)
+	}
+	jar.SetCookies(base, []*http.Cookie{{Name: oidcStateCookie, Value: state, Path: "/"}})
+	partial := &http.Client{
+		Jar:           jar,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	resp, err := partial.Get(env.server.URL + "/api/v1/auth/oidc/callback?" + oidcCallbackQuery("fixture-code", state).Encode())
+	if err != nil {
+		t.Fatalf("GET callback without browser cookie: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		t.Fatalf("callback status=%d", resp.StatusCode)
+	}
+	loc, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil {
+		t.Fatalf("parse callback redirect: %v", err)
+	}
+	if loc.Query().Get("error") != "invalid_state" || loc.Query().Get("code") != "" {
+		t.Fatalf("callback without browser binding = %s, want invalid_state", loc)
+	}
+	replayed := env.callback(t, oidcCallbackQuery("fixture-code", state), false)
+	if replayed.Query().Get("error") != "invalid_state" || replayed.Query().Get("code") != "" {
+		t.Fatalf("replayed callback after binding failure = %s, want invalid_state", replayed)
+	}
+	if env.fixture.tokenCalls != 0 {
+		t.Fatalf("browser-binding failure contacted IdP token endpoint %d times", env.fixture.tokenCalls)
+	}
+}
+
+func TestOIDCRejectsInvalidFrontendURL(t *testing.T) {
+	m, store := newTestManager(t, testAuthConfig())
+	for _, frontendURL := range []string{
+		"http://localhost:5174?next=evil",
+		"https://panel.example.test/ui?",
+		"https://:443",
+	} {
+		_, err := NewOIDCHandler(m, store, &config.OIDCConfig{
+			Enabled: true, IssuerURI: "https://issuer.invalid", ClientID: "client",
+			FrontendURL: frontendURL,
+		}, logger.New())
+		if err == nil || !strings.Contains(err.Error(), "invalid oidc frontend_url") {
+			t.Fatalf("NewOIDCHandler frontend_url=%q error=%v, want invalid oidc frontend_url", frontendURL, err)
+		}
+	}
 }
 
 // TestOIDCRestHandlersOverHTTPSuccessAndRotation walks the complete browser

@@ -23,6 +23,8 @@ This guide walks through running Carbon Panel with [Discord](https://discord.com
 By default, any Discord user can log in. To restrict access to members of a specific server, see [Guild restriction](#guild-restriction) below.
 </Aside>
 
+When `https://discord.com` is the configured issuer, the sign-in page labels this option **Sign in with Discord**. Other OIDC issuers keep the generic **Sign in with SSO** label.
+
 ## Prerequisites
 
 - Docker and Docker Compose
@@ -71,6 +73,11 @@ Open `http://localhost:8080` and create the first local administrator if needed.
 | `CARBONPANEL_AUTH_OIDC_CLIENT_SECRET` | Your Client Secret from the Discord Developer Portal |
 | `CARBONPANEL_AUTH_OIDC_REDIRECT_URL` | The callback URL — must match exactly what you entered under Redirects |
 | `CARBONPANEL_AUTH_OIDC_SCOPES` | Must include `openid`, `identify`, and `email`. Add `guilds` or `guilds.members.read` for server restrictions |
+| `CARBONPANEL_AUTH_OIDC_FRONTEND_URL` | Optional frontend origin for post-login redirects when the UI runs on a different origin, such as `http://localhost:5174` with the Vite dev server. Leave empty when the panel serves its own UI |
+
+When you run the Vite dev server on `http://localhost:5174` while Discord calls back to the controller on `http://localhost:8080`, set `CARBONPANEL_AUTH_OIDC_FRONTEND_URL=http://localhost:5174` so the callback lands on the Vite login page instead of the controller's API-only port. Open the panel at `http://localhost:5174` so the state cookie is set for the host Discord redirects to.
+
+Discord's OIDC tokens do not carry Carbon Panel roles. To give Discord users without a mapped role the standard `user` role, set `CARBONPANEL_AUTH_OIDC_DEFAULT_ROLES=user` and `CARBONPANEL_AUTH_OIDC_ABSENT_CLAIM_POLICY=defaults_only`. A resolved role mapping replaces these defaults. Do not enable `CARBONPANEL_AUTH_OIDC_REJECT_UNMAPPED` with these defaults, because it rejects unmapped users before defaults apply. Never put `admin` in default roles; use an explicit role mapping or [link a local administrator](/guides/oidc/admin-linking/).
 
 ## Guild restriction
 

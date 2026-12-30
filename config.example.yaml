@@ -132,6 +132,8 @@ auth:
     # Exact redirect URI registered with the provider. Carbon Panel callback: /api/v1/auth/oidc/callback
     # (session token is redeemed via one-time POST /api/v1/auth/oidc/exchange, never placed in a URL).
     redirect_url: ""  # e.g. https://panel.example.com/api/v1/auth/oidc/callback
+    # Optional UI origin/base path when the browser UI runs on another origin (e.g. the Vite dev server); empty keeps post-callback redirects on the panel origin.
+    frontend_url: ""
     scopes: ["openid", "profile", "email"]
     # Role claim value may be a string, string array, or JSON-encoded string array.
     role_claim: "groups"  # Claim containing group/role values to evaluate (usually "groups")

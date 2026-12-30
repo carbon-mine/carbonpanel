@@ -118,6 +118,7 @@ authStore.restoreState({
 	isLoading: false,
 	localAuthEnabled: true,
 	oidcEnabled: false,
+	oidcProviderName: '',
 	canLinkOidc: false,
 	firstUserSetup: false,
 	allowRegistration: false,

@@ -116,6 +116,9 @@ message GetAuthStatusResponse {
   bool allow_registration = 3;
   bool first_user_setup = 4;
   bool anonymous_access_enabled = 5;
+  // Presentation name for a recognised OIDC provider (for example "Discord").
+  // Empty means the login UI keeps the generic SSO label.
+  string oidc_provider_name = 6;
 }
 
 // Local login credentials

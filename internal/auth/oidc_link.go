@@ -16,7 +16,7 @@ import (
 
 const (
 	oidcLinkCookie = "oidc_link_browser"
-	oidcLinkPath   = "/api/v1/auth/oidc"
+	oidcLinkPath   = oidcAPIPath
 	oidcLinkPage   = "/settings?tab=auth&oidc_link="
 	oidcLinkTTL    = 5 * time.Minute
 )
@@ -69,7 +69,7 @@ func (s *oidcLinkStore) consume(token, browser string) *oidcLinkIntent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	intent := s.intents[token]
-	if intent == nil || !sameOIDCState(intent.browser, browser) {
+	if intent == nil || !sameOIDCSecret(intent.browser, browser) {
 		return nil
 	}
 	delete(s.intents, token)
@@ -130,8 +130,8 @@ func (h *OIDCHandler) liveLink(ctx context.Context, intent *oidcLinkIntent) bool
 	return err == nil && ok
 }
 
-func writeLinkResult(w http.ResponseWriter, r *http.Request, result string) {
+func (h *OIDCHandler) writeLinkResult(w http.ResponseWriter, r *http.Request, result string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	http.Redirect(w, r, oidcLinkPage+result, http.StatusFound)
+	http.Redirect(w, r, h.frontendRedirect(oidcLinkPage+result), http.StatusFound)
 }

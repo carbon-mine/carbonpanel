@@ -7,7 +7,7 @@ package auth
 
 import "testing"
 
-func TestSameOIDCState(t *testing.T) {
+func TestSameOIDCSecret(t *testing.T) {
 	tests := []struct {
 		name          string
 		cookieState   string
@@ -22,8 +22,8 @@ func TestSameOIDCState(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := sameOIDCState(tt.cookieState, tt.callbackState); got != tt.want {
-				t.Fatalf("sameOIDCState(%q, %q) = %v, want %v", tt.cookieState, tt.callbackState, got, tt.want)
+			if got := sameOIDCSecret(tt.cookieState, tt.callbackState); got != tt.want {
+				t.Fatalf("sameOIDCSecret(%q, %q) = %v, want %v", tt.cookieState, tt.callbackState, got, tt.want)
 			}
 		})
 	}

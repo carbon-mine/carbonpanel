@@ -35,6 +35,7 @@ interface AuthState {
 	isLoading: boolean;
 	localAuthEnabled: boolean;
 	oidcEnabled: boolean;
+	oidcProviderName: string;
 	canLinkOidc: boolean;
 	firstUserSetup: boolean;
 	allowRegistration: boolean;
@@ -66,6 +67,7 @@ function createAuthStore() {
 		isLoading: true,
 		localAuthEnabled: true,
 		oidcEnabled: false,
+		oidcProviderName: '',
 		canLinkOidc: false,
 		firstUserSetup: false,
 		allowRegistration: false,
@@ -97,6 +99,7 @@ function createAuthStore() {
 					...state,
 					localAuthEnabled: response.localAuthEnabled,
 					oidcEnabled: response.oidcEnabled,
+					oidcProviderName: response.oidcProviderName || '',
 					firstUserSetup: response.firstUserSetup,
 					allowRegistration: response.allowRegistration,
 					anonymousAccessEnabled: response.anonymousAccessEnabled
@@ -223,6 +226,7 @@ function createAuthStore() {
 				isLoading: false,
 				localAuthEnabled: currentState.localAuthEnabled,
 				oidcEnabled: currentState.oidcEnabled,
+				oidcProviderName: currentState.oidcProviderName,
 				canLinkOidc: false,
 				firstUserSetup: currentState.firstUserSetup,
 				allowRegistration: currentState.allowRegistration,
@@ -296,6 +300,7 @@ function createAuthStore() {
 				isLoading: false,
 				localAuthEnabled: true,
 				oidcEnabled: false,
+				oidcProviderName: '',
 				canLinkOidc: false,
 				firstUserSetup: true,
 				allowRegistration: false,
