@@ -532,15 +532,15 @@ func TestWaitForPlayable(t *testing.T) {
 func TestGameEndpoint(t *testing.T) {
 	node := &db.Node{AdvertisedIP: "192.168.0.20", Host: "tcp://10.0.0.5:2376"}
 	server := &db.Server{Port: 25565}
-	if got := gameEndpoint(server, node, 0); got != "192.168.0.20:25565" {
+	if got := gameEndpoint(server, node); got != "192.168.0.20:25565" {
 		t.Fatalf("gameEndpoint = %q", got)
 	}
 	nodeNoIP := &db.Node{Host: "tcp://10.0.0.5:2376"}
-	if got := gameEndpoint(server, nodeNoIP, 0); got != "10.0.0.5:25565" {
+	if got := gameEndpoint(server, nodeNoIP); got != "10.0.0.5:25565" {
 		t.Fatalf("gameEndpoint host fallback = %q", got)
 	}
 	proxied := &db.Server{Port: 25565, ProxyHostname: "play.example.test"}
-	if got := gameEndpoint(proxied, node, 25565); got != "play.example.test:25565" {
-		t.Fatalf("gameEndpoint proxy = %q", got)
+	if got := gameEndpoint(proxied, node); got != "192.168.0.20:25565" {
+		t.Fatalf("gameEndpoint for a proxied server = %q", got)
 	}
 }

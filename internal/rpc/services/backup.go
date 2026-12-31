@@ -839,7 +839,7 @@ func (s *BackupService) restoreBackupNow(ctx context.Context, server *storage.Se
 		if node == nil {
 			node = &storage.Node{}
 		}
-		endpoint := gameEndpoint(server, node, 0)
+		endpoint := gameEndpoint(server, node)
 		if perr := waitForPlayable(ctx, endpoint, restorePlayabilityTimeout); perr != nil {
 			msg += fmt.Sprintf("; player connections not yet verified on %s (server may still be starting)", endpoint)
 		} else {

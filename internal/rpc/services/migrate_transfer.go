@@ -26,6 +26,7 @@ import (
 	"github.com/athNdev/carbon-panel/internal/docker"
 	"github.com/athNdev/carbon-panel/internal/nodestorage"
 	"github.com/athNdev/carbon-panel/internal/operation"
+	"github.com/athNdev/carbon-panel/internal/proxy"
 	"github.com/athNdev/carbon-panel/internal/serverruntime"
 	"github.com/athNdev/carbon-panel/internal/worldstore"
 	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
@@ -46,6 +47,7 @@ var restorePlayabilityTimeout = 2 * time.Minute
 const migrationPlayabilityPoll = 5 * time.Second
 
 var errMigrationNeedsReconciliation = errors.New("confirm which node holds the world before retrying the migration")
+var errMigrationBackendUnavailable = errors.New("target game backend is unavailable")
 
 // acquireMigrationNodeGates holds both node keys for the whole migration. The
 // sorted order makes a pair of migrations with swapped source/target nodes
@@ -207,7 +209,6 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	// started, stopped/paused/sleep-intent servers stay stopped and get their
 	// container on the next start.
 	newContainerID := ""
-	endpoint := ""
 	if isRunning {
 		if targetDockerCli == nil {
 			return nil, rollback("", errors.New("target docker client unavailable"))
@@ -222,12 +223,14 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 			return nil, rollback(newContainerID, fmt.Errorf("failed to start container on target node: %w", serr))
 		}
 
-		// Players must be able to connect before the migration is called
-		// successful (OSS-234 acceptance); roll back a target that never
-		// becomes playable.
-		endpoint = gameEndpoint(server, targetNode, s.proxyListenPort())
+		// The public proxy route still belongs to the source until cutover.
+		// Check the target backend itself before committing ownership.
+		endpoint, err := migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
+		if err != nil {
+			return nil, rollback(newContainerID, fmt.Errorf("%w: resolve destination address: %w", errMigrationBackendUnavailable, err))
+		}
 		if perr := waitForPlayable(ctx, endpoint, migrationPlayabilityTimeout); perr != nil {
-			return nil, rollback(newContainerID, fmt.Errorf("target did not become playable: %w", perr))
+			return nil, rollback(newContainerID, fmt.Errorf("%w: %w", errMigrationBackendUnavailable, perr))
 		}
 	}
 
@@ -272,7 +275,7 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	durationMs := time.Since(startTime).Milliseconds()
 	detail := "; target will start on next boot per its stopped intent"
 	if isRunning {
-		detail = "; player connections verified on " + endpoint
+		detail = "; target game port reachable"
 	}
 	msg := fmt.Sprintf("Migrated '%s' to node '%s' (%dms downtime; world transfer verified%s)", server.Name, targetNode.ID, durationMs, detail)
 	s.log.Info("%s", msg)
@@ -287,12 +290,15 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	}, nil
 }
 
-// migrationResponseError maps migration failures onto connect errors: an
-// unreachable storage side is a refusal, everything else is internal. The
-// journaled operation stays visible for recovery in either case.
+// migrationResponseError maps migration failures onto Connect errors. The
+// journaled operation stays visible for recovery.
 func migrationResponseError(err error) error {
 	if errors.Is(err, storage.ErrServerOperationConflict) {
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("request_id is already bound to a different migration intent or an older attempt"))
+	}
+	if errors.Is(err, operation.ErrAlreadyFailed) {
+		// Journal replay carries stored diagnostics. Keep those off the RPC.
+		return connect.NewError(connect.CodeFailedPrecondition, operation.ErrAlreadyFailed)
 	}
 	if errors.Is(err, errMigrationNeedsReconciliation) {
 		// The journal records backend causes. The RPC gives the operator the
@@ -309,6 +315,17 @@ func migrationResponseError(err error) error {
 			code = connect.CodeFailedPrecondition
 		}
 		return connect.NewError(code, err)
+	}
+	if errors.Is(err, errMigrationBackendUnavailable) {
+		// The operation journal retains the probe cause and private backend address.
+		switch {
+		case errors.Is(err, context.Canceled):
+			return connect.NewError(connect.CodeCanceled, context.Canceled)
+		case errors.Is(err, context.DeadlineExceeded):
+			return connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+		default:
+			return connect.NewError(connect.CodeUnavailable, errMigrationBackendUnavailable)
+		}
 	}
 	if errors.Is(err, context.Canceled) {
 		return connect.NewError(connect.CodeCanceled, err)
@@ -463,13 +480,22 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// gameEndpoint returns the address players connect to for a server: the
-// proxy listener for proxied servers, otherwise the game port on the target
-// node's advertised address.
-func gameEndpoint(server *storage.Server, targetNode *storage.Node, proxyListenPort int) string {
-	if server.ProxyHostname != "" && proxyListenPort > 0 {
-		return net.JoinHostPort(server.ProxyHostname, strconv.Itoa(proxyListenPort))
+// migrationTargetEndpoint follows the proxy's backend topology for a local
+// proxied destination, where Docker may not publish the game port on the host.
+func migrationTargetEndpoint(ctx context.Context, server *storage.Server, node *storage.Node, cli *docker.Client, containerID string) (string, error) {
+	local := node.IsLocal || node.Host == "" || strings.HasPrefix(node.Host, "unix://")
+	if local && cli.UsesProxyGamePort(server) {
+		host, err := proxy.GetContainerIPContext(ctx, cli.GetDockerClient(), containerID, cli.GetConfig().NetworkName)
+		if err != nil {
+			return "", err
+		}
+		return net.JoinHostPort(host, strconv.Itoa(docker.DefaultMinecraftPort)), nil
 	}
+	return gameEndpoint(server, node), nil
+}
+
+// gameEndpoint returns a node's direct game port.
+func gameEndpoint(server *storage.Server, targetNode *storage.Node) string {
 	host := strings.TrimSpace(targetNode.AdvertisedIP)
 	if host == "" {
 		host = dockerHostAddress(targetNode.Host)
@@ -517,13 +543,4 @@ func waitForPlayable(ctx context.Context, addr string, timeout time.Duration) er
 		case <-time.After(wait):
 		}
 	}
-}
-
-// proxyListenPort is the player-facing proxy listener used for playability
-// probes of proxied servers; zero when no proxy listener is configured.
-func (s *ServerService) proxyListenPort() int {
-	if s.config != nil && s.config.Proxy.Enabled && len(s.config.Proxy.ListenPorts) > 0 {
-		return int(s.config.Proxy.ListenPorts[0])
-	}
-	return 0
 }

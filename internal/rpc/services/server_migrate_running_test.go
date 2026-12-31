@@ -118,6 +118,9 @@ func (f *fakeNodeDaemon) handler() http.HandlerFunc {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/carbon-panel-server-server-1/json") && f.namedSource:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"Id":"legacy-replacement","Name":"/carbon-panel-server-server-1","State":{"Status":"running","Running":true}}`))
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/new-2/json"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Id":"new-2","NetworkSettings":{"Networks":{"bridge":{"IPAddress":"192.0.2.1"},"carbon-panel-network":{"IPAddress":"192.0.2.2"}}}}`))
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/old-1/json"):
 			w.Header().Set("Content-Type", "application/json")
 			if f.inspectCode != 0 {
@@ -611,6 +614,159 @@ func TestMigrateServerPlayabilityTimeoutRollsBack(t *testing.T) {
 	}
 	if updated.NodeID != "node-1" {
 		t.Fatalf("rollback must keep source ownership, got %s", updated.NodeID)
+	}
+}
+
+func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		targetServing bool
+	}{
+		{name: "proxy listener alone cannot confirm a destination"},
+		{name: "destination reachable", targetServing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunningMigrationFixture(t)
+			fixtureProxy, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = fixtureProxy.Close() })
+			go func() {
+				for {
+					conn, err := fixtureProxy.Accept()
+					if err != nil {
+						return
+					}
+					_ = conn.Close()
+				}
+			}()
+			proxyPort := fixtureProxy.Addr().(*net.TCPAddr).Port
+			f.svc.config.Proxy.Enabled = true
+			f.svc.config.Proxy.ListenPorts = []int{proxyPort}
+			router := &recordingRouter{}
+			f.svc.proxy = router
+			ctx := context.Background()
+			if err := f.store.UpdateServerFields(ctx, "server-1", map[string]interface{}{
+				"proxy_hostname": "127.0.0.1",
+				"proxy_port":     proxyPort,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.targetServing {
+				_ = f.listener.Close()
+			}
+			oldTimeout := migrationPlayabilityTimeout
+			migrationPlayabilityTimeout = 300 * time.Millisecond
+			t.Cleanup(func() { migrationPlayabilityTimeout = oldTimeout })
+
+			request := &v1.MigrateServerRequest{
+				Id: "server-1", TargetNodeId: "node-2", Force: boolPtr(true), RequestId: "destination-backend-check",
+			}
+			response, migrationErr := f.svc.MigrateServer(ctx, connect.NewRequest(request))
+			server, err := f.store.GetServer(ctx, "server-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.targetServing {
+				if migrationErr != nil || server.NodeID != "node-2" || router.last(t).ContainerID != "new-2" {
+					t.Fatalf("reachable destination did not take ownership: %v, node %q", migrationErr, server.NodeID)
+				}
+				if message := response.Msg.GetMessage(); !strings.Contains(message, "target game port reachable") ||
+					strings.Contains(message, f.listener.Addr().String()) {
+					t.Fatalf("success message must report reachability without the backend address: %q", message)
+				}
+				return
+			}
+			var rpcError *connect.Error
+			if !errors.As(migrationErr, &rpcError) || rpcError.Code() != connect.CodeUnavailable ||
+				rpcError.Message() != "target game backend is unavailable" {
+				t.Fatalf("want a safe unavailable response while only the proxy listener is reachable, got %v (node %q)", migrationErr, server.NodeID)
+			}
+			operations, err := f.store.ListServerOperations(ctx)
+			if err != nil || len(operations) != 1 || !strings.Contains(operations[0].LastError, f.listener.Addr().String()) {
+				t.Fatalf("the operation journal must retain the failed destination probe: %v", err)
+			}
+			if server.NodeID != "node-1" || server.ContainerID != "old-1" || len(router.routes) != 0 {
+				t.Fatal("unreachable destination changed ownership or the proxy route")
+			}
+			if !f.target.has("DELETE /containers/new-2") || !f.source.has("POST /containers/old-1/start") ||
+				f.source.has("DELETE /containers/old-1") {
+				t.Fatal("unreachable destination did not clean up the target and restart the retained source")
+			}
+			if err := f.store.AssertNoServerOperation(ctx, "server-1"); err != nil {
+				t.Fatalf("proved rollback should release the operation: %v", err)
+			}
+			startAttempts := f.target.count("POST /containers/new-2/start")
+			_, replayErr := f.svc.MigrateServer(ctx, connect.NewRequest(request))
+			if !errors.As(replayErr, &rpcError) || rpcError.Code() != connect.CodeFailedPrecondition ||
+				rpcError.Message() != operation.ErrAlreadyFailed.Error() {
+				t.Fatalf("same-request replay must report the failed operation without backend details: %v", replayErr)
+			}
+			if f.target.count("POST /containers/new-2/start") != startAttempts {
+				t.Fatal("same-request replay must not start a second target")
+			}
+		})
+	}
+}
+
+func TestMigrationBackendResponseKeepsContextAndRecoveryWithoutAddresses(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cause   error
+		code    connect.Code
+		message string
+	}{
+		{"canceled", context.Canceled, connect.CodeCanceled, context.Canceled.Error()},
+		{"deadline", context.DeadlineExceeded, connect.CodeDeadlineExceeded, context.DeadlineExceeded.Error()},
+		{"unavailable", nil, connect.CodeUnavailable, errMigrationBackendUnavailable.Error()},
+		{"unconfirmed recovery", errors.Join(context.Canceled, errMigrationNeedsReconciliation), connect.CodeFailedPrecondition, errMigrationNeedsReconciliation.Error()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := errors.Join(errMigrationBackendUnavailable, errors.New("private destination detail"), tc.cause)
+			var reply *connect.Error
+			if !errors.As(migrationResponseError(err), &reply) || reply.Code() != tc.code || reply.Message() != tc.message {
+				t.Fatalf("response = %v, want %v %q", reply, tc.code, tc.message)
+			}
+		})
+	}
+}
+
+func TestMigrationTargetEndpointUsesLocalProxyContainerNetwork(t *testing.T) {
+	f := newRunningMigrationFixture(t)
+	ctx := context.Background()
+	targetNode, err := f.store.GetNode(ctx, "node-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetClient, err := f.svc.getDockerClientStrict(targetNode.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetNode.IsLocal = true
+	targetClient.SetProxyEnabled(true)
+	for _, tc := range []struct {
+		name        string
+		port        int
+		proxyPort   int
+		endpoint    string
+		inspections int
+	}{
+		{"routing metadata on a direct server", 25570, 0, "127.0.0.1:25570", 0},
+		{"proxied server with a listener", 25570, 25568, "192.0.2.2:25565", 1},
+		{"internal-only proxied server", 0, 0, "192.0.2.2:25565", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := f.target.count("GET /containers/new-2/json")
+			server := &db.Server{ProxyHostname: "play.example.test", Port: tc.port, ProxyPort: tc.proxyPort}
+			endpoint, err := migrationTargetEndpoint(ctx, server, targetNode, targetClient, "new-2")
+			if err != nil || endpoint != tc.endpoint {
+				t.Fatalf("migration endpoint = %q (%v), want %q", endpoint, err, tc.endpoint)
+			}
+			if f.target.count("GET /containers/new-2/json")-before != tc.inspections || f.source.has("GET /containers/new-2/json") {
+				t.Fatal("migration used an unexpected network address source")
+			}
+		})
 	}
 }
 

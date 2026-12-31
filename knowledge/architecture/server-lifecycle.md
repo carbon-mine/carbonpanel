@@ -4,7 +4,7 @@ title: Server lifecycle policy
 description: Starts share node admission behind an in-process node gate, and config recreation records canonical container recovery identities.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, cmd/carbon-panel/main.go]
+code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/migrate_transfer.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, cmd/carbon-panel/main.go]
 sources:
   - title: Shared server admission
     resource: ../../docs/adr/0011-server-runtime-admission.md
@@ -29,12 +29,17 @@ migrating so its in-memory world can be saved.
 Migration rechecks runtime state. A running source stops and disconnects
 players. The world is copied and verified before the target starts. A stopped
 server moves its world and ownership without creating a target container.
+Running migration probes the destination game TCP port before moving ownership.
+A local destination whose Docker game port uses proxy mode is checked on the
+new container's network address. The public proxy listener still uses the
+source route at this point.
 A target daemon identity mismatch refuses migration even with force enabled.
 
 Migration request keys bind the destination and effective force setting as
 well as the journal's source identity. A changed request or an older key
-without comparable inputs conflicts. Destination directory creation occurs
-only after journal admission.
+without comparable inputs conflicts. A failed request replay reports the
+recorded failure without publishing the backend address. Destination directory
+creation occurs only after journal admission.
 
 Migration updates runtime ownership and port leases in one transaction and
 preserves changes to other settings. Rollback uses a bounded recovery context
