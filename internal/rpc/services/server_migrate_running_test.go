@@ -660,7 +660,9 @@ func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
 			migrationPlayabilityTimeout = 300 * time.Millisecond
 			t.Cleanup(func() { migrationPlayabilityTimeout = oldTimeout })
 
-			migrationErr := f.migrate(t)
+			response, migrationErr := f.svc.MigrateServer(ctx, connect.NewRequest(&v1.MigrateServerRequest{
+				Id: "server-1", TargetNodeId: "node-2", Force: boolPtr(true),
+			}))
 			server, err := f.store.GetServer(ctx, "server-1")
 			if err != nil {
 				t.Fatal(err)
@@ -669,10 +671,20 @@ func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
 				if migrationErr != nil || server.NodeID != "node-2" || router.last(t).ContainerID != "new-2" {
 					t.Fatalf("reachable destination did not take ownership: %v, node %q", migrationErr, server.NodeID)
 				}
+				if message := response.Msg.GetMessage(); !strings.Contains(message, "target game port reachable") ||
+					strings.Contains(message, f.listener.Addr().String()) {
+					t.Fatalf("success message must report reachability without the backend address: %q", message)
+				}
 				return
 			}
-			if migrationErr == nil {
-				t.Fatalf("migration returned success while only the proxy listener was reachable (server now belongs to %q)", server.NodeID)
+			var rpcError *connect.Error
+			if !errors.As(migrationErr, &rpcError) || rpcError.Code() != connect.CodeUnavailable ||
+				rpcError.Message() != "target game backend is unavailable" {
+				t.Fatalf("want a safe unavailable response while only the proxy listener is reachable, got %v (node %q)", migrationErr, server.NodeID)
+			}
+			operations, err := f.store.ListServerOperations(ctx)
+			if err != nil || len(operations) != 1 || !strings.Contains(operations[0].LastError, f.listener.Addr().String()) {
+				t.Fatalf("the operation journal must retain the failed destination probe: %v", err)
 			}
 			if server.NodeID != "node-1" || server.ContainerID != "old-1" || len(router.routes) != 0 {
 				t.Fatal("unreachable destination changed ownership or the proxy route")

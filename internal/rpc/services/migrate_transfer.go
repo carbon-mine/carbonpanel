@@ -47,6 +47,7 @@ var restorePlayabilityTimeout = 2 * time.Minute
 const migrationPlayabilityPoll = 5 * time.Second
 
 var errMigrationNeedsReconciliation = errors.New("confirm which node holds the world before retrying the migration")
+var errMigrationBackendUnavailable = errors.New("target game backend is unavailable")
 
 // acquireMigrationNodeGates holds both node keys for the whole migration. The
 // sorted order makes a pair of migrations with swapped source/target nodes
@@ -227,10 +228,10 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 		// Check the target backend itself before committing ownership.
 		endpoint, err = s.migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
 		if err != nil {
-			return nil, rollback(newContainerID, fmt.Errorf("resolve target game backend: %w", err))
+			return nil, rollback(newContainerID, fmt.Errorf("%w: resolve destination address: %w", errMigrationBackendUnavailable, err))
 		}
 		if perr := waitForPlayable(ctx, endpoint, migrationPlayabilityTimeout); perr != nil {
-			return nil, rollback(newContainerID, fmt.Errorf("target game backend did not become reachable: %w", perr))
+			return nil, rollback(newContainerID, fmt.Errorf("%w: %w", errMigrationBackendUnavailable, perr))
 		}
 	}
 
@@ -275,7 +276,7 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	durationMs := time.Since(startTime).Milliseconds()
 	detail := "; target will start on next boot per its stopped intent"
 	if isRunning {
-		detail = "; target game port reachable on " + endpoint
+		detail = "; target game port reachable"
 	}
 	msg := fmt.Sprintf("Migrated '%s' to node '%s' (%dms downtime; world transfer verified%s)", server.Name, targetNode.ID, durationMs, detail)
 	s.log.Info("%s", msg)
@@ -290,9 +291,8 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	}, nil
 }
 
-// migrationResponseError maps migration failures onto connect errors: an
-// unreachable storage side is a refusal, everything else is internal. The
-// journaled operation stays visible for recovery in either case.
+// migrationResponseError maps migration failures onto Connect errors. The
+// journaled operation stays visible for recovery.
 func migrationResponseError(err error) error {
 	if errors.Is(err, storage.ErrServerOperationConflict) {
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("request_id is already bound to a different migration intent or an older attempt"))
@@ -318,6 +318,10 @@ func migrationResponseError(err error) error {
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return connect.NewError(connect.CodeDeadlineExceeded, err)
+	}
+	if errors.Is(err, errMigrationBackendUnavailable) {
+		// The operation journal retains the probe cause and private backend address.
+		return connect.NewError(connect.CodeUnavailable, errMigrationBackendUnavailable)
 	}
 	if errors.Is(err, storage.ErrActiveOperation) || errors.Is(err, operation.ErrInProgress) {
 		return connect.NewError(connect.CodeAborted, fmt.Errorf("migration refused while another operation owns the server: %w", err))
