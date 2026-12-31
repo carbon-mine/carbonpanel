@@ -242,6 +242,8 @@ var ProcedurePermissions = map[string]ProcedurePermission{
 	// panel at an arbitrary Docker host. These were previously absent from
 	// this table, which meant any authenticated user fell through the
 	// interceptor's "no mapping found" path with zero RBAC enforcement.
+	"/carbonpanel.v1.NodeService/ReplaceNodeDaemon": {Resource: ResourceNodes, Action: ActionUpdate, ObjectIDField: "id"},
+
 	"/carbonpanel.v1.NodeService/ListNodes":  {Resource: ResourceNodes, Action: ActionRead},
 	"/carbonpanel.v1.NodeService/ScanNodes":  {Resource: ResourceNodes, Action: ActionRead},
 	"/carbonpanel.v1.NodeService/GetNode":    {Resource: ResourceNodes, Action: ActionRead, ObjectIDField: "id"},

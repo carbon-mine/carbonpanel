@@ -67,6 +67,8 @@ service NodeService {
   rpc PingNode(PingNodeRequest) returns (PingNodeResponse);
   // Discover candidate Docker daemons using the bounded local-interface scan.
   rpc ScanNodes(ScanNodesRequest) returns (ScanNodesResponse);
+  // Inspect or explicitly accept a replacement on a disabled, unused legacy node.
+  rpc ReplaceNodeDaemon(ReplaceNodeDaemonRequest) returns (ReplaceNodeDaemonResponse);
 }
 
 // Request a bounded scan of local Docker daemon candidates.
@@ -172,4 +174,25 @@ message PingNodeResponse {
   string message = 2;
   NodeStatus status = 3;
   int64 latency_ms = 4;
+}
+
+// Omit confirmation for a read-only preview. Confirm only the exact preview.
+message ReplaceNodeDaemonRequest {
+  string id = 1;
+  DaemonReplacement confirmation = 2;
+}
+
+// Identity pair and node version reviewed by the operator.
+message DaemonReplacement {
+  string accepted_id = 1;
+  string observed_id = 2;
+  int64 endpoint_generation = 3;
+  google.protobuf.Timestamp node_created_at = 4;
+  string node_name = 5;
+}
+
+// Preview is present only before acceptance.
+message ReplaceNodeDaemonResponse {
+  DaemonReplacement preview = 1;
+  bool replaced = 2;
 }

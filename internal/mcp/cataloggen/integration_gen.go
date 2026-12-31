@@ -12,6 +12,7 @@ package main
 
 import (
 	"fmt"
+	"go/format"
 	"os"
 	"sort"
 	"strings"
@@ -169,7 +170,11 @@ func writeIntegrationCatalog(specs []combinedSpec) {
 		matrix.Counts.DeclaredRPCs, matrix.Counts.MountedReachable,
 		matrix.Counts.ExcludedByReason, matrix.Counts.SupportedOperations, len(specs))
 
-	if err := os.WriteFile("internal/mcp/integration_catalog.go", []byte(b.String()), 0o644); err != nil {
+	formatted, err := format.Source([]byte(b.String()))
+	if err != nil {
+		panic(err)
+	}
+	if err := os.WriteFile("internal/mcp/integration_catalog.go", formatted, 0o644); err != nil {
 		panic(err)
 	}
 	fmt.Printf("combined tools=%d\n", len(specs))

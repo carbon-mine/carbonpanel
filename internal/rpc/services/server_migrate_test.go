@@ -544,3 +544,19 @@ func TestGameEndpoint(t *testing.T) {
 		t.Fatalf("gameEndpoint for a proxied server = %q", got)
 	}
 }
+
+func TestMigrationRejectsReplacedTargetBeforeTransfer(t *testing.T) {
+	f := newMigrationFixture(t)
+	ctx := context.Background()
+	original, err := f.store.GetNode(ctx, "node-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.DB().Model(&db.Node{}).Where("id = ?", original.ID).Update("endpoint_generation", original.EndpointGeneration+1).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.migrateServerNow(ctx, f.server, original, nil, nil, f.worldA, false, "", time.Now())
+	if err != db.ErrNodeUpdateConflict || len(f.worldFiles(t, f.worldB)) != 0 {
+		t.Fatalf("target changed before migration: %v", err)
+	}
+}

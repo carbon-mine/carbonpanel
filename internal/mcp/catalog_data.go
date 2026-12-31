@@ -4,7 +4,7 @@
 
 package mcp
 
-const descriptorFingerprint = "0d39dda9a667b6b66f3ba6e29f0daebf47972319ee168ac0988185cfe41266f3"
+const descriptorFingerprint = "c2217ac5c559c945cd5afb084b91deac32e2becc61c7abc06d3d33a38b221418"
 
 var rawCatalogEntries = []CatalogEntry{
 	{Procedure: "/carbonpanel.v1.ActivityService/ListActivityLogs", Service: "carbonpanel.v1.ActivityService", Method: "ListActivityLogs", Client: "NewActivityServiceClient", Scope: "activity/read[server_id]", Class: ClassExclude, Build: PanelBuildStableV140},
@@ -124,6 +124,7 @@ var rawCatalogEntries = []CatalogEntry{
 	{Procedure: "/carbonpanel.v1.NodeService/GetNode", Service: "carbonpanel.v1.NodeService", Method: "GetNode", Client: "NewNodeServiceClient", Scope: "nodes/read[id]", Class: ClassExclude, Build: PanelBuildStableV140},
 	{Procedure: "/carbonpanel.v1.NodeService/ListNodes", Service: "carbonpanel.v1.NodeService", Method: "ListNodes", Client: "NewNodeServiceClient", Scope: "nodes/read", Class: ClassExclude, Build: PanelBuildStableV140},
 	{Procedure: "/carbonpanel.v1.NodeService/PingNode", Service: "carbonpanel.v1.NodeService", Method: "PingNode", Client: "NewNodeServiceClient", Scope: "nodes/read[id]", Class: ClassExclude, Build: PanelBuildStableV140},
+	{Procedure: "/carbonpanel.v1.NodeService/ReplaceNodeDaemon", Service: "carbonpanel.v1.NodeService", Method: "ReplaceNodeDaemon", Client: "NewNodeServiceClient", Scope: "nodes/update[id]", Class: ClassExclude, Build: PanelBuildDaemonReplacement},
 	{Procedure: "/carbonpanel.v1.NodeService/ScanNodes", Service: "carbonpanel.v1.NodeService", Method: "ScanNodes", Client: "NewNodeServiceClient", Scope: "nodes/read", Class: ClassExclude, Build: PanelBuildStableV140},
 	{Procedure: "/carbonpanel.v1.NodeService/UpdateNode", Service: "carbonpanel.v1.NodeService", Method: "UpdateNode", Client: "NewNodeServiceClient", Scope: "nodes/update[id]", Class: ClassExclude, Build: PanelBuildStableV140},
 	{Procedure: "/carbonpanel.v1.OperationService/GetOperation", Service: "carbonpanel.v1.OperationService", Method: "GetOperation", Client: "NewOperationServiceClient", Scope: "servers/read[server_id]", Class: ClassExclude, Build: PanelBuildStableV140},

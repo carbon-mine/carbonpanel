@@ -30,19 +30,21 @@ var _ carbonpanelv1connect.NodeServiceHandler = (*NodeService)(nil)
 
 // NodeService handles Docker daemon node management RPCs
 type NodeService struct {
-	store *storage.Store
-	pool  *docker.ClientPool
-	log   *logger.Logger
-	scan  func(context.Context) *v1.ScanNodesResponse
+	store              *storage.Store
+	pool               *docker.ClientPool
+	log                *logger.Logger
+	scan               func(context.Context) *v1.ScanNodesResponse
+	inspectReplacement func(context.Context, *storage.Node) (string, error)
 }
 
 // NewNodeService creates a new NodeService instance
 func NewNodeService(store *storage.Store, pool *docker.ClientPool, log *logger.Logger) *NodeService {
 	return &NodeService{
-		store: store,
-		pool:  pool,
-		log:   log,
-		scan:  nodescan.New(store, log).Scan,
+		store:              store,
+		pool:               pool,
+		log:                log,
+		scan:               nodescan.New(store, log).Scan,
+		inspectReplacement: pool.InspectReplacement,
 	}
 }
 

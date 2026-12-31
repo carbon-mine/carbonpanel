@@ -9,8 +9,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -555,5 +558,46 @@ func TestClientPool_BaseConfigInheritance(t *testing.T) {
 	}
 	if pool.baseConfig.NetworkMTU != 1280 {
 		t.Fatalf("expected MTU 1280, got %d", pool.baseConfig.NetworkMTU)
+	}
+}
+
+func TestInspectReplacementReadOnly(t *testing.T) {
+	for _, tc := range []struct {
+		id         string
+		containers int
+		ok         bool
+	}{{"new", 0, true}, {"old", 0, false}, {"new", 1, false}, {"", 0, false}} {
+		t.Run(fmt.Sprintf("%s-%d", tc.id, tc.containers), func(t *testing.T) {
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.URL.Path == "/_ping":
+					w.Header().Set("Api-Version", "1.45")
+				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/info"):
+					_, _ = fmt.Fprintf(w, `{"ID":%q,"Containers":%d}`, tc.id, tc.containers)
+				default:
+					t.Errorf("unexpected call %s %s", r.Method, r.URL.Path)
+				}
+			}))
+			defer api.Close()
+			pool := NewClientPool(nil, nil, logger.New())
+			node := &models.Node{ID: "edge", Host: "tcp://" + strings.TrimPrefix(api.URL, "http://"), DaemonID: "old", Transport: models.NodeTransportLegacy}
+			id, err := pool.InspectReplacement(context.Background(), node)
+			if (err == nil) != tc.ok || (tc.ok && id != tc.id) || len(pool.clients) != 0 {
+				t.Fatalf("id %q err %v", id, err)
+			}
+		})
+	}
+}
+
+func TestForgetReplacedDaemonLeavesNewerClient(t *testing.T) {
+	pool := NewClientPool(nil, nil, logger.New())
+	old := &models.Node{ID: "edge", EndpointGeneration: 1}
+	pool.nodeConfigs[old.ID] = &models.Node{ID: old.ID, EndpointGeneration: 2}
+	newer := &Client{}
+	pool.clients[old.ID] = newer
+	pool.ForgetReplacedDaemon(old)
+	if pool.clients[old.ID] != newer {
+		t.Fatal("new daemon client evicted")
 	}
 }

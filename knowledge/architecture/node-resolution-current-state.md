@@ -11,17 +11,17 @@ sources:
 ---
 # Current state
 
-- Module, snapshot and deep-sleep helpers were made fail-closed and record the
-  server's node ID.
-- A cached Docker client is dropped when that node's host, TLS material, or
-  endpoint generation changes. The next lookup builds a client for the current
-  endpoint. A client registered without a recorded endpoint is left in place.
-- Creating a node starts its endpoint generation at 1. Each change of the host
-  or TLS material increases it, also when two changes overlap. A lifecycle
-  operation records it and the accepted Docker daemon id it observed.
+- Module, snapshot and deep-sleep helpers fail closed and record the server's node ID.
+- Cached clients with recorded endpoints expire on host, TLS or generation
+  changes. The next lookup builds a client for the current endpoint.
+- Generation starts at 1 and increases on every host or TLS change, even
+  overlapping edits. Lifecycle operations record it and the accepted daemon ID.
 - The first successful observation pins the daemon ID across host and TLS edits.
   A mismatch drops the client. Cold pinned remote clients check identity under the
   caller's context before network setup or use. See [operator recovery](../../docs/deployment-modes.md#legacy-remote-docker-daemon-identity).
+- `ReplaceNodeDaemon` requires scoped node update permission. Only a disabled,
+  unused legacy remote TCP node may accept a different empty engine after Info rechecks both IDs and the node version.
+  The pin, generation and actor audit commit together before client eviction.
 - `GetClient` does not serve a named node from the local daemon, including
   when the historical fallback flag is set. Local aliases still use the
   controller client.

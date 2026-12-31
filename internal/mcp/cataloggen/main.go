@@ -65,6 +65,9 @@ func fieldsKey(m protoreflect.MessageDescriptor) string {
 }
 
 func buildForMethod(service, method string) string {
+	if service == "NodeService" && method == "ReplaceNodeDaemon" {
+		return "PanelBuildDaemonReplacement"
+	}
 	if service == "ServerService" {
 		switch method {
 		case "ExportServerArchive", "PreviewServerArchive":

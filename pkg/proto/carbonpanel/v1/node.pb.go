@@ -1244,6 +1244,189 @@ func (x *PingNodeResponse) GetLatencyMs() int64 {
 	return 0
 }
 
+// Omit confirmation for a read-only preview. Confirm only the exact preview.
+type ReplaceNodeDaemonRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Confirmation  *DaemonReplacement     `protobuf:"bytes,2,opt,name=confirmation,proto3" json:"confirmation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplaceNodeDaemonRequest) Reset() {
+	*x = ReplaceNodeDaemonRequest{}
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplaceNodeDaemonRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplaceNodeDaemonRequest) ProtoMessage() {}
+
+func (x *ReplaceNodeDaemonRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplaceNodeDaemonRequest.ProtoReflect.Descriptor instead.
+func (*ReplaceNodeDaemonRequest) Descriptor() ([]byte, []int) {
+	return file_carbonpanel_v1_node_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ReplaceNodeDaemonRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReplaceNodeDaemonRequest) GetConfirmation() *DaemonReplacement {
+	if x != nil {
+		return x.Confirmation
+	}
+	return nil
+}
+
+// Identity pair and node version reviewed by the operator.
+type DaemonReplacement struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	AcceptedId         string                 `protobuf:"bytes,1,opt,name=accepted_id,json=acceptedId,proto3" json:"accepted_id,omitempty"`
+	ObservedId         string                 `protobuf:"bytes,2,opt,name=observed_id,json=observedId,proto3" json:"observed_id,omitempty"`
+	EndpointGeneration int64                  `protobuf:"varint,3,opt,name=endpoint_generation,json=endpointGeneration,proto3" json:"endpoint_generation,omitempty"`
+	NodeCreatedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=node_created_at,json=nodeCreatedAt,proto3" json:"node_created_at,omitempty"`
+	NodeName           string                 `protobuf:"bytes,5,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *DaemonReplacement) Reset() {
+	*x = DaemonReplacement{}
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DaemonReplacement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DaemonReplacement) ProtoMessage() {}
+
+func (x *DaemonReplacement) ProtoReflect() protoreflect.Message {
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DaemonReplacement.ProtoReflect.Descriptor instead.
+func (*DaemonReplacement) Descriptor() ([]byte, []int) {
+	return file_carbonpanel_v1_node_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DaemonReplacement) GetAcceptedId() string {
+	if x != nil {
+		return x.AcceptedId
+	}
+	return ""
+}
+
+func (x *DaemonReplacement) GetObservedId() string {
+	if x != nil {
+		return x.ObservedId
+	}
+	return ""
+}
+
+func (x *DaemonReplacement) GetEndpointGeneration() int64 {
+	if x != nil {
+		return x.EndpointGeneration
+	}
+	return 0
+}
+
+func (x *DaemonReplacement) GetNodeCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NodeCreatedAt
+	}
+	return nil
+}
+
+func (x *DaemonReplacement) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+// Preview is present only before acceptance.
+type ReplaceNodeDaemonResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preview       *DaemonReplacement     `protobuf:"bytes,1,opt,name=preview,proto3" json:"preview,omitempty"`
+	Replaced      bool                   `protobuf:"varint,2,opt,name=replaced,proto3" json:"replaced,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplaceNodeDaemonResponse) Reset() {
+	*x = ReplaceNodeDaemonResponse{}
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplaceNodeDaemonResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplaceNodeDaemonResponse) ProtoMessage() {}
+
+func (x *ReplaceNodeDaemonResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_carbonpanel_v1_node_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplaceNodeDaemonResponse.ProtoReflect.Descriptor instead.
+func (*ReplaceNodeDaemonResponse) Descriptor() ([]byte, []int) {
+	return file_carbonpanel_v1_node_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ReplaceNodeDaemonResponse) GetPreview() *DaemonReplacement {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *ReplaceNodeDaemonResponse) GetReplaced() bool {
+	if x != nil {
+		return x.Replaced
+	}
+	return false
+}
+
 var File_carbonpanel_v1_node_proto protoreflect.FileDescriptor
 
 const file_carbonpanel_v1_node_proto_rawDesc = "" +
@@ -1369,13 +1552,27 @@ const file_carbonpanel_v1_node_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x122\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1a.carbonpanel.v1.NodeStatusR\x06status\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\x04 \x01(\x03R\tlatencyMs*q\n" +
+	"latency_ms\x18\x04 \x01(\x03R\tlatencyMs\"q\n" +
+	"\x18ReplaceNodeDaemonRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12E\n" +
+	"\fconfirmation\x18\x02 \x01(\v2!.carbonpanel.v1.DaemonReplacementR\fconfirmation\"\xe7\x01\n" +
+	"\x11DaemonReplacement\x12\x1f\n" +
+	"\vaccepted_id\x18\x01 \x01(\tR\n" +
+	"acceptedId\x12\x1f\n" +
+	"\vobserved_id\x18\x02 \x01(\tR\n" +
+	"observedId\x12/\n" +
+	"\x13endpoint_generation\x18\x03 \x01(\x03R\x12endpointGeneration\x12B\n" +
+	"\x0fnode_created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnodeCreatedAt\x12\x1b\n" +
+	"\tnode_name\x18\x05 \x01(\tR\bnodeName\"t\n" +
+	"\x19ReplaceNodeDaemonResponse\x12;\n" +
+	"\apreview\x18\x01 \x01(\v2!.carbonpanel.v1.DaemonReplacementR\apreview\x12\x1a\n" +
+	"\breplaced\x18\x02 \x01(\bR\breplaced*q\n" +
 	"\n" +
 	"NodeStatus\x12\x1b\n" +
 	"\x17NODE_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12NODE_STATUS_ONLINE\x10\x01\x12\x17\n" +
 	"\x13NODE_STATUS_OFFLINE\x10\x02\x12\x15\n" +
-	"\x11NODE_STATUS_ERROR\x10\x032\xcb\x04\n" +
+	"\x11NODE_STATUS_ERROR\x10\x032\xb5\x05\n" +
 	"\vNodeService\x12P\n" +
 	"\tListNodes\x12 .carbonpanel.v1.ListNodesRequest\x1a!.carbonpanel.v1.ListNodesResponse\x12J\n" +
 	"\aGetNode\x12\x1e.carbonpanel.v1.GetNodeRequest\x1a\x1f.carbonpanel.v1.GetNodeResponse\x12S\n" +
@@ -1386,7 +1583,8 @@ const file_carbonpanel_v1_node_proto_rawDesc = "" +
 	"\n" +
 	"DeleteNode\x12!.carbonpanel.v1.DeleteNodeRequest\x1a\".carbonpanel.v1.DeleteNodeResponse\x12M\n" +
 	"\bPingNode\x12\x1f.carbonpanel.v1.PingNodeRequest\x1a .carbonpanel.v1.PingNodeResponse\x12P\n" +
-	"\tScanNodes\x12 .carbonpanel.v1.ScanNodesRequest\x1a!.carbonpanel.v1.ScanNodesResponseBHZFgithub.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1b\x06proto3"
+	"\tScanNodes\x12 .carbonpanel.v1.ScanNodesRequest\x1a!.carbonpanel.v1.ScanNodesResponse\x12h\n" +
+	"\x11ReplaceNodeDaemon\x12(.carbonpanel.v1.ReplaceNodeDaemonRequest\x1a).carbonpanel.v1.ReplaceNodeDaemonResponseBHZFgithub.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1b\x06proto3"
 
 var (
 	file_carbonpanel_v1_node_proto_rawDescOnce sync.Once
@@ -1401,58 +1599,66 @@ func file_carbonpanel_v1_node_proto_rawDescGZIP() []byte {
 }
 
 var file_carbonpanel_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_carbonpanel_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_carbonpanel_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_carbonpanel_v1_node_proto_goTypes = []any{
-	(NodeStatus)(0),               // 0: carbonpanel.v1.NodeStatus
-	(*Node)(nil),                  // 1: carbonpanel.v1.Node
-	(*ScanNodesRequest)(nil),      // 2: carbonpanel.v1.ScanNodesRequest
-	(*DockerCandidate)(nil),       // 3: carbonpanel.v1.DockerCandidate
-	(*ScanNodesResponse)(nil),     // 4: carbonpanel.v1.ScanNodesResponse
-	(*ListNodesRequest)(nil),      // 5: carbonpanel.v1.ListNodesRequest
-	(*ListNodesResponse)(nil),     // 6: carbonpanel.v1.ListNodesResponse
-	(*GetNodeRequest)(nil),        // 7: carbonpanel.v1.GetNodeRequest
-	(*GetNodeResponse)(nil),       // 8: carbonpanel.v1.GetNodeResponse
-	(*CreateNodeRequest)(nil),     // 9: carbonpanel.v1.CreateNodeRequest
-	(*CreateNodeResponse)(nil),    // 10: carbonpanel.v1.CreateNodeResponse
-	(*UpdateNodeRequest)(nil),     // 11: carbonpanel.v1.UpdateNodeRequest
-	(*UpdateNodeResponse)(nil),    // 12: carbonpanel.v1.UpdateNodeResponse
-	(*DeleteNodeRequest)(nil),     // 13: carbonpanel.v1.DeleteNodeRequest
-	(*DeleteNodeResponse)(nil),    // 14: carbonpanel.v1.DeleteNodeResponse
-	(*PingNodeRequest)(nil),       // 15: carbonpanel.v1.PingNodeRequest
-	(*PingNodeResponse)(nil),      // 16: carbonpanel.v1.PingNodeResponse
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(NodeStatus)(0),                   // 0: carbonpanel.v1.NodeStatus
+	(*Node)(nil),                      // 1: carbonpanel.v1.Node
+	(*ScanNodesRequest)(nil),          // 2: carbonpanel.v1.ScanNodesRequest
+	(*DockerCandidate)(nil),           // 3: carbonpanel.v1.DockerCandidate
+	(*ScanNodesResponse)(nil),         // 4: carbonpanel.v1.ScanNodesResponse
+	(*ListNodesRequest)(nil),          // 5: carbonpanel.v1.ListNodesRequest
+	(*ListNodesResponse)(nil),         // 6: carbonpanel.v1.ListNodesResponse
+	(*GetNodeRequest)(nil),            // 7: carbonpanel.v1.GetNodeRequest
+	(*GetNodeResponse)(nil),           // 8: carbonpanel.v1.GetNodeResponse
+	(*CreateNodeRequest)(nil),         // 9: carbonpanel.v1.CreateNodeRequest
+	(*CreateNodeResponse)(nil),        // 10: carbonpanel.v1.CreateNodeResponse
+	(*UpdateNodeRequest)(nil),         // 11: carbonpanel.v1.UpdateNodeRequest
+	(*UpdateNodeResponse)(nil),        // 12: carbonpanel.v1.UpdateNodeResponse
+	(*DeleteNodeRequest)(nil),         // 13: carbonpanel.v1.DeleteNodeRequest
+	(*DeleteNodeResponse)(nil),        // 14: carbonpanel.v1.DeleteNodeResponse
+	(*PingNodeRequest)(nil),           // 15: carbonpanel.v1.PingNodeRequest
+	(*PingNodeResponse)(nil),          // 16: carbonpanel.v1.PingNodeResponse
+	(*ReplaceNodeDaemonRequest)(nil),  // 17: carbonpanel.v1.ReplaceNodeDaemonRequest
+	(*DaemonReplacement)(nil),         // 18: carbonpanel.v1.DaemonReplacement
+	(*ReplaceNodeDaemonResponse)(nil), // 19: carbonpanel.v1.ReplaceNodeDaemonResponse
+	(*timestamppb.Timestamp)(nil),     // 20: google.protobuf.Timestamp
 }
 var file_carbonpanel_v1_node_proto_depIdxs = []int32{
 	0,  // 0: carbonpanel.v1.Node.status:type_name -> carbonpanel.v1.NodeStatus
-	17, // 1: carbonpanel.v1.Node.last_heartbeat:type_name -> google.protobuf.Timestamp
-	17, // 2: carbonpanel.v1.Node.created_at:type_name -> google.protobuf.Timestamp
-	17, // 3: carbonpanel.v1.Node.updated_at:type_name -> google.protobuf.Timestamp
+	20, // 1: carbonpanel.v1.Node.last_heartbeat:type_name -> google.protobuf.Timestamp
+	20, // 2: carbonpanel.v1.Node.created_at:type_name -> google.protobuf.Timestamp
+	20, // 3: carbonpanel.v1.Node.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 4: carbonpanel.v1.ScanNodesResponse.candidates:type_name -> carbonpanel.v1.DockerCandidate
-	17, // 5: carbonpanel.v1.ScanNodesResponse.scanned_at:type_name -> google.protobuf.Timestamp
+	20, // 5: carbonpanel.v1.ScanNodesResponse.scanned_at:type_name -> google.protobuf.Timestamp
 	1,  // 6: carbonpanel.v1.ListNodesResponse.nodes:type_name -> carbonpanel.v1.Node
 	1,  // 7: carbonpanel.v1.GetNodeResponse.node:type_name -> carbonpanel.v1.Node
 	1,  // 8: carbonpanel.v1.CreateNodeResponse.node:type_name -> carbonpanel.v1.Node
 	1,  // 9: carbonpanel.v1.UpdateNodeResponse.node:type_name -> carbonpanel.v1.Node
 	0,  // 10: carbonpanel.v1.PingNodeResponse.status:type_name -> carbonpanel.v1.NodeStatus
-	5,  // 11: carbonpanel.v1.NodeService.ListNodes:input_type -> carbonpanel.v1.ListNodesRequest
-	7,  // 12: carbonpanel.v1.NodeService.GetNode:input_type -> carbonpanel.v1.GetNodeRequest
-	9,  // 13: carbonpanel.v1.NodeService.CreateNode:input_type -> carbonpanel.v1.CreateNodeRequest
-	11, // 14: carbonpanel.v1.NodeService.UpdateNode:input_type -> carbonpanel.v1.UpdateNodeRequest
-	13, // 15: carbonpanel.v1.NodeService.DeleteNode:input_type -> carbonpanel.v1.DeleteNodeRequest
-	15, // 16: carbonpanel.v1.NodeService.PingNode:input_type -> carbonpanel.v1.PingNodeRequest
-	2,  // 17: carbonpanel.v1.NodeService.ScanNodes:input_type -> carbonpanel.v1.ScanNodesRequest
-	6,  // 18: carbonpanel.v1.NodeService.ListNodes:output_type -> carbonpanel.v1.ListNodesResponse
-	8,  // 19: carbonpanel.v1.NodeService.GetNode:output_type -> carbonpanel.v1.GetNodeResponse
-	10, // 20: carbonpanel.v1.NodeService.CreateNode:output_type -> carbonpanel.v1.CreateNodeResponse
-	12, // 21: carbonpanel.v1.NodeService.UpdateNode:output_type -> carbonpanel.v1.UpdateNodeResponse
-	14, // 22: carbonpanel.v1.NodeService.DeleteNode:output_type -> carbonpanel.v1.DeleteNodeResponse
-	16, // 23: carbonpanel.v1.NodeService.PingNode:output_type -> carbonpanel.v1.PingNodeResponse
-	4,  // 24: carbonpanel.v1.NodeService.ScanNodes:output_type -> carbonpanel.v1.ScanNodesResponse
-	18, // [18:25] is the sub-list for method output_type
-	11, // [11:18] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	18, // 11: carbonpanel.v1.ReplaceNodeDaemonRequest.confirmation:type_name -> carbonpanel.v1.DaemonReplacement
+	20, // 12: carbonpanel.v1.DaemonReplacement.node_created_at:type_name -> google.protobuf.Timestamp
+	18, // 13: carbonpanel.v1.ReplaceNodeDaemonResponse.preview:type_name -> carbonpanel.v1.DaemonReplacement
+	5,  // 14: carbonpanel.v1.NodeService.ListNodes:input_type -> carbonpanel.v1.ListNodesRequest
+	7,  // 15: carbonpanel.v1.NodeService.GetNode:input_type -> carbonpanel.v1.GetNodeRequest
+	9,  // 16: carbonpanel.v1.NodeService.CreateNode:input_type -> carbonpanel.v1.CreateNodeRequest
+	11, // 17: carbonpanel.v1.NodeService.UpdateNode:input_type -> carbonpanel.v1.UpdateNodeRequest
+	13, // 18: carbonpanel.v1.NodeService.DeleteNode:input_type -> carbonpanel.v1.DeleteNodeRequest
+	15, // 19: carbonpanel.v1.NodeService.PingNode:input_type -> carbonpanel.v1.PingNodeRequest
+	2,  // 20: carbonpanel.v1.NodeService.ScanNodes:input_type -> carbonpanel.v1.ScanNodesRequest
+	17, // 21: carbonpanel.v1.NodeService.ReplaceNodeDaemon:input_type -> carbonpanel.v1.ReplaceNodeDaemonRequest
+	6,  // 22: carbonpanel.v1.NodeService.ListNodes:output_type -> carbonpanel.v1.ListNodesResponse
+	8,  // 23: carbonpanel.v1.NodeService.GetNode:output_type -> carbonpanel.v1.GetNodeResponse
+	10, // 24: carbonpanel.v1.NodeService.CreateNode:output_type -> carbonpanel.v1.CreateNodeResponse
+	12, // 25: carbonpanel.v1.NodeService.UpdateNode:output_type -> carbonpanel.v1.UpdateNodeResponse
+	14, // 26: carbonpanel.v1.NodeService.DeleteNode:output_type -> carbonpanel.v1.DeleteNodeResponse
+	16, // 27: carbonpanel.v1.NodeService.PingNode:output_type -> carbonpanel.v1.PingNodeResponse
+	4,  // 28: carbonpanel.v1.NodeService.ScanNodes:output_type -> carbonpanel.v1.ScanNodesResponse
+	19, // 29: carbonpanel.v1.NodeService.ReplaceNodeDaemon:output_type -> carbonpanel.v1.ReplaceNodeDaemonResponse
+	22, // [22:30] is the sub-list for method output_type
+	14, // [14:22] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_carbonpanel_v1_node_proto_init() }
@@ -1468,7 +1674,7 @@ func file_carbonpanel_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_carbonpanel_v1_node_proto_rawDesc), len(file_carbonpanel_v1_node_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

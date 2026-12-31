@@ -17,10 +17,8 @@ package mcp
 // drift silently.
 const FamilyServerToolCount = 55
 
-// FamilyServerExcludedRPCCount is the single mounted RPC in these families that
-// stays out of the tool set: automatic Docker daemon discovery. Its exact
-// source reason and supported equivalent are recorded in the descriptor list.
-const FamilyServerExcludedRPCCount = 1
+// FamilyServerExcludedRPCCount covers operator-only daemon discovery and replacement.
+const FamilyServerExcludedRPCCount = 2
 
 // FamilyServerArgKind is the validation primitive for one tool argument.
 type FamilyServerArgKind string
@@ -99,6 +97,9 @@ type FamilyServerToolDescriptor struct {
 // compact declaration so the exported list stays mechanically consistent.
 func famDesc(service, name, method, scope string, class Class, mutation, confirm bool, description string, args ...FamilyServerArg) FamilyServerToolDescriptor {
 	build := PanelBuildStableV140
+	if service == "NodeService" && method == "ReplaceNodeDaemon" {
+		build = PanelBuildDaemonReplacement
+	}
 	if service == "ServerService" {
 		switch method {
 		case "ExportServerArchive", "PreviewServerArchive":
@@ -389,6 +390,9 @@ func buildFamilyServerDescriptors() []FamilyServerToolDescriptor {
 		famExcluded(famDesc("NodeService", "scan_nodes", "ScanNodes", "nodes/read", ClassExclude, false, false,
 			"Automatic local-interface Docker daemon discovery. Not an agent tool; use ping_node/get_node with a known configured id or the panel's node configuration screen."),
 			ExcludeDiscovery, "node.proto:68-69 + internal/rbac/mapping.go:173 + internal/rpc/server.go:308 define a daemon discovery probe, not a scoped data operation."),
+		famExcluded(famDesc("NodeService", "replace_node_daemon", "ReplaceNodeDaemon", "nodes/update[id]", ClassExclude, false, false,
+			"A human operator must verify the replacement daemon identity in node settings."),
+			ExcludeEnrollmentTLS, "proto/carbonpanel/v1/node.proto:71 changes a trusted endpoint identity after explicit confirmation."),
 		famDesc("NodeService", "create_node", "CreateNode", "nodes/create", ClassReview, true, true,
 			"Register one Docker node from bounded non-secret settings. Requires confirm=true. TLS enrollment material is configured in the panel UI, not through this tool.",
 			famTextArg("name", maxIDLen, true, "node name"),
@@ -485,6 +489,7 @@ var familyServerSources = map[string]string{
 	"/carbonpanel.v1.SupportService/UploadSupportBundle":        "internal/rbac/mapping.go:263; proto/carbonpanel/v1/support.proto:25",
 	"/carbonpanel.v1.SupportService/GetApplicationLogs":         "internal/rbac/mapping.go:264; proto/carbonpanel/v1/support.proto:27",
 	"/carbonpanel.v1.NodeService/ListNodes":                     "internal/rbac/mapping.go:172; proto/carbonpanel/v1/node.proto:57",
+	"/carbonpanel.v1.NodeService/ReplaceNodeDaemon":             "internal/rbac/mapping.go:251; proto/carbonpanel/v1/node.proto:71",
 	"/carbonpanel.v1.NodeService/ScanNodes":                     "internal/rbac/mapping.go:173; proto/carbonpanel/v1/node.proto:69",
 	"/carbonpanel.v1.NodeService/GetNode":                       "internal/rbac/mapping.go:174; proto/carbonpanel/v1/node.proto:59",
 	"/carbonpanel.v1.NodeService/CreateNode":                    "internal/rbac/mapping.go:175; proto/carbonpanel/v1/node.proto:61",
@@ -494,7 +499,7 @@ var familyServerSources = map[string]string{
 }
 
 // FamilyServerListedCount is every declared item: mounted RPC descriptors in
-// these families (including the one deliberate exclusion) plus documented
+// these families (including deliberate exclusions) plus documented
 // scoped REST/streaming and private-protocol surfaces.
 func FamilyServerListedCount() int {
 	return len(FamilyServerDescriptors) + len(FamilyServerExcludedSurfaces)

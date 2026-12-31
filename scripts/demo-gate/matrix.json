@@ -1552,6 +1552,15 @@
       "evidence": "web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#nodeService.pingNode"
     },
     {
+      "key": "NodeService.ReplaceNodeDaemon",
+      "service": "NodeService",
+      "method": "ReplaceNodeDaemon",
+      "proto": "node.proto",
+      "stream": "unary",
+      "status": "unavailable",
+      "evidence": "web/carbon-panel/src/lib/public-demo/transport.ts - daemon identity replacement has no demo handler and returns Unimplemented."
+    },
+    {
       "key": "NodeService.ScanNodes",
       "service": "NodeService",
       "method": "ScanNodes",
@@ -3464,6 +3473,10 @@
     "NodeService.PingNode": {
       "status": "modeled",
       "evidence": "web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#nodeService.pingNode"
+    },
+    "NodeService.ReplaceNodeDaemon": {
+      "status": "unavailable",
+      "evidence": "web/carbon-panel/src/lib/public-demo/transport.ts - daemon identity replacement has no demo handler and returns Unimplemented."
     },
     "NodeService.ScanNodes": {
       "status": "modeled",

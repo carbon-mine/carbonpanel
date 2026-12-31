@@ -338,16 +338,16 @@ func famCases() []famCase {
 }
 
 func TestFamilyServerDescriptorInventory(t *testing.T) {
-	if len(FamilyServerDescriptors) != 56 {
-		t.Fatalf("listed RPC descriptors = %d, want 56", len(FamilyServerDescriptors))
+	if len(FamilyServerDescriptors) != 57 {
+		t.Fatalf("listed RPC descriptors = %d, want 57", len(FamilyServerDescriptors))
 	}
 	included := FamilyServerIncludedDescriptors()
 	if len(included) != FamilyServerToolCount || FamilyServerReachableCount() != 55 {
 		t.Fatalf("included=%d count=%d reachable=%d, want 55 each", len(included), FamilyServerToolCount, FamilyServerReachableCount())
 	}
 	excluded := FamilyServerExcludedDescriptors()
-	if len(excluded) != FamilyServerExcludedRPCCount || excluded[0].Name != "scan_nodes" {
-		t.Fatalf("excluded RPCs = %+v, want only scan_nodes", excluded)
+	if len(excluded) != FamilyServerExcludedRPCCount || excluded[0].Name != "scan_nodes" || excluded[1].Name != "replace_node_daemon" || excluded[1].ExclusionReason != ExcludeEnrollmentTLS {
+		t.Fatalf("excluded RPCs = %+v, want discovery and daemon replacement", excluded)
 	}
 	if excluded[0].ExclusionReason != ExcludeDiscovery || !strings.Contains(excluded[0].ExclusionDetail, "mapping.go:173") {
 		t.Fatalf("scan_nodes lacks exact source reason: %+v", excluded[0])
@@ -355,8 +355,8 @@ func TestFamilyServerDescriptorInventory(t *testing.T) {
 	if len(FamilyServerExcludedSurfaces) != 11 {
 		t.Fatalf("excluded surfaces = %d, want 11", len(FamilyServerExcludedSurfaces))
 	}
-	if got := FamilyServerListedCount(); got != 67 {
-		t.Fatalf("listed count = %d, want 67", got)
+	if got := FamilyServerListedCount(); got != 68 {
+		t.Fatalf("listed count = %d, want 68", got)
 	}
 	if len(famCases()) != FamilyServerReachableCount() {
 		t.Fatalf("test cases = %d, reachable tools = %d", len(famCases()), FamilyServerReachableCount())

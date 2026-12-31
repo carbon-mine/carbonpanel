@@ -10,7 +10,7 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 	import { isPublicDemoSession } from '$lib/api/panel-session';
 	import { rpcClient, silentCallOptions, wasRpcErrorToasted } from '$lib/api/rpc-client';
 	import { inlineRpcMessage } from '$lib/api/rpc-error';
-	import { NodeStatus, type Node } from '$lib/proto/carbonpanel/v1/node_pb';
+	import { NodeStatus, type Node, type DaemonReplacement } from '$lib/proto/carbonpanel/v1/node_pb';
 	import { parseCapacity } from '$lib/utils/node-capacity';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -472,6 +472,64 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 		}
 	}
 
+	let replacementOpen = $state(false);
+	let replacementBusy = $state(false);
+	let replacement = $state.raw<DaemonReplacement | undefined>();
+	let replacementNodeId = $state('');
+	let confirmedId = $state('');
+	let replacementTrigger = $state<HTMLElement | null>(null);
+
+	async function previewReplacement(node: Node, trigger: HTMLElement) {
+		if (demoMode || replacementBusy || node.enabled || node.isLocal) return;
+		replacementTrigger = trigger;
+		replacementBusy = true;
+		try {
+			const result = await rpcClient.node.replaceNodeDaemon({ id: node.id }, silentCallOptions);
+			if (!result.preview) throw new Error('No replacement identity returned.');
+			replacement = result.preview;
+			replacementNodeId = node.id;
+			confirmedId = '';
+			replacementOpen = true;
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : 'Could not check the replacement daemon.'
+			);
+		} finally {
+			replacementBusy = false;
+		}
+	}
+
+	async function acceptReplacement() {
+		if (
+			demoMode ||
+			replacementBusy ||
+			!replacementOpen ||
+			!replacement ||
+			!confirmedId ||
+			confirmedId !== replacement.observedId
+		)
+			return;
+		replacementBusy = true;
+		try {
+			const result = await rpcClient.node.replaceNodeDaemon(
+				{ id: replacementNodeId, confirmation: replacement },
+				silentCallOptions
+			);
+			if (!result.replaced) throw new Error('Replacement was not accepted.');
+			toast.success('Daemon identity replaced. Ping the node before enabling it.');
+			delete pingLatencies[replacementNodeId];
+			replacementOpen = false;
+			await loadNodes();
+			await tick();
+			focusEditedNodeTrigger(replacementNodeId);
+		} catch (error) {
+			replacementOpen = false;
+			toast.error(error instanceof Error ? error.message : 'Check the replacement daemon again.');
+		} finally {
+			replacementBusy = false;
+		}
+	}
+
 	let pendingDelete = $state<Node | null>(null);
 	let confirmOpen = $state(false);
 
@@ -900,6 +958,17 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 						{/if}
 					</div>
 
+					{#if !demoMode && !node.enabled && !node.isLocal && !node.serverCount && node.host.startsWith('tcp://') && !node.tlsSkipVerify}
+						<CarbonButton
+							kind="ghost"
+							size="md"
+							disabled={replacementBusy}
+							onclick={(event: MouseEvent) =>
+								previewReplacement(node, event.currentTarget as HTMLElement)}
+						>
+							Review replacement daemon
+						</CarbonButton>
+					{/if}
 					<!-- Footer actions, pinned to the bottom of the tile -->
 					<div
 						class="mt-auto flex items-center justify-between gap-2 border-t border-border px-4 py-1.5"
@@ -951,6 +1020,55 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 		</div>
 	{/if}
 </div>
+
+<CarbonModal
+	bind:open={replacementOpen}
+	title="Replace Docker daemon"
+	size="md"
+	description="Verify the new daemon ID independently on the replacement host. This changes which Docker engine the node trusts."
+	restoreFocusTo={replacementTrigger}
+	beforeClose={() => !replacementBusy}
+	hasFooter={false}
+>
+	{#if replacement}
+		<div class="space-y-4">
+			<p>
+				Node <strong>{replacement.nodeName}</strong> will stay disabled. This action records the change
+				in Activity and leaves all data in place.
+			</p>
+			<dl class="space-y-2">
+				<dt>Previously accepted ID</dt>
+				<dd class="font-mono text-sm break-all">{replacement.acceptedId}</dd>
+				<dt>Observed replacement ID</dt>
+				<dd class="font-mono text-sm break-all">{replacement.observedId}</dd>
+			</dl>
+			<CarbonTextInput
+				id="replacement-daemon-id"
+				label="Enter the full replacement ID to confirm"
+				bind:value={confirmedId}
+				disabled={replacementBusy}
+			/>
+		</div>
+	{/if}
+	{#snippet footer()}
+		<div class="flex w-full justify-end">
+			<CarbonButton
+				kind="secondary"
+				disabled={replacementBusy}
+				onclick={() => (replacementOpen = false)}
+			>
+				Cancel
+			</CarbonButton>
+			<CarbonButton
+				kind="danger"
+				disabled={replacementBusy || !confirmedId || confirmedId !== replacement?.observedId}
+				onclick={acceptReplacement}
+			>
+				Accept replacement
+			</CarbonButton>
+		</div>
+	{/snippet}
+</CarbonModal>
 
 <!-- Detected Daemons Dialog (auto-detect results pending registration) -->
 <CarbonModal
