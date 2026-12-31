@@ -1166,6 +1166,11 @@ func (m *Manager) GetContainerIP(containerID string) (string, error) {
 
 // GetContainerIP gets the IP address of a container on the specified network using the provided Docker client
 func GetContainerIP(cli DockerInspector, containerID string, networkName string) (string, error) {
+	return GetContainerIPContext(context.Background(), cli, containerID, networkName)
+}
+
+// GetContainerIPContext looks up the container address within the caller's context.
+func GetContainerIPContext(ctx context.Context, cli DockerInspector, containerID string, networkName string) (string, error) {
 	if cli == nil {
 		c, err := docker.NewAPIClient(client.FromEnv)
 		if err != nil {
@@ -1177,13 +1182,16 @@ func GetContainerIP(cli DockerInspector, containerID string, networkName string)
 
 	// Bound the inspect so an unresponsive daemon cannot stall the caller
 	// (proxy route refresh, wake handlers) past its own budget.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	inspectResult, err := cli.ContainerInspect(ctx, containerID, client.ContainerInspectOptions{})
 	if err != nil {
 		return "", fmt.Errorf("failed to inspect container: %w", err)
 	}
 	containerInfo := inspectResult.Container
+	if containerInfo.NetworkSettings == nil {
+		return "", fmt.Errorf("no network settings found for container")
+	}
 
 	// Look for the IP on the specified network
 	if networkName != "" {

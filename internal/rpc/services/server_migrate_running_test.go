@@ -118,6 +118,9 @@ func (f *fakeNodeDaemon) handler() http.HandlerFunc {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/carbon-panel-server-server-1/json") && f.namedSource:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"Id":"legacy-replacement","Name":"/carbon-panel-server-server-1","State":{"Status":"running","Running":true}}`))
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/new-2/json"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Id":"new-2","NetworkSettings":{"Networks":{"bridge":{"IPAddress":"192.0.2.1"},"carbon-panel-network":{"IPAddress":"192.0.2.2"}}}}`))
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/old-1/json"):
 			w.Header().Set("Content-Type", "application/json")
 			if f.inspectCode != 0 {
@@ -611,6 +614,101 @@ func TestMigrateServerPlayabilityTimeoutRollsBack(t *testing.T) {
 	}
 	if updated.NodeID != "node-1" {
 		t.Fatalf("rollback must keep source ownership, got %s", updated.NodeID)
+	}
+}
+
+func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		targetServing bool
+	}{
+		{name: "proxy listener alone cannot confirm a destination"},
+		{name: "destination reachable", targetServing: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunningMigrationFixture(t)
+			fixtureProxy, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = fixtureProxy.Close() })
+			go func() {
+				for {
+					conn, err := fixtureProxy.Accept()
+					if err != nil {
+						return
+					}
+					_ = conn.Close()
+				}
+			}()
+			proxyPort := fixtureProxy.Addr().(*net.TCPAddr).Port
+			f.svc.config.Proxy.Enabled = true
+			f.svc.config.Proxy.ListenPorts = []int{proxyPort}
+			router := &recordingRouter{}
+			f.svc.proxy = router
+			ctx := context.Background()
+			if err := f.store.UpdateServerFields(ctx, "server-1", map[string]interface{}{
+				"proxy_hostname": "127.0.0.1",
+				"proxy_port":     proxyPort,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.targetServing {
+				_ = f.listener.Close()
+			}
+			oldTimeout := migrationPlayabilityTimeout
+			migrationPlayabilityTimeout = 300 * time.Millisecond
+			t.Cleanup(func() { migrationPlayabilityTimeout = oldTimeout })
+
+			migrationErr := f.migrate(t)
+			server, err := f.store.GetServer(ctx, "server-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.targetServing {
+				if migrationErr != nil || server.NodeID != "node-2" || router.last(t).ContainerID != "new-2" {
+					t.Fatalf("reachable destination did not take ownership: %v, node %q", migrationErr, server.NodeID)
+				}
+				return
+			}
+			if migrationErr == nil {
+				t.Fatalf("migration returned success while only the proxy listener was reachable (server now belongs to %q)", server.NodeID)
+			}
+			if server.NodeID != "node-1" || server.ContainerID != "old-1" || len(router.routes) != 0 {
+				t.Fatal("unreachable destination changed ownership or the proxy route")
+			}
+			if !f.target.has("DELETE /containers/new-2") || !f.source.has("POST /containers/old-1/start") ||
+				f.source.has("DELETE /containers/old-1") {
+				t.Fatal("unreachable destination did not clean up the target and restart the retained source")
+			}
+			if err := f.store.AssertNoServerOperation(ctx, "server-1"); err != nil {
+				t.Fatalf("proved rollback should release the operation: %v", err)
+			}
+		})
+	}
+}
+
+func TestMigrationTargetEndpointUsesLocalProxyContainerNetwork(t *testing.T) {
+	f := newRunningMigrationFixture(t)
+	ctx := context.Background()
+	targetNode, err := f.store.GetNode(ctx, "node-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetClient, err := f.svc.getDockerClientStrict(targetNode.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetNode.IsLocal = true
+	f.svc.config.Proxy.Enabled = true
+	server := &db.Server{ProxyHostname: "play.example.test"}
+
+	endpoint, err := f.svc.migrationTargetEndpoint(ctx, server, targetNode, targetClient, "new-2")
+	if err != nil || endpoint != "192.0.2.2:25565" {
+		t.Fatalf("local proxied endpoint = %q (%v), want the target container on the configured network", endpoint, err)
+	}
+	if !f.target.has("GET /containers/new-2/json") || f.source.has("GET /containers/new-2/json") {
+		t.Fatal("local proxied readiness looked outside the selected daemon")
 	}
 }
 
