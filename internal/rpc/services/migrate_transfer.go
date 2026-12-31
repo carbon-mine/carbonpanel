@@ -209,7 +209,6 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	// started, stopped/paused/sleep-intent servers stay stopped and get their
 	// container on the next start.
 	newContainerID := ""
-	endpoint := ""
 	if isRunning {
 		if targetDockerCli == nil {
 			return nil, rollback("", errors.New("target docker client unavailable"))
@@ -226,7 +225,7 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 
 		// The public proxy route still belongs to the source until cutover.
 		// Check the target backend itself before committing ownership.
-		endpoint, err = s.migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
+		endpoint, err := s.migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
 		if err != nil {
 			return nil, rollback(newContainerID, fmt.Errorf("%w: resolve destination address: %w", errMigrationBackendUnavailable, err))
 		}
@@ -313,15 +312,22 @@ func migrationResponseError(err error) error {
 		}
 		return connect.NewError(code, err)
 	}
+	if errors.Is(err, errMigrationBackendUnavailable) {
+		// The operation journal retains the probe cause and private backend address.
+		switch {
+		case errors.Is(err, context.Canceled):
+			return connect.NewError(connect.CodeCanceled, context.Canceled)
+		case errors.Is(err, context.DeadlineExceeded):
+			return connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+		default:
+			return connect.NewError(connect.CodeUnavailable, errMigrationBackendUnavailable)
+		}
+	}
 	if errors.Is(err, context.Canceled) {
 		return connect.NewError(connect.CodeCanceled, err)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return connect.NewError(connect.CodeDeadlineExceeded, err)
-	}
-	if errors.Is(err, errMigrationBackendUnavailable) {
-		// The operation journal retains the probe cause and private backend address.
-		return connect.NewError(connect.CodeUnavailable, errMigrationBackendUnavailable)
 	}
 	if errors.Is(err, storage.ErrActiveOperation) || errors.Is(err, operation.ErrInProgress) {
 		return connect.NewError(connect.CodeAborted, fmt.Errorf("migration refused while another operation owns the server: %w", err))

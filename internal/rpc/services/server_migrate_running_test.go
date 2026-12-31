@@ -700,6 +700,28 @@ func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
 	}
 }
 
+func TestMigrationBackendResponseKeepsContextAndRecoveryWithoutAddresses(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cause   error
+		code    connect.Code
+		message string
+	}{
+		{"canceled", context.Canceled, connect.CodeCanceled, context.Canceled.Error()},
+		{"deadline", context.DeadlineExceeded, connect.CodeDeadlineExceeded, context.DeadlineExceeded.Error()},
+		{"unavailable", nil, connect.CodeUnavailable, errMigrationBackendUnavailable.Error()},
+		{"unconfirmed recovery", errors.Join(context.Canceled, errMigrationNeedsReconciliation), connect.CodeFailedPrecondition, errMigrationNeedsReconciliation.Error()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := errors.Join(errMigrationBackendUnavailable, errors.New("private destination detail"), tc.cause)
+			var reply *connect.Error
+			if !errors.As(migrationResponseError(err), &reply) || reply.Code() != tc.code || reply.Message() != tc.message {
+				t.Fatalf("response = %v, want %v %q", reply, tc.code, tc.message)
+			}
+		})
+	}
+}
+
 func TestMigrationTargetEndpointUsesLocalProxyContainerNetwork(t *testing.T) {
 	f := newRunningMigrationFixture(t)
 	ctx := context.Background()
