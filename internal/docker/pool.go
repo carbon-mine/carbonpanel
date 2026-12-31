@@ -402,6 +402,18 @@ func cloneNode(node *models.Node) *models.Node {
 	return &cp
 }
 
+// ForgetReplacedDaemon evicts only a transport for the old node version.
+// A successful concurrent ping may already have cached the new client.
+func (p *ClientPool) ForgetReplacedDaemon(old *models.Node) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cached := p.nodeConfigs[old.ID]
+	if cached != nil && (cached.EndpointGeneration != old.EndpointGeneration || !cached.CreatedAt.Equal(old.CreatedAt)) {
+		return
+	}
+	p.forgetClientLocked(old.ID)
+}
+
 // RemoveNode closes and unregisters a node client from the pool.
 func (p *ClientPool) RemoveNode(nodeID string) error {
 	if nodeID == p.defaultNodeID {
@@ -746,6 +758,58 @@ func nodeDockerHost(endpoint string, local bool) string {
 // NewClientForNodeContext cancels node construction and owned network setup
 // with the initiating operation, while keeping the legacy bounded wrappers.
 func NewClientForNodeContext(ctx context.Context, node *models.Node, log *logger.Logger, baseConfig ClientConfig) (*Client, error) {
+	c, err := openNodeTransport(ctx, node, log, baseConfig)
+	if err != nil {
+		return nil, err
+	}
+
+	// An already pinned remote endpoint must prove its identity before
+	// startup network setup or a caller can use the client.
+	if !node.IsLocal && node.DaemonID != "" {
+		observed, err := c.DaemonID(ctx)
+		if err != nil {
+			return nil, errors.Join(err, c.Close())
+		}
+		if observed != node.DaemonID {
+			return nil, errors.Join(fmt.Errorf("%w: node %q", ErrDaemonIdentity, node.ID), c.Close())
+		}
+	}
+
+	go func() {
+		_ = c.EnsureNetworkContext(ctx)
+	}()
+
+	return c, nil
+}
+
+// InspectReplacement negotiates a fresh connection and reads Info without
+// caching the transport or initializing networks on an unaccepted engine.
+func (p *ClientPool) InspectReplacement(ctx context.Context, node *models.Node) (string, error) {
+	if node.IsLocal || node.ID == p.GetDefaultNodeID() || strings.TrimSpace(node.Host) == "" || node.Enabled || node.DaemonID == "" || node.Transport != models.NodeTransportLegacy {
+		return "", ErrDaemonIdentity
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	p.mu.RLock()
+	config := p.baseConfig
+	p.mu.RUnlock()
+	c, err := openNodeTransport(ctx, node, p.log, config)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	info, err := c.docker.Info(ctx, client.InfoOptions{})
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(info.Info.ID)
+	if id == "" || len(id) > 128 || id == node.DaemonID || info.Info.Containers != 0 {
+		return "", ErrDaemonIdentity
+	}
+	return id, nil
+}
+
+func openNodeTransport(ctx context.Context, node *models.Node, log *logger.Logger, baseConfig ClientConfig) (*Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -813,22 +877,6 @@ func NewClientForNodeContext(ctx context.Context, node *models.Node, log *logger
 		nodeStorage:        node.StorageInfo(),
 		endpointGeneration: node.EndpointGeneration,
 	}
-
-	// An already pinned remote endpoint must prove its identity before
-	// startup network setup or a caller can use the client.
-	if !node.IsLocal && node.DaemonID != "" {
-		observed, err := c.DaemonID(ctx)
-		if err != nil {
-			return nil, errors.Join(err, c.Close())
-		}
-		if observed != node.DaemonID {
-			return nil, errors.Join(fmt.Errorf("%w: node %q", ErrDaemonIdentity, node.ID), c.Close())
-		}
-	}
-
-	go func() {
-		_ = c.EnsureNetworkContext(ctx)
-	}()
 
 	return c, nil
 }

@@ -3,8 +3,8 @@
   "issue": "OSS-375",
   "head": "7e6b12162ea891c6b5654981c932dd8e298517da",
   "sourceOfTruth": {
-    "proto": "proto/carbonpanel/v1/*.proto (28 services / 283 RPC methods)",
-    "mounts": "internal/rpc/server.go and internal/rpc/registered_services.go (27 services / 273 mounted RPCs)",
+    "proto": "proto/carbonpanel/v1/*.proto (28 services / 284 RPC methods)",
+    "mounts": "internal/rpc/server.go and internal/rpc/registered_services.go (27 services / 274 mounted RPCs)",
     "scopes": "internal/rbac/mapping.go PublicProcedures/AuthenticatedOnlyProcedures/ProcedurePermissions",
     "catalog": "internal/mcp/catalog_data.go (generated); internal/mcp/catalog.go (MountedServices, exposedTools)",
     "fixtures": "internal/mcp/integration_invocation_test.go and the scoped transfer fixtures",
@@ -12,12 +12,12 @@
   },
   "policy": "IN SCOPE = ordinary supported authenticated administration and data management, mapped to a typed ACL-scoped tool or a bounded composed workflow (upload/download). EXCLUDED = genuine private protocol mechanics, monitoring scrapes, unmounted contracts, unauthenticated bootstrap, credential/secret dumps, free-form command, sensitive-location disclosure, third-party egress, and intentionally operator-only maintenance; each exclusion names a supported equivalent flow where one exists.",
   "counts": {
-    "declared_rpcs": 283,
-    "mounted_reachable": 273,
+    "declared_rpcs": 284,
+    "mounted_reachable": 274,
     "listed_in_tool_catalog": 238,
     "reachable_by_tool_or_composed": 36,
     "verified_by_fixture": 36,
-    "excluded_by_reason": 104,
+    "excluded_by_reason": 105,
     "supported_operations": 207,
     "unmounted_rpcs": 10,
     "non_rpc_surfaces": 28,
@@ -27,7 +27,7 @@
     "reachable_surfaces": 4,
     "verified_rpcs": 33,
     "verified_surfaces": 3,
-    "excluded_rpcs": 78,
+    "excluded_rpcs": 79,
     "excluded_surfaces": 26,
     "supported_rpcs": 205,
     "supported_surfaces": 2
@@ -2651,6 +2651,29 @@
       "suggestedTool": "node_service_ping_node",
       "coverage": {
         "listed": true,
+        "reachable": false,
+        "verified": false
+      }
+    },
+    {
+      "id": "rpc:/carbonpanel.v1.NodeService/ReplaceNodeDaemon",
+      "kind": "rpc",
+      "procedure": "/carbonpanel.v1.NodeService/ReplaceNodeDaemon",
+      "service": "carbonpanel.v1.NodeService",
+      "method": "ReplaceNodeDaemon",
+      "client": "NewNodeServiceClient",
+      "scope": "nodes/update[id]",
+      "declared": true,
+      "mounted": true,
+      "support": "excluded",
+      "class": "exclude",
+      "reason": "Operator-only replacement of an accepted Docker daemon identity.",
+      "reasonRef": "proto/carbonpanel/v1/node.proto:71; internal/rpc/services/node_replacement.go",
+      "equivalentFlow": "Use Node settings to review both identities and explicitly accept the replacement.",
+      "composedBy": "",
+      "suggestedTool": "",
+      "coverage": {
+        "listed": false,
         "reachable": false,
         "verified": false
       }

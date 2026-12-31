@@ -52,6 +52,9 @@ const (
 	NodeServicePingNodeProcedure = "/carbonpanel.v1.NodeService/PingNode"
 	// NodeServiceScanNodesProcedure is the fully-qualified name of the NodeService's ScanNodes RPC.
 	NodeServiceScanNodesProcedure = "/carbonpanel.v1.NodeService/ScanNodes"
+	// NodeServiceReplaceNodeDaemonProcedure is the fully-qualified name of the NodeService's
+	// ReplaceNodeDaemon RPC.
+	NodeServiceReplaceNodeDaemonProcedure = "/carbonpanel.v1.NodeService/ReplaceNodeDaemon"
 )
 
 // NodeServiceClient is a client for the carbonpanel.v1.NodeService service.
@@ -70,6 +73,8 @@ type NodeServiceClient interface {
 	PingNode(context.Context, *connect.Request[v1.PingNodeRequest]) (*connect.Response[v1.PingNodeResponse], error)
 	// Discover candidate Docker daemons using the bounded local-interface scan.
 	ScanNodes(context.Context, *connect.Request[v1.ScanNodesRequest]) (*connect.Response[v1.ScanNodesResponse], error)
+	// Inspect or explicitly accept a replacement on a disabled, unused legacy node.
+	ReplaceNodeDaemon(context.Context, *connect.Request[v1.ReplaceNodeDaemonRequest]) (*connect.Response[v1.ReplaceNodeDaemonResponse], error)
 }
 
 // NewNodeServiceClient constructs a client for the carbonpanel.v1.NodeService service. By default,
@@ -125,18 +130,25 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("ScanNodes")),
 			connect.WithClientOptions(opts...),
 		),
+		replaceNodeDaemon: connect.NewClient[v1.ReplaceNodeDaemonRequest, v1.ReplaceNodeDaemonResponse](
+			httpClient,
+			baseURL+NodeServiceReplaceNodeDaemonProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ReplaceNodeDaemon")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // nodeServiceClient implements NodeServiceClient.
 type nodeServiceClient struct {
-	listNodes  *connect.Client[v1.ListNodesRequest, v1.ListNodesResponse]
-	getNode    *connect.Client[v1.GetNodeRequest, v1.GetNodeResponse]
-	createNode *connect.Client[v1.CreateNodeRequest, v1.CreateNodeResponse]
-	updateNode *connect.Client[v1.UpdateNodeRequest, v1.UpdateNodeResponse]
-	deleteNode *connect.Client[v1.DeleteNodeRequest, v1.DeleteNodeResponse]
-	pingNode   *connect.Client[v1.PingNodeRequest, v1.PingNodeResponse]
-	scanNodes  *connect.Client[v1.ScanNodesRequest, v1.ScanNodesResponse]
+	listNodes         *connect.Client[v1.ListNodesRequest, v1.ListNodesResponse]
+	getNode           *connect.Client[v1.GetNodeRequest, v1.GetNodeResponse]
+	createNode        *connect.Client[v1.CreateNodeRequest, v1.CreateNodeResponse]
+	updateNode        *connect.Client[v1.UpdateNodeRequest, v1.UpdateNodeResponse]
+	deleteNode        *connect.Client[v1.DeleteNodeRequest, v1.DeleteNodeResponse]
+	pingNode          *connect.Client[v1.PingNodeRequest, v1.PingNodeResponse]
+	scanNodes         *connect.Client[v1.ScanNodesRequest, v1.ScanNodesResponse]
+	replaceNodeDaemon *connect.Client[v1.ReplaceNodeDaemonRequest, v1.ReplaceNodeDaemonResponse]
 }
 
 // ListNodes calls carbonpanel.v1.NodeService.ListNodes.
@@ -174,6 +186,11 @@ func (c *nodeServiceClient) ScanNodes(ctx context.Context, req *connect.Request[
 	return c.scanNodes.CallUnary(ctx, req)
 }
 
+// ReplaceNodeDaemon calls carbonpanel.v1.NodeService.ReplaceNodeDaemon.
+func (c *nodeServiceClient) ReplaceNodeDaemon(ctx context.Context, req *connect.Request[v1.ReplaceNodeDaemonRequest]) (*connect.Response[v1.ReplaceNodeDaemonResponse], error) {
+	return c.replaceNodeDaemon.CallUnary(ctx, req)
+}
+
 // NodeServiceHandler is an implementation of the carbonpanel.v1.NodeService service.
 type NodeServiceHandler interface {
 	// List all nodes with optional runtime stats
@@ -190,6 +207,8 @@ type NodeServiceHandler interface {
 	PingNode(context.Context, *connect.Request[v1.PingNodeRequest]) (*connect.Response[v1.PingNodeResponse], error)
 	// Discover candidate Docker daemons using the bounded local-interface scan.
 	ScanNodes(context.Context, *connect.Request[v1.ScanNodesRequest]) (*connect.Response[v1.ScanNodesResponse], error)
+	// Inspect or explicitly accept a replacement on a disabled, unused legacy node.
+	ReplaceNodeDaemon(context.Context, *connect.Request[v1.ReplaceNodeDaemonRequest]) (*connect.Response[v1.ReplaceNodeDaemonResponse], error)
 }
 
 // NewNodeServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -241,6 +260,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("ScanNodes")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceReplaceNodeDaemonHandler := connect.NewUnaryHandler(
+		NodeServiceReplaceNodeDaemonProcedure,
+		svc.ReplaceNodeDaemon,
+		connect.WithSchema(nodeServiceMethods.ByName("ReplaceNodeDaemon")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/carbonpanel.v1.NodeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NodeServiceListNodesProcedure:
@@ -257,6 +282,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServicePingNodeHandler.ServeHTTP(w, r)
 		case NodeServiceScanNodesProcedure:
 			nodeServiceScanNodesHandler.ServeHTTP(w, r)
+		case NodeServiceReplaceNodeDaemonProcedure:
+			nodeServiceReplaceNodeDaemonHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -292,4 +319,8 @@ func (UnimplementedNodeServiceHandler) PingNode(context.Context, *connect.Reques
 
 func (UnimplementedNodeServiceHandler) ScanNodes(context.Context, *connect.Request[v1.ScanNodesRequest]) (*connect.Response[v1.ScanNodesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("carbonpanel.v1.NodeService.ScanNodes is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ReplaceNodeDaemon(context.Context, *connect.Request[v1.ReplaceNodeDaemonRequest]) (*connect.Response[v1.ReplaceNodeDaemonResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("carbonpanel.v1.NodeService.ReplaceNodeDaemon is not implemented"))
 }

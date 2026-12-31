@@ -53,10 +53,27 @@ check reports an identity mismatch, use **Edit node** to restore the address
 and TLS settings for the original daemon, then use **Ping** to check the
 connection.
 
-For a permanently different daemon, use **Add node** to register it separately.
-There is no in-place pin reset. Existing workloads and their operation records
-remain bound to the original node. Use a supported migration while the
-original node is available, or restore a verified backup on the replacement.
+For a node with workloads or retained data, use **Add node** to register
+the new daemon separately. Migrate while the original node is available,
+or restore a verified backup on the replacement.
+
+For an unused legacy remote TCP node, an operator with **nodes/update** on
+that node can replace the accepted identity in place.
+
+1. Disable the node in **Edit node** and save the replacement endpoint and
+   TLS settings. Leave certificate verification enabled.
+2. Select **Review replacement daemon**. Check the previous ID and compare
+   the observed ID with `docker info --format '{{.ID}}'` on the replacement
+   host. The new engine must be empty and unclaimed.
+3. Enter the full replacement ID and select **Accept replacement**. Panel
+   checks the engine again. A changed identity, endpoint, or node registration
+   requires a fresh review. Workloads, active operations, port leases, retained
+   dispositions and world ownership records prevent replacement.
+4. Check the **Activity** record, then use **Ping** and re-enable the node.
+
+Acceptance rotates the identity pin and endpoint generation in the same
+transaction as the audit entry. The node stays disabled. Replacement transfers
+no workloads and makes no changes to either engine.
 
 ## Status sidecar module
 

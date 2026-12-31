@@ -63,6 +63,7 @@ const scanCandidates = [
 const { rpcClient } = await import('$lib/api/rpc-client');
 const nodeClient = rpcClient.node as unknown as Record<string, unknown>;
 const realNodeMethods = {
+	replaceNodeDaemon: rpcClient.node.replaceNodeDaemon.bind(rpcClient.node),
 	listNodes: rpcClient.node.listNodes.bind(rpcClient.node),
 	scanNodes: rpcClient.node.scanNodes.bind(rpcClient.node),
 	pingNode: rpcClient.node.pingNode.bind(rpcClient.node),
@@ -339,5 +340,48 @@ test('the edit dialog refuses an empty name without closing', async () => {
 		assert.equal(document.activeElement, trigger, 'focus returns to the edit trigger');
 	} finally {
 		ui.unmount();
+	}
+});
+
+test('replacement requires the exact observed ID and sends the reviewed binding only after confirmation', async () => {
+	const calls: unknown[] = [];
+	const preview = {
+		acceptedId: 'first-engine',
+		observedId: 'second-engine',
+		endpointGeneration: 3n,
+		nodeName: 'Edge',
+		nodeCreatedAt: { seconds: 10n, nanos: 0 }
+	};
+	const previousList = nodeClient.listNodes;
+	nodeClient.listNodes = async () => ({
+		nodes: [{ ...node, enabled: false, host: 'tcp://192.0.2.1:2376' }]
+	});
+	nodeClient.replaceNodeDaemon = async (request: unknown) => {
+		calls.push(request);
+		return calls.length === 1 ? { preview } : { replaced: true };
+	};
+	const ui = mountUi();
+	try {
+		await flush();
+		buttonByText(ui.target, 'Review replacement daemon').click();
+		await flush();
+		const dialog = dialogByTitle('Replace Docker daemon');
+		assert.ok(dialog);
+		assert.match(dialog.textContent ?? '', /first-engine/);
+		assert.match(dialog.textContent ?? '', /second-engine/);
+		const accept = buttonByText(dialog, 'Accept replacement');
+		assert.equal(accept.disabled, true);
+		await setInputValue('#replacement-daemon-id', 'first-engine');
+		assert.equal(accept.disabled, true);
+		assert.deepEqual(calls, [{ id: node.id }]);
+		await setInputValue('#replacement-daemon-id', 'second-engine');
+		assert.equal(accept.disabled, false);
+		accept.click();
+		await flush();
+		assert.deepEqual(calls, [{ id: node.id }, { id: node.id, confirmation: preview }]);
+	} finally {
+		ui.unmount();
+		nodeClient.listNodes = previousList;
+		nodeClient.replaceNodeDaemon = realNodeMethods.replaceNodeDaemon;
 	}
 });

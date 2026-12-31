@@ -98,6 +98,16 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 	}
 	defer releaseBoth()
 
+	// Replacement refuses active migrations. Check the other ordering too:
+	// the target may have changed before this operation claimed its journal row.
+	currentTarget, err := s.store.GetNode(ctx, targetNode.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !currentTarget.Enabled || !currentTarget.CreatedAt.Equal(targetNode.CreatedAt) || currentTarget.EndpointGeneration != targetNode.EndpointGeneration {
+		return nil, storage.ErrNodeUpdateConflict
+	}
+
 	serverConfig, err := s.store.GetServerConfig(ctx, server.ID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get server configuration: %w", err)

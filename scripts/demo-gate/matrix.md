@@ -7,7 +7,7 @@ Design baseline: `40bc3a0e09675299195bda5a9083c84289c3cfac`
 
 - Routes: 22
 - Services: 28
-- Generated methods: 283 (163 modeled, 120 unavailable, 0 pending)
+- Generated methods: 284 (163 modeled, 121 unavailable, 0 pending)
 
 ## Stages
 
@@ -208,6 +208,7 @@ Design baseline: `40bc3a0e09675299195bda5a9083c84289c3cfac`
 | `NodeService.GetNode` | unary | modeled | web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#nodeService.getNode |
 | `NodeService.ListNodes` | unary | modeled | web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#nodeService.listNodes |
 | `NodeService.PingNode` | unary | modeled | web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#nodeService.pingNode |
+| `NodeService.ReplaceNodeDaemon` | unary | unavailable | web/carbon-panel/src/lib/public-demo/transport.ts - daemon identity replacement has no demo handler and returns Unimplemented. |
 | `NodeService.ScanNodes` | unary | modeled | web/carbon-panel/src/lib/public-demo/fleet/register.ts#scanNodes - typed refusal; the demo scans no host and throws FailedPrecondition instead of the unregistered Unimplemented path |
 | `NodeService.UpdateNode` | unary | unavailable | web/carbon-panel/src/lib/public-demo/transport.ts — no typed handler is registered; the Connect router fails closed with Code.Unimplemented (node registry writes and scanning are not modeled) |
 | `OperationService.GetOperation` | unary | unavailable | web/carbon-panel/src/lib/public-demo/transport.ts — no typed handler is registered; the Connect router fails closed with Code.Unimplemented (no operation journal is modeled) |

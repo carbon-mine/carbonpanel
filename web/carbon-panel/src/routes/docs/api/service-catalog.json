@@ -3,7 +3,7 @@
 	"source": "proto/carbonpanel/v1/*.proto",
 	"totals": {
 		"services": 28,
-		"methods": 283
+		"methods": 284
 	},
 	"services": [
 		{
@@ -73,7 +73,7 @@
 		},
 		{
 			"name": "NodeService",
-			"methods": 7,
+			"methods": 8,
 			"blurb": "Docker nodes, placement"
 		},
 		{
