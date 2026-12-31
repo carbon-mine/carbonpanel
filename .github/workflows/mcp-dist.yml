@@ -35,6 +35,16 @@ on:
         required: false
         default: ''
         type: string
+      publication_run_id:
+        description: 'Original MCP publication run ID for a historical immutable reuse'
+        required: false
+        default: ''
+        type: string
+      publication_artifact_id:
+        description: 'Original Buildx publication record artifact ID for historical reuse'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -127,7 +137,7 @@ jobs:
       - name: Validate manifest structure, static ownership and version pinning
         run: |
           python3 scripts/validate_mcp_server_json.py --file docker/mcp.server.json
-          python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_onboarding_fixture scripts.test_mcp_stdio_smoke scripts.test_mcp_ghcr_preflight scripts.test_mcp_build_only_packaged_smoke
+          python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_onboarding_fixture scripts.test_mcp_stdio_smoke scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt scripts.test_mcp_build_only_packaged_smoke
       - name: Assert pinned version is not a moving alias
         env:
           MCP_VERSION: ${{ inputs.version }}
@@ -217,6 +227,26 @@ jobs:
         run: >-
           python3 scripts/mcp_ghcr_preflight.py --image "$GHCR_IMAGE"
           --version "$MCP_VERSION" --expected-digest "$EXPECTED_DIGEST"
+      - name: Verify the original publication receipt for historical reuse
+        if: ${{ inputs.publication_run_id != '' || inputs.publication_artifact_id != '' }}
+        id: receipt
+        env:
+          ACTION: ${{ steps.preflight.outputs.action }}
+          CURRENT_SOURCE: ${{ steps.pinned.outputs.sha }}
+          MCP_VERSION: ${{ inputs.version }}
+          IMAGE_DIGEST: ${{ steps.preflight.outputs.digest }}
+          ORIGINAL_RUN: ${{ inputs.publication_run_id }}
+          ORIGINAL_ARTIFACT: ${{ inputs.publication_artifact_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$ACTION" != resume ]; then
+            echo "::error::historical publication receipts require verified immutable digest reuse"
+            exit 1
+          fi
+          python3 -m scripts.mcp_ghcr_receipt --head "$CURRENT_SOURCE" \
+            --version "$MCP_VERSION" --digest "$IMAGE_DIGEST" --run-id "$ORIGINAL_RUN" \
+            --artifact-id "$ORIGINAL_ARTIFACT"
       - name: Sign in to GHCR only for a new push
         if: steps.preflight.outputs.action == 'publish'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -253,7 +283,7 @@ jobs:
         id: identity
         env:
           IMAGE_DIGEST: ${{ steps.resolved.outputs.digest }}
-          PINNED_COMMIT: ${{ steps.pinned.outputs.sha }}
+          PINNED_COMMIT: ${{ steps.receipt.outputs.image_source || steps.pinned.outputs.sha }}
           MCP_VERSION: ${{ inputs.version }}
         run: >-
           python3 scripts/mcp_ghcr_identity.py --image "$GHCR_IMAGE"

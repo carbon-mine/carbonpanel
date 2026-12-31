@@ -4,7 +4,7 @@ title: MCP artifact distribution
 description: Build and verify the MCP image independently of Carbon Panel releases.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows/mcp-dist.yml, .github/workflows/mcp-packaged-smoke.yml, docker/Dockerfile.mcp, docker/mcp.server.json, scripts/validate_mcp_server_json.py]
+code_refs: [.github/workflows/mcp-dist.yml, .github/workflows/mcp-packaged-smoke.yml, docker/Dockerfile.mcp, docker/mcp.server.json, scripts/validate_mcp_server_json.py, scripts/mcp_ghcr_receipt.py]
 sources:
   - title: Artifact distribution ADR
     resource: ../../docs/adr/0034-mcp-server-distribution.md
@@ -25,6 +25,11 @@ without linker flags) reports `dev` through both interfaces.
 Publication requires trusted-main dispatch, exact-main CI, the strict coverage
 gate and the packaged smoke. GHCR must resolve the immutable digest to both
 platforms and permit anonymous pull before official MCP Registry publication.
+If main advances after a push, immutable reuse takes the initial trusted-main
+run ID and GitHub's Buildx publication artifact ID, alongside the exact digest.
+The original source must pass exact main CI and be an ancestor of the dispatch.
+Verify the live platform configs against the original source and repeat the
+anonymous pull and stdio smoke before the protected Registry job.
 
 Publish under the repository organization's namespace. The workflow, OCI
 label, Registry name and GitHub Packages preflight use the same owner.
