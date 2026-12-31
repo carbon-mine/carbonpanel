@@ -494,10 +494,10 @@ func (c *Client) SetProxyEnabled(enabled bool) {
 	c.config.ProxyEnabled = enabled
 }
 
-// isProxyServer determines if a server should be treated as proxied:
-// proxy must be enabled globally, the server must have a proxy hostname,
-// and it must be attached to a proxy listener (ProxyPort > 0) or use internal port 0.
-func (c *Client) isProxyServer(server *models.Server) bool {
+// UsesProxyGamePort reports whether Docker gives the server the private
+// default game port. Proxy mode requires a configured hostname and either
+// a proxy listener port or an internal-only game port.
+func (c *Client) UsesProxyGamePort(server *models.Server) bool {
 	if server == nil {
 		return false
 	}
@@ -1015,7 +1015,7 @@ func (c *Client) CreateContainer(ctx context.Context, server *models.Server, ser
 	env = append(env, loaderVersionEnv(server)...)
 
 	// Determine container port - proxy servers always use default port internally
-	useProxy := c.isProxyServer(server)
+	useProxy := c.UsesProxyGamePort(server)
 	containerPort := server.Port
 	if useProxy {
 		containerPort = DefaultMinecraftPort

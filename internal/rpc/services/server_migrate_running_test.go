@@ -660,9 +660,10 @@ func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
 			migrationPlayabilityTimeout = 300 * time.Millisecond
 			t.Cleanup(func() { migrationPlayabilityTimeout = oldTimeout })
 
-			response, migrationErr := f.svc.MigrateServer(ctx, connect.NewRequest(&v1.MigrateServerRequest{
-				Id: "server-1", TargetNodeId: "node-2", Force: boolPtr(true),
-			}))
+			request := &v1.MigrateServerRequest{
+				Id: "server-1", TargetNodeId: "node-2", Force: boolPtr(true), RequestId: "destination-backend-check",
+			}
+			response, migrationErr := f.svc.MigrateServer(ctx, connect.NewRequest(request))
 			server, err := f.store.GetServer(ctx, "server-1")
 			if err != nil {
 				t.Fatal(err)
@@ -695,6 +696,15 @@ func TestMigrateServerProxiedDestinationChecksItsBackend(t *testing.T) {
 			}
 			if err := f.store.AssertNoServerOperation(ctx, "server-1"); err != nil {
 				t.Fatalf("proved rollback should release the operation: %v", err)
+			}
+			startAttempts := f.target.count("POST /containers/new-2/start")
+			_, replayErr := f.svc.MigrateServer(ctx, connect.NewRequest(request))
+			if !errors.As(replayErr, &rpcError) || rpcError.Code() != connect.CodeFailedPrecondition ||
+				rpcError.Message() != operation.ErrAlreadyFailed.Error() {
+				t.Fatalf("same-request replay must report the failed operation without backend details: %v", replayErr)
+			}
+			if f.target.count("POST /containers/new-2/start") != startAttempts {
+				t.Fatal("same-request replay must not start a second target")
 			}
 		})
 	}
@@ -734,15 +744,29 @@ func TestMigrationTargetEndpointUsesLocalProxyContainerNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	targetNode.IsLocal = true
-	f.svc.config.Proxy.Enabled = true
-	server := &db.Server{ProxyHostname: "play.example.test"}
-
-	endpoint, err := f.svc.migrationTargetEndpoint(ctx, server, targetNode, targetClient, "new-2")
-	if err != nil || endpoint != "192.0.2.2:25565" {
-		t.Fatalf("local proxied endpoint = %q (%v), want the target container on the configured network", endpoint, err)
-	}
-	if !f.target.has("GET /containers/new-2/json") || f.source.has("GET /containers/new-2/json") {
-		t.Fatal("local proxied readiness looked outside the selected daemon")
+	targetClient.SetProxyEnabled(true)
+	for _, tc := range []struct {
+		name        string
+		port        int
+		proxyPort   int
+		endpoint    string
+		inspections int
+	}{
+		{"routing metadata on a direct server", 25570, 0, "127.0.0.1:25570", 0},
+		{"proxied server with a listener", 25570, 25568, "192.0.2.2:25565", 1},
+		{"internal-only proxied server", 0, 0, "192.0.2.2:25565", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := f.target.count("GET /containers/new-2/json")
+			server := &db.Server{ProxyHostname: "play.example.test", Port: tc.port, ProxyPort: tc.proxyPort}
+			endpoint, err := migrationTargetEndpoint(ctx, server, targetNode, targetClient, "new-2")
+			if err != nil || endpoint != tc.endpoint {
+				t.Fatalf("migration endpoint = %q (%v), want %q", endpoint, err, tc.endpoint)
+			}
+			if f.target.count("GET /containers/new-2/json")-before != tc.inspections || f.source.has("GET /containers/new-2/json") {
+				t.Fatal("migration used an unexpected network address source")
+			}
+		})
 	}
 }
 

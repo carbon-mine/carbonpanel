@@ -225,7 +225,7 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 
 		// The public proxy route still belongs to the source until cutover.
 		// Check the target backend itself before committing ownership.
-		endpoint, err := s.migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
+		endpoint, err := migrationTargetEndpoint(ctx, server, targetNode, targetDockerCli, newContainerID)
 		if err != nil {
 			return nil, rollback(newContainerID, fmt.Errorf("%w: resolve destination address: %w", errMigrationBackendUnavailable, err))
 		}
@@ -295,6 +295,10 @@ func (s *ServerService) migrateServerNow(ctx context.Context, server *storage.Se
 func migrationResponseError(err error) error {
 	if errors.Is(err, storage.ErrServerOperationConflict) {
 		return connect.NewError(connect.CodeAlreadyExists, errors.New("request_id is already bound to a different migration intent or an older attempt"))
+	}
+	if errors.Is(err, operation.ErrAlreadyFailed) {
+		// Journal replay carries stored diagnostics. Keep those off the RPC.
+		return connect.NewError(connect.CodeFailedPrecondition, operation.ErrAlreadyFailed)
 	}
 	if errors.Is(err, errMigrationNeedsReconciliation) {
 		// The journal records backend causes. The RPC gives the operator the
@@ -478,9 +482,9 @@ func fileSHA256(path string) (string, error) {
 
 // migrationTargetEndpoint follows the proxy's backend topology for a local
 // proxied destination, where Docker may not publish the game port on the host.
-func (s *ServerService) migrationTargetEndpoint(ctx context.Context, server *storage.Server, node *storage.Node, cli *docker.Client, containerID string) (string, error) {
+func migrationTargetEndpoint(ctx context.Context, server *storage.Server, node *storage.Node, cli *docker.Client, containerID string) (string, error) {
 	local := node.IsLocal || node.Host == "" || strings.HasPrefix(node.Host, "unix://")
-	if local && server.ProxyHostname != "" && s.config != nil && s.config.Proxy.Enabled {
+	if local && cli.UsesProxyGamePort(server) {
 		host, err := proxy.GetContainerIPContext(ctx, cli.GetDockerClient(), containerID, cli.GetConfig().NetworkName)
 		if err != nil {
 			return "", err

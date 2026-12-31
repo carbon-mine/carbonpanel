@@ -30,14 +30,16 @@ Migration rechecks runtime state. A running source stops and disconnects
 players. The world is copied and verified before the target starts. A stopped
 server moves its world and ownership without creating a target container.
 Running migration probes the destination game TCP port before moving ownership.
-For a local proxied destination it uses the new container's network address.
-The public proxy listener still uses the source route at this point.
+A local destination whose Docker game port uses proxy mode is checked on the
+new container's network address. The public proxy listener still uses the
+source route at this point.
 A target daemon identity mismatch refuses migration even with force enabled.
 
 Migration request keys bind the destination and effective force setting as
 well as the journal's source identity. A changed request or an older key
-without comparable inputs conflicts. Destination directory creation occurs
-only after journal admission.
+without comparable inputs conflicts. A failed request replay reports the
+recorded failure without publishing the backend address. Destination directory
+creation occurs only after journal admission.
 
 Migration updates runtime ownership and port leases in one transaction and
 preserves changes to other settings. Rollback uses a bounded recovery context
