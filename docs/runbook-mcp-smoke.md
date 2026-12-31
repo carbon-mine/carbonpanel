@@ -94,6 +94,26 @@ refuses. A requested resume digest against an absent package refuses; it never
 falls back to a new push. These probes were read-only and created no package or
 tag.
 
+### Reuse an immutable package after main advances
+
+If a trusted publication pushed the immutable tag and stopped before the
+Registry step, keep the original package. Once the package is public, use
+the normal protected distribution workflow on current `main`. Enter the
+same MCP version, the exact published `expected_digest`, and the original
+`publication_run_id` and `publication_artifact_id`. Use the retained
+`.dockerbuild` record from the original image push, with its numeric artifact
+ID. The build-only packaged smoke artifact is a separate record.
+
+The workflow verifies the original first-attempt main run, successful push
+and platform checks, GitHub artifact digest, and exact canonical tag and OCI
+index recorded by Buildx. The original source needs successful main push CI
+and must be an ancestor of the current workflow commit. On a successful reuse,
+the live image's platform configs must identify that original source and the
+workflow repeats the anonymous pull and scoped stdio smoke. Registry submission
+still requires its explicit dispatch input and the protected environment
+approval. Leave both receipt IDs blank for a first push or for existing reuse
+of an image built from the exact dispatch commit.
+
 ## 2. Verify package visibility separately from any registry listing
 
 A successful authenticated push is not evidence that the image is publicly
