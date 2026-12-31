@@ -797,9 +797,8 @@ func (p *ClientPool) InspectReplacement(ctx context.Context, node *models.Node) 
 	if err != nil {
 		return "", err
 	}
-	defer c.Close()
 	info, err := c.docker.Info(ctx, client.InfoOptions{})
-	if err != nil {
+	if err = errors.Join(err, c.Close()); err != nil {
 		return "", err
 	}
 	id := strings.TrimSpace(info.Info.ID)
