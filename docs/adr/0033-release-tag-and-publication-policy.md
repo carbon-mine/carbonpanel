@@ -162,8 +162,9 @@ refs are refused and the workflows are not disabled. Verification uses
 per-SHA cancellable concurrency groups; publication uses a fixed channel-wide
 non-cancelling group so different commits serialize on the moving `:edge` and
 Pages destinations without cancelling an in-flight write.
-IndexNow notification is deliberately deferred because changed URLs come from a
-push diff while deployment happens on dispatch. These scoped gates need
+IndexNow originally deferred notification on dispatch. It now compares the
+newly deployed revision to the verified previous Pages deployment and skips
+notification if that baseline is unavailable. These scoped gates need
 release-auditor review before held product merges are unblocked. Consumers
 relying on a moving alias must accept that it changes under explicit promotion;
 pinned versions and digests remain the reproducible reference. The reserved

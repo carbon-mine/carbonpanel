@@ -575,6 +575,8 @@ def check(root, base="/", site="https://carbonpanel.dev", expect=None):
                 errors.append(f"{relative}: outside website base: {link}")
                 continue
             route = "/" + unquote(target.path[len(base):])
+            if not staging_route and relative == "roadmap/index.html" and route.startswith("/_astro/"):
+                errors.append(f"{relative}: generated asset outside the roadmap Worker: {link}")
             if staging_route and not route.startswith(staging_route):
                 continue  # canonical paths belong to the active receipt, not this candidate
             if any(f"/docs/versions/{retired}/" in route for retired in ("1.0.39", "3.0.0-alpha.1")):

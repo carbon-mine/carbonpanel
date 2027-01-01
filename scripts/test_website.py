@@ -343,6 +343,19 @@ class WebsiteTests(unittest.TestCase):
             sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn("<loc>https://carbonpanel.dev/portal/design-system/</loc>", sitemap)
             check(output, base)
+            # The combined artifact has the module, but an independent
+            # roadmap Worker mounted over a previous Pages release does not.
+            module = output / "_astro/page.new.js"
+            module.parent.mkdir()
+            module.touch()
+            roadmap = output / "roadmap/index.html"
+            hidden = '<meta name="robots" content="noindex">'
+            roadmap.write_text(hidden + '<script src="/portal/_astro/page.new.js"></script>',
+                               encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "outside the roadmap Worker"):
+                check(output, base)
+            roadmap.write_text(hidden, encoding="utf-8")
+            check(output, base)
             page = output / "design-system/index.html"
             original = page.read_text(encoding="utf-8")
             for old, new, error in (
