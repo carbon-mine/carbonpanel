@@ -26,11 +26,12 @@ concurrency:
 
 jobs:
   scope:
-    name: Classify pull request CI scope
+    name: CI / Change Scope
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
       presentation_only: ${{ steps.scope.outputs.presentation_only }}
+      race_matrix: ${{ steps.race.outputs.race_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
@@ -49,9 +50,13 @@ jobs:
           else
             echo "presentation_only=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Generate PR race lanes
+        id: race
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/race_matrix.py >> "$GITHUB_OUTPUT"
 
   release-tools:
-    name: Release tooling contracts
+    name: Release / Tooling Contracts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,7 +75,7 @@ jobs:
       - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image
 
   proxmox-installer:
-    name: Proxmox installer fixtures
+    name: Installation / Proxmox
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +83,7 @@ jobs:
         run: bash scripts/proxmox/test-install-carbon-panel.sh
 
   test-backend:
-    name: Backend Test Suite
+    name: Backend / Unit & Integration Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -111,7 +116,7 @@ jobs:
   # publication lane. Deliberately NOT path-gated: a newly unmounted supported
   # operation must make CI RED for every change, so there is no skip path.
   mcp-coverage:
-    name: MCP Full Coverage & stdio Conformance
+    name: MCP / Coverage & Conformance
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
@@ -149,7 +154,7 @@ jobs:
   test-windows-compile:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
-    name: Windows Compile Test
+    name: Windows / Compilation
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
@@ -178,7 +183,7 @@ jobs:
   test-windows-files:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
-    name: Windows Runtime Tests
+    name: Windows / Runtime
     runs-on: windows-latest
 
     steps:
@@ -212,7 +217,7 @@ jobs:
         run: ./scripts/test-update-carbonpaneldev.ps1
 
   lint-backend:
-    name: Backend Lint & Vet
+    name: Backend / Lint & Vet
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
@@ -304,7 +309,7 @@ jobs:
           if-no-files-found: error
 
   govulncheck:
-    name: Govulncheck
+    name: Backend / Vulnerability Check
     runs-on: ubuntu-latest
 
     steps:
@@ -345,14 +350,14 @@ jobs:
   test-race:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
-    name: ${{ matrix.lane == 'full' && 'Go Race Detector' || format('Go Race Detector / {0}', matrix.lane) }}
+    name: ${{ matrix.lane == 'full' && 'Go Race Detector' || format('Race / {0} · {1} of {2}', matrix.suite, matrix.index, matrix.total) }}
     runs-on: ubuntu-latest
     # PRs partition the expensive services test binary. Main retains the
     # original uncached package run, including same-process interactions.
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(github.event_name == 'pull_request' && '["packages","services-1","services-2"]' || '["full"]') }}
+        include: ${{ fromJSON(github.event_name != 'pull_request' && '[{"suite":"Full","lane":"full","index":1,"total":1}]' || needs.scope.outputs.race_matrix) }}
     timeout-minutes: 60
 
     steps:
@@ -378,7 +383,7 @@ jobs:
         run: python3 scripts/race_ci.py "$RACE_LANE"
 
   lint-proto:
-    name: Proto Lint
+    name: Protocol / Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -394,7 +399,7 @@ jobs:
         run: buf lint
 
   proto-breaking:
-    name: Proto Breaking Change Check
+    name: Protocol / Breaking Changes
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -423,7 +428,7 @@ jobs:
         run: buf breaking --against ".git#ref=$BASE_SHA"
 
   test-frontend:
-    name: Frontend Quality & Build Gate
+    name: Frontend / Quality & Build
     runs-on: ubuntu-latest
 
     defaults:
@@ -462,7 +467,7 @@ jobs:
   # runner-temp browser cache (no global install or GC).
   test-frontend-a11y:
     if: github.event_name != 'merge_group'
-    name: Frontend Accessibility Journey (Chromium)
+    name: Browser / Accessibility, World View, OIDC & Recovery
     # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
     # Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
@@ -538,7 +543,7 @@ jobs:
   # This is a smoke check, not a claim of full cross-engine coverage.
   test-frontend-a11y-cross-engine:
     if: github.event_name != 'merge_group'
-    name: Frontend Route Accessibility Smoke (Firefox/WebKit)
+    name: Browser / Firefox & WebKit
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -702,7 +707,7 @@ jobs:
         run: node a11y-check.mjs --engine=webkit ${{ github.event_name == 'pull_request' && '--packaged-routes-only' || '' }}
 
   test-landing:
-    name: Landing Page Checks
+    name: Documentation / Landing Page
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -714,7 +719,7 @@ jobs:
           python3 scripts/check_brand_assets.py
 
   knowledge:
-    name: Knowledge Base
+    name: Documentation / Knowledge Base
     runs-on: ubuntu-latest
 
     steps:
