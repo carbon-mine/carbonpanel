@@ -403,8 +403,10 @@ test('generated console client changes keep Go, frontend and website checks on P
   assert.ok(website, 'missing website job');
   assert.match(website, /^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.verify_live_headers != true$/m,
     'website must run on PRs');
-  const paths = docs.match(/^  pull_request:\n    paths:\n((?:      - .+\n)+)/m)?.[1];
+  const paths = docs.split(/^  pull_request:\n    paths:\n/m)[1]?.split(/^ {0,4}\w/m, 1)[0];
   assert.ok(paths, 'docs.yml: missing PR paths');
+  // A later exclusion can undo a positive glob, even across comments.
+  assert.doesNotMatch(paths, /^\s*-\s*['"]?!/m, 'keep website PR paths inclusion-only');
   assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
   assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
 });
