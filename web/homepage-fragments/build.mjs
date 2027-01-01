@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { withAssetCacheKey } from './asset-cache.mjs';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const root = resolve(app, '../..');
+const root = resolve(app, '..');
 const output = resolve(root, '.website-build/landing');
 const configFile = resolve(app, 'homepage-fragments/vite.config.ts');
 const server = resolve(root, '.website-build/fragment-render');

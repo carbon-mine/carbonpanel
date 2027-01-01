@@ -71,6 +71,9 @@ node_modules/
 .svelte-kit/
 web/build/*
 !web/build/.gitkeep
+# Earlier checkouts can leave these generated files behind.
+/web/carbon-panel/build/
+/web/carbon-panel/demo-build/
 web/src/lib/proto/gnostic/
 **/schemav1.yaml
 .website-build/

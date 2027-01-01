@@ -1,6 +1,6 @@
 # Review lenses: console
 
-Use these with the [lenses for every change](../../REVIEW.md), which also
+Use these with the [lenses for every change](../REVIEW.md), which also
 explain how to answer them and what the numbers mean.
 
 ### While a request is pending

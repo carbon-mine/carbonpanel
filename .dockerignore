@@ -109,6 +109,11 @@ node_modules
 .svelte-kit
 **/.svelte-kit
 web/build
+web/demo-build
+# Earlier checkouts can leave these generated files behind.
+web/carbon-panel/build
+web/carbon-panel/demo-build
+web/carbon-panel/static/schemav1.yaml
 .website-build
 **/.website-build
 .cache

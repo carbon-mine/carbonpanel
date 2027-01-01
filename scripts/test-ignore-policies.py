@@ -43,6 +43,9 @@ EXCLUDED = (
     "worktrees/other/source.go", "nested/.worktrees/other/source.go", "tmp/compiler.exe", "nested/node_modules/lib.js",
     "nested/.terraform/provider", "nested/.cache/local", "artifacts/build-output.bin", "local-worker.exe",
     "web/.svelte-kit/output.js", ".website-build/index.html",
+    "web/build/index.html", "web/demo-build/index.html",
+    "web/carbon-panel/build/index.html", "web/carbon-panel/demo-build/index.html",
+    "web/carbon-panel/static/schemav1.yaml",
     "review/runtime-capture/receipt.json",
 )
 INCLUDED = (
