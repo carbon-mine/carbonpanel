@@ -147,12 +147,10 @@ test('a public-demo session renders the honest notice with no viewer, spec link 
 	assert.equal(target.querySelector('script[src*="scalar"]'), null);
 	assert.equal(target.querySelector('[data-testid="open-raw-spec"]'), null);
 	assert.equal(target.querySelector('a[href="/api/v1/openapi.yaml"]'), null);
-	assert.equal(
-		[...target.querySelectorAll('img, link, script, source')].some((element) =>
-			(element.outerHTML ?? '').includes('fonts.scalar.com')
-		),
-		false,
-		'the demo must not reference an external font origin'
+	assert.doesNotMatch(
+		target.innerHTML,
+		/fonts\.scalar\.com/i,
+		'the demo must not reference Scalar fonts anywhere in its markup'
 	);
 	assert.equal(requests.length, 0, 'the demo makes no spec or font request');
 
