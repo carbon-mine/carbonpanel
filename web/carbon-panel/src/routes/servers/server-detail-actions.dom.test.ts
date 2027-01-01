@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { mock } from 'bun:test';
 import { create } from '@bufbuild/protobuf';
 import { derived, readable } from 'svelte/store';
+import { GetUpdateBatchResponseSchema } from '$lib/proto/carbonpanel/v1/config_pb';
 import {
 	GetDockerImagesResponseSchema,
 	GetMinecraftVersionsResponseSchema,
@@ -141,6 +142,7 @@ const { default: ServerDetailPage } = await import('./[id]/+page.svelte');
 
 // The overview settings panel loads options on mount; keep those calls local so
 // the test does not depend on a document URL or print network errors.
+const originalGetUpdateBatch = rpcClient.config.getUpdateBatch;
 const originalProxyGetProxyStatus = rpcClient.proxy.getProxyStatus;
 const originalNodeListNodes = rpcClient.node.listNodes;
 const originalMinecraft = {
@@ -148,6 +150,9 @@ const originalMinecraft = {
 	getModLoaders: rpcClient.minecraft.getModLoaders,
 	getDockerImages: rpcClient.minecraft.getDockerImages
 };
+// The dashboard reads the schedule on mount. A real request here can add an
+// unrelated network-error toast while the test is checking clipboard errors.
+rpcClient.config.getUpdateBatch = async () => create(GetUpdateBatchResponseSchema);
 rpcClient.proxy.getProxyStatus = async () =>
 	create(GetProxyStatusResponseSchema, { enabled: false, baseUrl: '' });
 rpcClient.node.listNodes = async () => create(ListNodesResponseSchema, { nodes: [] });
@@ -213,6 +218,7 @@ afterEach(async () => {
 
 after(() => {
 	mock.module('$lib/stores/servers', () => originalStoresModule);
+	rpcClient.config.getUpdateBatch = originalGetUpdateBatch;
 	rpcClient.proxy.getProxyStatus = originalProxyGetProxyStatus;
 	rpcClient.node.listNodes = originalNodeListNodes;
 	rpcClient.minecraft.getMinecraftVersions = originalMinecraft.getMinecraftVersions;

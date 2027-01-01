@@ -17,8 +17,6 @@
 		"test": "bun test --conditions=browser --isolate"
 	},
 	"devDependencies": {
-		"@bufbuild/buf": "^1.76.0",
-		"@bufbuild/protoc-gen-es": "^2.10.0",
 		"@eslint/compat": "^2.1.1",
 		"@eslint/js": "^10.0.1",
 		"@happy-dom/global-registrator": "21.0.4",
@@ -27,8 +25,6 @@
 		"@sveltejs/adapter-static": "^4.0.2",
 		"@sveltejs/kit": "^3.7.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
-		"@tailwindcss/forms": "^0.5.9",
-		"@tailwindcss/typography": "^0.5.15",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/lodash-es": "^4.17.12",
 		"@types/node": "^26.6.12",
