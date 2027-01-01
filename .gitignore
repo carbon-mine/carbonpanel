@@ -10,8 +10,8 @@ worlds/
 Worlds/
 # The top-level world-viewing route is source, not persistent world data.
 !web/src/routes/worlds/
-# Homepage CC BY-SA 4.0 scenery stills live under landing/assets/worlds/.
-!landing/assets/worlds/
+# Homepage CC BY-SA 4.0 scenery stills live under website/marketing-public/assets/worlds/.
+!website/marketing-public/assets/worlds/
 /servers/
 sandbox/
 *.db

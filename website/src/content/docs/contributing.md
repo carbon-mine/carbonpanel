@@ -91,7 +91,7 @@ across unrelated checkouts. Test the launcher with `bun test scripts/dev.test.ts
   `docs/`.
 - Agent-facing context lives in `knowledge/`. Update the governing concept in the
   same commit as a behavior change, then run `make knowledge-lint`.
-- The site takes most pages under `docs/carbon-panel/src/content/docs/` from an
+- The site takes most pages under `website/src/content/docs/` from an
   application commit and the presentation from the current branch. `/docs/`
   follows the Stable release and `/docs/nightly/` the Nightly build, so an edit
   usually appears on each when that channel next moves to a commit that includes
@@ -112,23 +112,11 @@ By default the build uses the commits recorded in `docs/website-source.json`, so
 it does not render most page edits. CI runs a few more checks, listed in
 [docs.yml](https://github.com/carbon-mine/carbonpanel/blob/main/.github/workflows/docs.yml).
 
-Because it uses those commits, a broken link in an edited page can pass these
-commands and **Website Checks**. Preview the edit with the development server,
-which needs a copy of the version index:
-
-```bash
-cd docs/carbon-panel
-npm ci
-mkdir -p src/generated
-cp ../version-index.json src/generated/
-npm run dev
-```
-
-Open <http://localhost:4321/docs/> and follow each link you changed. A missing
-page shows a 404, but a missing section does not, so check that the link lands on
-the right heading. Write links to other pages without `/docs/`, as in `/api/`:
-publishing adds the prefix, so `/docs/api/` works in the preview and breaks on
-the site. Do not commit `src/generated/`.
+Use `make dev-docs` to build and serve the pinned site at
+<http://127.0.0.1:4321/docs/>. Check that links land on the intended headings.
+To verify unpublished page edits, use a disposable local pin to the commit
+containing them. Do not commit the preview pin. Write links to other pages
+without `/docs/`, as in `/api/`: publishing adds the version prefix.
 
 ## Pull requests
 
