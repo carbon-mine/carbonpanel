@@ -7,10 +7,10 @@ owners: [oss-runtime]
 code_refs:
   - .github/workflows/ci.yml
   - .github/workflows/registry-mirror.yml
+  - scripts/race_matrix.py
   - scripts/ci_scope.py
   - scripts/test_ci_scope.py
   - scripts/race_ci.py
-  - scripts/race_matrix.py
   - scripts/test_race_ci.py
   - scripts/workflow-contract.test.mjs
 sources:
@@ -24,6 +24,10 @@ sources:
 
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
+- Name fixed CI checks `Category / Suite` except for `Merge Queue Gate` and
+  main's `Go Race Detector`. Number PR race checks within each suite, not
+  across the matrix. Generate the display metadata alongside each lane in
+  `race_matrix.py`; pass only `lane` to the race command.
 - Skip PR-only Go race and Windows checks for presentation changes only when
   the checked-out GitHub merge commit has the event's exact base and head
   parents and the diff to its base touches only allowlisted presentation files.
@@ -34,10 +38,6 @@ sources:
   Partition the long services race package on PRs from its compiled test inventory.
   Run the remaining race packages in parallel. Main retains the original unsharded
   race command for exact-commit publication qualification.
-- Name fixed CI checks `Category / Suite` except for `Merge Queue Gate` and
-  main's `Go Race Detector`. Number PR race checks within each suite, not
-  across the matrix. Generate the display metadata alongside each lane in
-  `race_matrix.py`; pass only `lane` to the race command.
 - Mirror followers that cannot write use no shared publication queue. A
   read-only `gate` job verifies `workflow_dispatch` on `main` or a successful
   publication-verification step inside the triggering attempt of an allowlisted
