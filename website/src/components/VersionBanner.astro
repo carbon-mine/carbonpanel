@@ -2,29 +2,30 @@
 // SPDX-License-Identifier: MPL-2.0
 // The one generated version index drives the banner and the accessible switcher.
 import index from '../generated/version-index.json';
+import routes from '../generated/routes.json';
 
-const base = import.meta.env.BASE_URL;
-const pathname = Astro.url.pathname;
-// The slug is relative to this build's base, never to the site root. Carrying
-// the version prefix into an option href created /docs/versions/<v>/versions/.
-const slug = (pathname.startsWith(base) ? pathname.slice(base.length) : pathname)
-  .replace(/^\/+|\/+$/g, '');
+const base = Astro.locals.starlightRoute.siteTitleHref;
+const route = '/' + base.slice(import.meta.env.BASE_URL.length);
+const slug = Astro.url.pathname.slice(base.length).replace(/\/$/, '');
 const current = index.versions.find(
-  (item) => item.route.replace(/\/+$/, '') === base.replace(/\/+$/, ''))
-  ?? index.versions.find((item) => item.default);
+  (item) => item.route === route || item.immutable_route === route);
 if (!current || !/^[0-9a-f]{40}$/.test(current.commit)) {
   throw new Error('The version index must pin a full 40-hex commit for every published channel.');
 }
 if (Object.keys(index.channels).sort().join(',') !== 'nightly,stable') {
   throw new Error('The version index must publish exactly the stable and nightly channels.');
 }
-const channel = index.channels[current.channel];
+const channelName = routes.find((item) => item.route === route)?.channel;
+if ((channelName !== 'stable' && channelName !== 'nightly') || channelName !== current.channel) {
+  throw new Error(`Documentation route ${route} disagrees with the version index.`);
+}
+const channel = index.channels[channelName];
 if (!channel || channel.commit !== current.commit) {
   throw new Error('Channel marker must agree with the pinned revision.');
 }
 // Pinned links go to the immutable commit, never to a documentation index.
 const pinnedHref = `${index.repository.replace(/\/+$/, '')}/commit/${current.commit}`;
-const homeOf = (route) => '/' + route.replace(/^\/+|\/+$/g, '') + '/';
+const homeOf = (route: string) => import.meta.env.BASE_URL + route.replace(/^\/+|\/+$/g, '') + '/';
 const options = index.versions.map((item) => {
   const home = homeOf(item.route);
   const carry = slug.length > 0 && item.pages?.includes(slug);
