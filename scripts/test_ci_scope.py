@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.ci_scope import Change, FrontendScope, classify, main
+from scripts.module_build_scope import scope_for_paths, select_scope
 
 
 class CIScopeTests(unittest.TestCase):
@@ -111,6 +112,19 @@ class CIScopeTests(unittest.TestCase):
         self.assertEqual(scope.candidate, FrontendScope.INTERNAL_GO)
         self.assertEqual(scope.path_count, 1)
 
+    def test_module_selector_receives_strings_from_a_real_merge(self):
+        path = "cmd/status/preflight.go"
+        self.write(path, "package main")
+        args = self.comparison()
+        previous = Path.cwd()
+        try:
+            os.chdir(self.root)
+            self.assertEqual(select_scope("pull_request", *args), scope_for_paths([path]))
+            self.assertEqual(select_scope("pull_request", args[0], args[2], args[1]),
+                             scope_for_paths(None))
+        finally:
+            os.chdir(previous)
+
     def test_mixed_paths_keep_full_ci(self):
         self.write("landing/index.html", "<p>new</p>")
         self.write("internal/example.go", "package changed")
@@ -179,13 +193,13 @@ class FrontendObservationTests(unittest.TestCase):
             (["knowledge/index.md"], FrontendScope.FULL),
         )
         for paths, expected in cases:
-            with self.subTest(paths=paths), patch("scripts.ci_scope.verified_pr_paths",
+            with self.subTest(paths=paths), patch("scripts.ci_scope.verified_pr_changes",
                                                   return_value=[Change(p, True) for p in paths]):
                 self.assertEqual(classify("pull_request", "", "", "").candidate, expected)
         for path in ("Internal/a.go", "internalx/a.go", "internal/p/a.GO", "internal/p/a.go.txt",
                      "cmd/internal/a.go", "web/carbon-panel/embed.go", "knowledge/index.mdx",
                      "knowledge/index.MD", "knowledge-base/index.md", "knowledge/queries.yaml"):
-            with self.subTest(path=path), patch("scripts.ci_scope.verified_pr_paths", return_value=[
+            with self.subTest(path=path), patch("scripts.ci_scope.verified_pr_changes", return_value=[
                 Change("internal/p/a_test.go", True), Change(path, True),
             ]):
                 self.assertEqual(classify("pull_request", "", "", "").candidate, FrontendScope.FULL)
@@ -223,7 +237,7 @@ class FrontendObservationTests(unittest.TestCase):
                     changes.append(Change("knowledge/line\n::warning::untrusted.md", True))
                 console = StringIO()
                 with patch.dict(os.environ, env), redirect_stdout(console), patch(
-                    "scripts.ci_scope.verified_pr_paths", return_value=changes
+                    "scripts.ci_scope.verified_pr_changes", return_value=changes
                 ) as verify:
                     main()
                 verify.assert_called_once()

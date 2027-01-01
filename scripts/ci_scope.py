@@ -63,6 +63,12 @@ def parse_raw_diff(raw):
 
 
 def verified_pr_paths(merge_sha, base_sha, head_sha):
+    """Keep the module build selector's list-of-strings interface."""
+    changes = verified_pr_changes(merge_sha, base_sha, head_sha)
+    return None if changes is None else [change.path for change in changes]
+
+
+def verified_pr_changes(merge_sha, base_sha, head_sha):
     """Return paths and modes from the exact merge tree, or None without evidence."""
     if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (merge_sha, base_sha, head_sha)):
         return None
@@ -104,7 +110,7 @@ def frontend_candidate(changes):
 def classify(event, merge_sha, base_sha, head_sha):
     if event != "pull_request":
         return Scope(False, FrontendScope.FULL, "not_pr", None)
-    changes = verified_pr_paths(merge_sha, base_sha, head_sha)
+    changes = verified_pr_changes(merge_sha, base_sha, head_sha)
     if changes is None:
         return Scope(False, FrontendScope.FULL, "unverified", None)
     presentation_only = bool(changes) and all(
