@@ -91,7 +91,14 @@ class ForecastTests(unittest.TestCase):
         source = (Path(__file__).parents[1] / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         blocks = re.split(r'^  ([\w-]+):\s*$', source.split('\njobs:\n')[1], flags=re.M)
         workflow = dict(zip(blocks[1::2], blocks[2::2], strict=True))
-        lanes = json.loads(re.search(r"'pull_request' && '(\[.*?\])'", workflow['test-race'])[1])
+        race = workflow['test-race']
+        if 'needs.scope.outputs.race_matrix' in race:
+            # The literal JSON fallback in a generated matrix is main's full lane.
+            from scripts.race_matrix import race_matrix
+            self.assertIn('python3 scripts/race_matrix.py', workflow['scope'])
+            lanes = [row['lane'] for row in race_matrix()]
+        else:
+            lanes = json.loads(re.search(r"'pull_request' && '(\[.*?\])'", race)[1])
         self.assertEqual(tuple(lanes), ci.RACE)
         graph = {j.name: j for j in ci.graph(self.baseline)}
         self.assertEqual(graph.keys(), (workflow.keys() - {'test-race'}) | set(lanes))

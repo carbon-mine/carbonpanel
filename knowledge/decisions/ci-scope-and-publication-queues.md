@@ -12,13 +12,8 @@ code_refs:
   - scripts/test_ci_scope.py
   - scripts/race_ci.py
   - scripts/test_race_ci.py
-  - scripts/ci_simulator.py
-  - scripts/test_ci_simulator.py
-  - scripts/testdata/ci_timings.csv
   - scripts/workflow-contract.test.mjs
 sources:
-  - title: Offline PR concurrency model and assumptions
-    resource: ../../docs/research/ci-simulator.md
   - title: GitHub required status check behavior
     resource: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
   - title: GitHub merge queue checks
@@ -50,10 +45,6 @@ sources:
   upstream runs succeed with `publish=false` and skip `docker`; missing,
   incomplete, malformed, duplicate, or unsupported upstream job evidence fails
   `gate` closed without locking the queue.
-
-- The offline PR simulator replays a pinned baseline. Compare shard balance
-  only for complete, successful sibling groups within a replica. Forecast variants
-  and eligibility labels do not authorize skips, routing changes or live runs.
 
 # Read next
 
