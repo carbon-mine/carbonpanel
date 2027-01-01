@@ -200,14 +200,19 @@ test('node VM arm64 acceptance runs at exact same-repo PR heads without secrets'
   assert.match(source, /permissions:\n  contents: read/);
   assert.match(source, /disk_size:\n/);
   assert.match(source, /--disk-size "\$DISK_SIZE"/);
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--restrict-user-network/
-  );
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--disk-size/
-  );
+  assert.match(source, /python3 -m scripts\.node\.node_vm_arm64_acceptance /);
+  for (const path of [
+    'scripts/node_vm_arm64_acceptance.py',
+    'scripts/node/__init__.py',
+    'scripts/node/node_vm_arm64_acceptance.py',
+    'scripts/node/test_node_vm_arm64_acceptance.py',
+  ]) {
+    assert.ok(source.includes(`      - '${path}'`), `Missing arm64 path: ${path}`);
+  }
+  assert.match(read('ci.yml'), /^ +- run: python3 -m unittest .*\bscripts\.node\.test_node_vm_arm64_acceptance\b/m);
+  const driver = readFileSync(join(root, 'scripts', 'node', 'node_vm_arm64_acceptance.py'), 'utf8');
+  assert.match(driver, /--restrict-user-network/);
+  assert.match(driver, /--disk-size/);
   assert.equal((source.match(/secrets\./g) ?? []).length, 0);
 });
 

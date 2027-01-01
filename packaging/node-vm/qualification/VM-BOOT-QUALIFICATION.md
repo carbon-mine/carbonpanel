@@ -740,8 +740,8 @@ listener.
 
 ### 18.7 Hosted arm64 path prepared, not executed
 
-`scripts/node_vm_arm64_acceptance.py`,
-`scripts/test_node_vm_arm64_acceptance.py` and
+`scripts/node/node_vm_arm64_acceptance.py`,
+`scripts/node/test_node_vm_arm64_acceptance.py` and
 `.github/workflows/node-vm-arm64-acceptance.yml` add a checked, read-only
 hosted path for this same first-boot/two-identity check. The workflow runs on
 `ubuntu-24.04-arm`, keeps `contents: read`, installs QEMU/AAVMF in the ephemeral

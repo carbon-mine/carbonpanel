@@ -67,7 +67,7 @@ jobs:
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
-      - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image
+      - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
 
   proxmox-installer:
     name: Proxmox installer fixtures

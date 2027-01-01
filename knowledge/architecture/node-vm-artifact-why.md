@@ -19,9 +19,12 @@ the shared node-control contract without duplicating it.
 # How to check
 
 - `python -m py_compile scripts/node_vm_*.py scripts/test_node_vm_*.py
-  packaging/node-vm/cloud-init/firstboot/enroll.py`
+  scripts/node/*.py packaging/node-vm/cloud-init/firstboot/enroll.py`
 - `python -m unittest discover -s scripts -p 'test_node_vm_*.py'` (offline,
   synthetic keys; fixture provenance profile)
+- `python -m unittest scripts.node.test_node_vm_arm64_acceptance` runs the
+  offline arm64 fixtures from CI's `release-tools` job. The separate hosted
+  boot workflow runs `python3 -m scripts.node.node_vm_arm64_acceptance`.
 - `python scripts/node_vm_build.py --profile artifact --check` (real dated pins;
   refuses placeholder digests) and `--profile fixture --check` (offline plan)
 - `python scripts/node_vm_integrity.py --profile fixture --verify` (checksum +

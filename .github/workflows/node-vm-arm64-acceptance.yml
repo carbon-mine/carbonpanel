@@ -29,7 +29,9 @@ on:
     paths:
       - '.github/workflows/node-vm-arm64-acceptance.yml'
       - 'scripts/node_vm_arm64_acceptance.py'
-      - 'scripts/test_node_vm_arm64_acceptance.py'
+      - 'scripts/node/__init__.py'
+      - 'scripts/node/node_vm_arm64_acceptance.py'
+      - 'scripts/node/test_node_vm_arm64_acceptance.py'
       - 'scripts/node_vm_boot_qual.py'
       - 'scripts/test_node_vm_boot_qual.py'
       - 'scripts/node_vm_gpt.py'
@@ -108,7 +110,7 @@ jobs:
           DISK_SIZE: ${{ inputs.disk_size }}
         run: |
           set -euo pipefail
-          python3 scripts/node_vm_arm64_acceptance.py \
+          python3 -m scripts.node.node_vm_arm64_acceptance \
             --image "$WORK/inputs/ubuntu-24.04-server-cloudimg-arm64.img" \
             --sha256sums "$WORK/inputs/SHA256SUMS" \
             --workspace "$WORK/run" \

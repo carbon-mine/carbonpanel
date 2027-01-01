@@ -11,9 +11,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from scripts import node_vm_arm64_acceptance as acceptance
+from . import node_vm_arm64_acceptance as acceptance
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 INSTANCE_A = "oss377-arm64-accept-0001"
 INSTANCE_B = "oss377-arm64-accept-0002"
 SEED_ISO_SHA = "c" * 64
@@ -390,7 +390,10 @@ class InstanceCommandTests(unittest.TestCase):
                     patch.object(acceptance, "validate_instance_report",
                                  return_value={"node_id": node_id_for(INSTANCE_A)}) as validate:
                 result = acceptance.run_instance(args, INSTANCE_A, 1)
-            return run.call_args.args[0], validate.call_args, result
+            self.assertEqual(run.call_args.kwargs["cwd"], str(ROOT))
+            command = run.call_args.args[0]
+            self.assertEqual(command[1], str(ROOT / "scripts" / "node_vm_boot_qual.py"))
+            return command, validate.call_args, result
 
     def test_base_profile_does_not_pass_a_disk_size(self):
         command, validate, result = self._run(None)
@@ -407,11 +410,14 @@ class InstanceCommandTests(unittest.TestCase):
 
 class CliTests(unittest.TestCase):
     def test_help_runs_as_a_script_from_the_repository_root(self):
-        proc = subprocess.run(
-            [sys.executable, "scripts/node_vm_arm64_acceptance.py", "--help"],
-            cwd=str(ROOT), capture_output=True, text=True, check=False)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("--receipt", proc.stdout)
+        for command in (["scripts/node_vm_arm64_acceptance.py"],
+                        ["-m", "scripts.node.node_vm_arm64_acceptance"]):
+            with self.subTest(command=command):
+                proc = subprocess.run(
+                    [sys.executable, *command, "--help"],
+                    cwd=str(ROOT), capture_output=True, text=True, check=False)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertIn("--receipt", proc.stdout)
 
     def test_mismatched_image_writes_a_failure_receipt(self):
         with tempfile.TemporaryDirectory() as directory:

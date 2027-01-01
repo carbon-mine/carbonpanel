@@ -23,7 +23,11 @@ Layout:
 | `qualification/` | Disposable owned-VM qualification design and synthetic fixtures |
 
 The build logic lives in `scripts/node_vm_build.py`, `node_vm_integrity.py` and
-`node_vm_upgrade.py`; tests are `scripts/test_node_vm_*.py`.
+`node_vm_upgrade.py`; tests are `scripts/test_node_vm_*.py`. The arm64 acceptance
+driver and its offline tests live in `scripts/node/`. From the repository root,
+run `python3 -m scripts.node.node_vm_arm64_acceptance --help` for options.
+The `oss-runtime` team also supports `python3 scripts/node_vm_arm64_acceptance.py`
+with the same arguments.
 
 ## What is reproducible
 
