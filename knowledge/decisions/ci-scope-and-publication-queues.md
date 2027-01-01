@@ -34,11 +34,10 @@ sources:
   parents and the diff to its base touches only allowlisted presentation files.
   Count both sides of a rename. A missing object, unrecognized path, empty diff
   or unavailable comparison retains full PR checks.
-- Frontend scope is observation-only. Report internal test and Go candidates
-  from the same verified diff, requiring regular files without mode changes.
-  Keep the active frontend scope full; candidate summaries never authorize skips.
+- Keep frontend scope full by default. The [browser pilot](ci-frontend-selection.md)
+  is independent of presentation; candidate summaries never authorize skips.
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
-  checks, publication contracts and the established merge-group policy.
+  quality, publication contracts and the established merge-group policy.
   Partition the long services race package on PRs from its compiled test inventory.
   Run the remaining race packages in parallel. Main retains the original unsharded
   race command for exact-commit publication qualification.
