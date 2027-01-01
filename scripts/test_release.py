@@ -19,7 +19,7 @@ import zipfile
 from unittest.mock import MagicMock, patch
 
 from scripts import release
-from scripts import browser_version_check as bvc
+from scripts.website import browser_version_check as bvc
 from scripts import docs_publication_gate as gate
 from scripts import version_contract as vc
 
@@ -4644,7 +4644,7 @@ class BrowserDomGateTests(unittest.TestCase):
         self.assertIn("unknown browser error", source)
         self.assertNotIn("executablePath:", source)
         self.assertNotIn("CHROME_PATH", source)
-        wrapper = (root / "scripts/browser_version_check.py").read_text(encoding="utf-8")
+        wrapper = (root / "scripts/website/browser_version_check.py").read_text(encoding="utf-8")
         self.assertIn("collect_dom(", wrapper)
         self.assertIn("version-check-dom.mjs", wrapper)
         self.assertNotIn("--dump-dom", wrapper)
@@ -4874,7 +4874,7 @@ class PagesArtifactWaitTests(unittest.TestCase):
         ("stable-recover.yml", "recover", "github-pages"),
     }
     def setUp(self):
-        from scripts import wait_pages_artifact
+        from scripts.website import wait_pages_artifact
         self.wait = wait_pages_artifact
         self.workflows = release.ROOT / ".github/workflows"
 

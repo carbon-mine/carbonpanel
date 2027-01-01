@@ -18,7 +18,8 @@ from unittest.mock import patch
 import urllib.error
 import zipfile
 
-from scripts import changelog_page, docs_publication_gate as gate, version_contract
+from scripts import docs_publication_gate as gate, version_contract
+from scripts.website import changelog_page
 
 
 class LiveStateTests(unittest.TestCase):

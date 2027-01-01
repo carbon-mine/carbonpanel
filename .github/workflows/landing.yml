@@ -18,7 +18,8 @@ on:
       - 'website/**'
       - 'docs/stable-backports/**'
       - 'docs/nightly-backports/**'
-      - 'scripts/docs_backports.py'
+      - 'scripts/website/__init__.py'
+      - 'scripts/website/docs_backports.py'
       - 'docs/design-system/**'
       - 'web/src/lib/**'
       - 'web/homepage-fragments/**'
@@ -28,7 +29,9 @@ on:
       - 'web/src/routes/modpacks/studio/**'
       - 'docs/website-source.json'
       - 'scripts/build_website.py'
+      - 'scripts/website/build_website.py'
       - 'scripts/check_website.py'
+      - 'scripts/website/check_website.py'
       - '.github/workflows/landing.yml'
   workflow_dispatch:
     inputs:

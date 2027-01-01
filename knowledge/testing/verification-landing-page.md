@@ -1,7 +1,7 @@
 ---
 type: Workflow
 title: "Verification — Landing page + Proto + Knowledge + Local note"
-description: "python3 -m unittest scripts.test_landing_page"
+description: "python3 -m unittest scripts.website.test_landing_page"
 status: stable
 owners: [oss-runtime]
 sources:
@@ -11,7 +11,7 @@ sources:
 # Landing page
 
 ```sh
-python3 -m unittest scripts.test_landing_page
+python3 -m unittest scripts.website.test_landing_page
 python3 scripts/check_brand_assets.py
 ```
 

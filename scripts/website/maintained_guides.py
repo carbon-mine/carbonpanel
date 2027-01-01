@@ -26,14 +26,10 @@ import json
 import re
 import subprocess
 from pathlib import Path
-import sys
-
-_ROOT = Path(__file__).resolve().parent.parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
 
 from scripts import version_contract
 
+_ROOT = Path(__file__).resolve().parents[2]
 DECLARATION_PATH = _ROOT / "docs/maintained-guides.json"
 DOCS_PREFIXES = tuple(f"{project}/src/content/docs/" for project in version_contract.SNAPSHOT_PROJECTS)
 DOCS_SUFFIXES = (".mdx", ".md")

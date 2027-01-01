@@ -12,7 +12,7 @@ code_refs:
   - scripts/review/plan-showcase.json
   - scripts/review/journey.mjs
   - scripts/review/entry-state.mjs
-  - scripts/showcase_assets.py
+  - scripts/website/showcase_assets.py
   - .github/workflows/showcase.yml
 sources:
   - title: Capture provenance and regeneration

@@ -16,7 +16,7 @@ import unittest
 
 from scripts import release
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website/src/pages"
 LAYOUTS = ROOT / "website/src/layouts"
 PUBLIC = ROOT / "website/marketing-public"

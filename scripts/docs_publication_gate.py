@@ -27,7 +27,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts import maintained_guides, release
+from scripts import release
+from scripts.website import maintained_guides
 
 SCHEMA_VERSION = 3
 CHANNELS = ("stable", "nightly")

@@ -9,11 +9,12 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
-from scripts.build_website import (
+from scripts.website.build_website import (
     build_site,
     build_sitemap,
     export_snapshot,
@@ -27,10 +28,9 @@ from scripts.build_website import (
     version_sidebar,
     scoped_links,
 )
-from scripts import changelog_page, docs_backports
-from scripts import maintained_guides
+from scripts.website import changelog_page, docs_backports, maintained_guides
 from scripts import version_contract as vc
-from scripts.check_website import (
+from scripts.website.check_website import (
     Links, bases_from_index, check, check_channels, check_marker, check_version_ui,
 )
 
@@ -176,7 +176,7 @@ class WebsiteTests(unittest.TestCase):
     def test_nightly_candidate_sources_first_party_proxmox_page(self):
         # The Nightly candidate renders its Proxmox guide from the qualified
         # first-party revision and never at a canonical route.
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         revision = "08a67f306c249a36dc742d7b166d13e2eb905d1f"  # origin/main: first-party Proxmox page
         probe = subprocess.run(["git", "cat-file", "-e", revision], cwd=root,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -241,7 +241,7 @@ class WebsiteTests(unittest.TestCase):
         self.assertIn("Body", result)
 
     def test_sidebar_only_contains_pages_at_the_exact_commit(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         sidebar = version_sidebar(["", "introduction", "getting-started/docker-compose"], "/docs/")
         self.assertEqual(sidebar[0]["slug"], "docs")
         self.assertEqual(sidebar[1]["slug"], "docs/introduction")
@@ -254,7 +254,7 @@ class WebsiteTests(unittest.TestCase):
 
 
     def test_design_system_source_links_labels_and_fragments(self):
-        page = Path(__file__).resolve().parent.parent / "docs/design-system/index.html"
+        page = Path(__file__).resolve().parents[2] / "docs/design-system/index.html"
         parser = DesignPageParser()
         parser.feed(page.read_text(encoding="utf-8"))
         self.assertEqual(len(parser.ids), len(set(parser.ids)), "Duplicate page IDs")
@@ -266,7 +266,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertTrue((page.parent / asset).is_file(), f"Missing local asset: {asset}")
 
     def test_design_system_is_published_with_current_canonical_tokens(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
             publish_design_system(root, output)
@@ -374,7 +374,7 @@ class WebsiteTests(unittest.TestCase):
                         check(output, base)
 
     def test_banner_dropdown_and_pinned_links_fail_closed(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         template = root / "website/src/components/VersionBanner.astro"
         self.assertNotIn("onchange=", template.read_text(encoding="utf-8"))
         contract, catalog = vc.load(root)
@@ -497,7 +497,7 @@ class WebsiteTests(unittest.TestCase):
                                 for item in validate_all()))
 
     def test_public_channel_marker_rejects_stale_and_wrong_exact_input(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         contract, catalog = vc.load(root)
         index = vc.version_index(contract, catalog, root)
         with tempfile.TemporaryDirectory() as temporary:
@@ -523,7 +523,7 @@ class WebsiteTests(unittest.TestCase):
                                 for item in check_marker(site, index)))
 
     def test_promoted_build_requires_the_exact_external_input(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         contract, catalog = vc.load(root)
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         digest = "sha256:" + "d" * 64
@@ -632,7 +632,7 @@ class PrepareProjectStagingTests(unittest.TestCase):
                     stage_version(snapshot, source, project, "/../unsafe/")
 
     def test_same_custom_base_scopes_only_when_candidate_is_flagged(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         contract, catalog = vc.load(root)
         index = vc.version_index(
             vc.release_build_contract(vc.apply_promotion(contract, None)), catalog, root)
@@ -729,6 +729,17 @@ class ChannelChangelogTests(unittest.TestCase):
         self.assertFalse(page.startswith("# "))
         self.assertNotIn("\n# ", page)
 
+    def test_changelog_cli_fingerprints_the_generator_from_another_directory(self):
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory(prefix="website caller ") as caller:
+            output = subprocess.check_output([
+                sys.executable, "-I", root / "scripts/changelog_page.py", "presentation-fingerprint",
+            ], cwd=caller)
+        receipt = json.loads(output)
+        self.assertEqual(receipt, changelog_page.presentation_fingerprint(root))
+        generator = Path(changelog_page.__file__).read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(receipt["inputs"]["generator_sha256"], hashlib.sha256(generator).hexdigest())
+
     def test_presentation_fingerprint_includes_banner_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -737,7 +748,7 @@ class ChannelChangelogTests(unittest.TestCase):
                         changelog_page.BANNER_SOURCE):
                 target = root / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes((Path(__file__).resolve().parent.parent / rel).read_bytes())
+                target.write_bytes((Path(__file__).resolve().parents[2] / rel).read_bytes())
             first = changelog_page.presentation_fingerprint(root)["fingerprint"]
             banner = root / changelog_page.BANNER_SOURCE
             banner.write_text(banner.read_text(encoding="utf-8") + "\n", encoding="utf-8")
@@ -745,7 +756,7 @@ class ChannelChangelogTests(unittest.TestCase):
             self.assertNotEqual(first, second)
 
     def test_banner_shows_actual_release_and_matching_page_options(self):
-        banner = (Path(__file__).resolve().parent.parent
+        banner = (Path(__file__).resolve().parents[2]
                   / "website/src/components/VersionBanner.astro").read_text(encoding="utf-8")
         self.assertIn("const tabLabel = current.tag || current.display;", banner)
         self.assertIn("current.version", banner)
@@ -788,7 +799,7 @@ class ChannelChangelogTests(unittest.TestCase):
         self.assertNotIn(staging + "docs/changelog/", page)
 
     def test_presentation_hash_is_lf_stable_and_notes_are_utf8_clean(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         notes_rel = self.declaration["release_notes"]["carbonpanel-v2.0.1"]["path"]
         body = (root / notes_rel).read_bytes()
         self.assertEqual(changelog_page._sha256(body),
@@ -841,7 +852,7 @@ class ChannelChangelogTests(unittest.TestCase):
         self.assertNotIn("version", payload)
 
     def test_browser_gate_is_wired_into_normal_website_validation(self):
-        root = Path(__file__).resolve().parent.parent
+        root = Path(__file__).resolve().parents[2]
         self.assertTrue((root / "scripts/changelog_browser_check.py").is_file())
         self.assertTrue((root / "scripts/manual-review/e2e/changelog-switcher-dom.mjs").is_file())
         docs_ci = (root / ".github/workflows/docs.yml").read_text(encoding="utf-8")

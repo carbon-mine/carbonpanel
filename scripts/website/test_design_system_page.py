@@ -13,7 +13,7 @@ import re
 import unittest
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "design-system" / "index.html"
 CSS = ROOT / "docs" / "design-system" / "site.css"
 EXPORTS = ROOT / "web" / "src" / "lib" / "components" / "carbon" / "index.ts"

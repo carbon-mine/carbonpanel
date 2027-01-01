@@ -6,10 +6,13 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - scripts/changelog_page.py
+  - scripts/website/changelog_page.py
   - scripts/build_website.py
+  - scripts/website/build_website.py
   - scripts/docs_publication_gate.py
-  - scripts/test_website.py
+  - scripts/website/test_website.py
   - scripts/changelog_browser_check.py
+  - scripts/website/changelog_browser_check.py
   - scripts/manual-review/e2e/changelog-switcher-dom.mjs
   - .github/workflows/docs.yml
   - docs/changelog-source.json

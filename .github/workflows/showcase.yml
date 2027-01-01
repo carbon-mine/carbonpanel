@@ -44,9 +44,12 @@ on:
       - 'scripts/review/entry-state.test.mjs'
       - 'scripts/review/devstack.sh'
       - 'scripts/review/fixtures/**'
+      - 'scripts/review/__init__.py'
       - 'scripts/review/region_coverage.py'
       - 'scripts/showcase_assets.py'
-      - 'scripts/showcase_assets.test.py'
+      - 'scripts/website/__init__.py'
+      - 'scripts/website/showcase_assets.py'
+      - 'scripts/website/test_showcase_assets.py'
       - '.github/workflows/showcase.yml'
   schedule:
     # Backstop for backend-only changes and missed path-filtered pushes.
@@ -159,7 +162,7 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Validate the asset gate itself
-        run: python3 scripts/showcase_assets.test.py
+        run: python3 -m unittest scripts.website.test_showcase_assets
 
       - name: Install review driver
         run: node scripts/review/setup-browser.mjs --with-deps

@@ -9,6 +9,7 @@ code_refs:
   - scripts/release.py
   - scripts/docs_publication_gate.py
   - scripts/browser_version_check.py
+  - scripts/website/browser_version_check.py
 sources:
   - title: Channel promotion decision
     resource: ../../docs/adr/0052-channel-promotion-gates.md

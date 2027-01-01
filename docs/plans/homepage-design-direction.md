@@ -709,7 +709,7 @@ with images to meet a performance budget.
 **Repository and publication.** Run the narrow landing checks, then build and
 validate the combined website with the current publishing contract:
 
-    python3 -m unittest scripts.test_website scripts.test_landing_page scripts.test_design_system_page
+    python3 -m unittest scripts.website.test_website scripts.website.test_landing_page scripts.website.test_design_system_page
     python3 scripts/check_brand_assets.py
     python3 scripts/build_website.py
     python3 scripts/check_website.py

@@ -19,15 +19,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 import re
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent / "review"))
-import showcase_assets as sa  # noqa: E402
-import region_coverage as rc  # noqa: E402
+SCRIPTS = Path(__file__).resolve().parents[1]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(SCRIPTS.parent))
+
+from scripts.review import region_coverage as rc
+from scripts.website import showcase_assets as sa
 
 # Derive the browser driver version from the authoritative pin so this fixture
 # cannot silently drift behind scripts/manual-review/e2e/package.json again.
 _DRIVER_PACKAGE = (
-    Path(__file__).resolve().parent
+    SCRIPTS
     / "manual-review"
     / "e2e"
     / "package.json"
@@ -78,7 +80,7 @@ def fake_png_black_map_with_chrome(
 
 def workflow_text() -> str:
     return (
-        Path(__file__).resolve().parent.parent
+        SCRIPTS.parent
         / ".github" / "workflows" / "showcase.yml"
     ).read_text(encoding="utf-8")
 
@@ -381,7 +383,7 @@ class ShowcasePipelineTest(unittest.TestCase):
             self.assertIn(name, section, f"canonical publish set may drop {name}")
 
     def test_readme_dashboard_keeps_the_full_window_in_both_themes(self) -> None:
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         config = json.loads(plan.read_text(encoding="utf-8"))
         shots = {step["screenshot"]: step for step in config["steps"] if "screenshot" in step}
         for name, theme in (("showcase-dashboard-full", "dark"), ("showcase-dashboard", "light")):
@@ -396,7 +398,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         # cards. With the page at the top the World panel can begin below the
         # fold, and a scroll:false viewport clip then records only a few pixels.
         # It must scroll into view before the crop is measured.
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = json.loads(plan.read_text(encoding="utf-8"))["steps"]
         shot = next(step for step in steps if step.get("screenshot") == "showcase-world-tab")
         self.assertEqual("#server-detail-tabs-panel-world", shot["element"])
@@ -407,7 +409,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         )
 
     def test_server_players_capture_requires_a_scoped_observation(self) -> None:
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = json.loads(plan.read_text(encoding="utf-8"))["steps"]
         capture = next(i for i, step in enumerate(steps) if step.get("screenshot") == "showcase-player-allowlist")
         self.assertEqual(
@@ -426,7 +428,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         self.assertLess(roster, capture)
 
     def test_player_lookup_capture_requires_the_public_profile_and_skin(self) -> None:
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = json.loads(plan.read_text(encoding="utf-8"))["steps"]
         capture = next(i for i, step in enumerate(steps) if step.get("screenshot") == "showcase-player-lookup")
         target = 'section[aria-labelledby="player-lookup-heading"]'
@@ -441,7 +443,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         self.assertIn('img[alt="Full-body skin for Notch"]', steps[capture - 1]["assertImageLoaded"])
 
     def test_server_player_profile_follows_the_allowlist_ui_and_roster(self) -> None:
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = json.loads(plan.read_text(encoding="utf-8"))["steps"]
         allowlist = next(i for i, step in enumerate(steps) if step.get("screenshot") == "showcase-player-allowlist")
         capture = next(i for i, step in enumerate(steps) if step.get("screenshot") == "showcase-server-player-profile")
@@ -463,7 +465,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         # The 2.2.0 scenes must not become staged mockups: the schedule dialog
         # follows a real dirty edit, and the archive dialog prepares a real
         # stopped-server export with its actual filename and disclosure.
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = json.loads(plan.read_text(encoding="utf-8"))["steps"]
         schedule = next(
             index for index, step in enumerate(steps)
@@ -509,7 +511,7 @@ class ShowcasePipelineTest(unittest.TestCase):
         self.assertNotIn("element", archive_shot)
 
     def test_rendered_world_capture_uses_the_server_map_card(self) -> None:
-        plan = Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+        plan = SCRIPTS / "review" / "plan-showcase.json"
         steps = [step for step in json.loads(plan.read_text(encoding="utf-8"))["steps"]
                  if step.get("feature") == "worlds"]
         self.assertEqual("/servers", steps[0]["goto"])
@@ -613,7 +615,7 @@ class ShowcasePipelineTest(unittest.TestCase):
 
     def test_fixture_terrain_batches_are_bounded_and_seed_is_fresh_only(self) -> None:
         devstack = (
-            Path(__file__).resolve().parent / "review" / "devstack.sh"
+            SCRIPTS / "review" / "devstack.sh"
         ).read_text(encoding="utf-8")
         block = devstack.split("local -a ranges=(", 1)[1].split(")", 1)[0]
         ranges = re.findall(r'"(-?\d+) (-?\d+) (-?\d+) (-?\d+)"', block)
@@ -640,7 +642,7 @@ class ShowcasePipelineTest(unittest.TestCase):
 
     def test_narrow_player_viewport_is_restored_before_world_view(self) -> None:
         plan = json.loads((
-            Path(__file__).resolve().parent / "review" / "plan-showcase.json"
+            SCRIPTS / "review" / "plan-showcase.json"
         ).read_text(encoding="utf-8"))
         steps = plan["steps"]
         self.assertTrue(any(

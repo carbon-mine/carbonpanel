@@ -12,7 +12,7 @@ from unittest.mock import call, patch
 import urllib.error
 
 from scripts import nightly_recovery as recovery
-from scripts import wait_pages_artifact as artifact
+from scripts.website import wait_pages_artifact as artifact
 
 PRIOR = "a" * 40
 DOCS = "b" * 40

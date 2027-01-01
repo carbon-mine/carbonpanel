@@ -9,11 +9,11 @@ import subprocess
 import tempfile
 import unittest
 
-from scripts import maintained_guides as mg
+from scripts.website import maintained_guides as mg
 from scripts import version_contract as vc
-from scripts.build_website import export_snapshot, normalize_mdx, scoped_links
+from scripts.website.build_website import export_snapshot, normalize_mdx, scoped_links
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 OLD_COMMAND = "community-scripts/ProxmoxVE/main/ct/carbon-panel.sh"
 OLD_ALIAS = "enter `update`"
 OLD_SUMMARY = "<summary>Proxmox Helper Script</summary>"

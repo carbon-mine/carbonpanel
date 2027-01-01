@@ -8,6 +8,7 @@ code_refs:
   - .github/workflows/cd.yml
   - scripts/nightly_recovery.py
   - scripts/wait_pages_artifact.py
+  - scripts/website/wait_pages_artifact.py
   - scripts/test_nightly_recovery.py
 sources:
   - title: Nightly recovery runbook

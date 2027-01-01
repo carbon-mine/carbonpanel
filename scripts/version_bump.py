@@ -22,7 +22,7 @@ from scripts import dockerhub_description as hub_description
 
 ROOT = _ROOT
 BANNER = ROOT / "website/src/components/VersionBanner.astro"
-BUILDER = ROOT / "scripts/build_website.py"
+BUILDER = ROOT / "scripts/website/build_website.py"
 PROTO = ROOT / "proto/carbonpanel/v1/auth.proto"
 CHANGELOG = ROOT / "website/src/content/docs/changelog.md"
 # The README and the derived Docker Hub body share one release-channel section.
@@ -137,7 +137,7 @@ def prepare(root, check_index, site):
     index = vc.version_index(contract, catalog, root)
     errors = verify_surfaces(root, contract, index)
     if site:
-        from scripts.check_website import check
+        from scripts.website.check_website import check
         check(Path(site))
     if errors:
         raise ValueError("version surface drift:\n- " + "\n- ".join(sorted(set(errors))))

@@ -7,7 +7,9 @@ owners: [oss-runtime]
 code_refs:
   - scripts/docs_publication_gate.py
   - scripts/changelog_page.py
+  - scripts/website/changelog_page.py
   - scripts/changelog_browser_check.py
+  - scripts/website/changelog_browser_check.py
   - scripts/test_docs_publication_gate.py
 sources:
   - title: Channel changelog presentation

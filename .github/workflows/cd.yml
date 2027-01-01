@@ -12,6 +12,8 @@ on:
       - '.github/workflows/cd.yml'
       - 'scripts/nightly_recovery.py'
       - 'scripts/wait_pages_artifact.py'
+      - 'scripts/website/__init__.py'
+      - 'scripts/website/wait_pages_artifact.py'
       - 'scripts/test_nightly_recovery.py'
       - 'scripts/docs_publication_gate.py'
       - 'scripts/release.py'

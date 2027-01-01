@@ -10,7 +10,8 @@ code_refs:
   - scripts/review/plan-showcase.json
   - third_party/bluemapweb
   - scripts/showcase_assets.py
-  - scripts/showcase_assets.test.py
+  - scripts/website/showcase_assets.py
+  - scripts/website/test_showcase_assets.py
 sources:
   - title: Parent concept
     resource: product-readme.md
