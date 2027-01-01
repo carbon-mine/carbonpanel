@@ -74,6 +74,21 @@ test('partial runs, standalone commands passed to unittest and heredocs do not r
 	}
 });
 
+test('demo workflow selects its Python family, not unrelated files', () => {
+	const path = resolve(root, '.github/workflows/public-demo-contract.yml');
+	const workflow = Bun.YAML.parse(readFileSync(path, 'utf8'));
+	for (const event of ['pull_request', 'push']) {
+		const globs = workflow.on[event].paths.map(pattern => new Bun.Glob(pattern));
+		const selected = file => globs.some(glob => glob.match('scripts/demo/' + file));
+		for (const file of ['__init__.py', 'public_demo_artifact.py', 'test_public_demo_checkpoint.py']) {
+			assert.ok(selected(file), event + ': ' + file);
+		}
+		for (const file of ['other.py', 'public_demo_artifact.py.bak', 'nested/public_demo_artifact.py']) {
+			assert.ok(!selected(file), event + ': ' + file);
+		}
+	}
+});
+
 test('tracked script test suites have explicit workflow commands', () => {
 	const tracked = execFileSync('git', ['ls-files', '-z', '--', '.github/workflows', 'scripts'], {
 		cwd: root, encoding: 'utf8'
