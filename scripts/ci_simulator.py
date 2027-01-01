@@ -270,6 +270,9 @@ def main():
     durations, traces = observations()
     historical = {'/'.join(k): summarize(jobs, {1: 0}, {'hosted': 20}, args.raw)
                   for k, jobs in traces.items()}
+    for row in historical.values():
+        # Only the attempt start is known, not the developer's submission time.
+        row['attempt_to_gate_s'] = row.pop('developer_s')
     control = graph(durations, external=False)
     simulate(control, {'hosted': 20})
     prediction = summarize(control, {1: 0}, {'hosted': 20}, args.raw)
@@ -289,7 +292,7 @@ def main():
     medians = {k: median(a[k] for a in training) for k in ('batch_s', 'runner_minutes')}
     print(json.dumps(dict(observed=historical, observed_medians=medians, training_median_s=durations,
                           held_out_prediction=prediction, held_out_error_pct=errors,
-                          unknown=['dispatch', 'approvals', 'organisation traffic', 'live capacity'],
+                          unknown=['observed developer wait', 'dispatch', 'approvals', 'organisation traffic', 'live capacity'],
                           assumptions=vars(args), capacity=capacity, hypothetical=forecasts), indent=2))
 
 

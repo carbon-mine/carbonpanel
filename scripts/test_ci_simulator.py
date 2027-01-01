@@ -107,6 +107,7 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(job.pool == 'external', 'BLACKSMITH_ENABLED' in block)
             if name == ci.GATE:
                 needs = set(re.findall(r'^      - ([\w-]+)$', block, re.M))
+                self.assertIn('test-race', needs)
                 self.assertEqual(set(job.needs), (needs - {'test-race'}) | set(lanes))
             else:
                 self.assertEqual(list(job.needs), re.findall(r'^    needs: (.+)$', block, re.M))
@@ -161,7 +162,11 @@ class ForecastTests(unittest.TestCase):
 
     def test_offline_entry_point_separates_control_from_predictions(self):
         result = json.loads(subprocess.check_output([sys.executable, ci.__file__, '--raw']))
-        self.assertEqual(result['observed']['53147495907/1']['batch_s'], 1170)
+        observed = result['observed']['53147495907/1']
+        self.assertEqual(observed['batch_s'], 1170)
+        self.assertEqual(observed['attempt_to_gate_s'], [1170])
+        self.assertNotIn('developer_s', observed)
+        self.assertIn('developer_s', result['hypothetical'][0])
         prediction = result['held_out_prediction']
         self.assertEqual(prediction['batch_s'], 1144)
         jobs = {j['name']: j for j in prediction['jobs']}

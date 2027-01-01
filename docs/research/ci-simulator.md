@@ -39,6 +39,8 @@ start, end, planned seconds, result and wait per job for the observations,
 held-out prediction and hypothetical runs. Observed wait is start
 minus max(creation, last prerequisite end), not pure runner contention. PR
 event time, dispatch, approval and unobserved organisation traffic are unknown.
+Historical gate durations (`attempt_to_gate_s`, mean, median and batch) start
+at the workflow attempt, not submission. Only simulated runs have `developer_s`.
 
 [Held-out PR](https://github.com/carbon-mine/carbonpanel/actions/runs/53147495907)
 `2b7bbfe25`, not used in fitting: one replica, 20 hosted slots, no synthetic

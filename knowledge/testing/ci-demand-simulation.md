@@ -16,6 +16,7 @@ sources:
 # Replay
 
 Run `python scripts/ci_simulator.py --raw` to inspect per-job timelines.
+Observed timings start at the attempt, not the PR event; developer wait is unknown.
 Compare the held-out baseline before interpreting forecasts. Refresh timings
 and the dependency model together when the workflow changes.
 
