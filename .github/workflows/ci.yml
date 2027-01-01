@@ -55,7 +55,12 @@ jobs:
       - name: Generate PR race lanes
         id: race
         if: github.event_name == 'pull_request'
-        run: python3 scripts/race_matrix.py >> "$GITHUB_OUTPUT"
+        run: |
+          if [[ "$GITHUB_HEAD_REF" == ci/oss-595-package-experiment && "$GITHUB_BASE_REF" == ci/oss-588-reviewed-base ]]; then
+            python3 -m scripts.package_trial >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/race_matrix.py >> "$GITHUB_OUTPUT"
+          fi
 
   release-tools:
     name: Release / Tooling Contracts
@@ -69,7 +74,7 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_ci_runner_fallback scripts.test_race_ci scripts.test_check_rulesets
+      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_ci_runner_fallback scripts.test_race_ci scripts.test_package_trial scripts.test_check_rulesets
       - run: python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
@@ -380,9 +385,35 @@ jobs:
         run: python3 scripts/go_mod_download.py
 
       - name: Run race detector
+        if: matrix.trial != true
         env:
           RACE_LANE: ${{ matrix.lane }}
         run: python3 scripts/race_ci.py "$RACE_LANE"
+
+      - name: Measure package trial
+        if: github.event_name == 'pull_request' && matrix.trial == true
+        env:
+          RACE_LANE: ${{ matrix.lane }}
+          TOTAL: ${{ matrix.total }}
+          PARALLEL: ${{ matrix.parallel }}
+        run: |
+          args=()
+          if [[ "$RACE_LANE" == packages-* ]]; then
+            args=(--count "$TOTAL" --parallel "$PARALLEL")
+          fi
+          python3 -m scripts.package_trial "$RUNNER_TEMP/peak-$RACE_LANE.txt" \
+            "$RACE_LANE" "${args[@]}" --timings "$RUNNER_TEMP/race-$RACE_LANE.json"
+
+      - name: Upload trial metrics only
+        if: always() && github.event_name == 'pull_request' && matrix.trial == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: race-${{ matrix.lane }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/race-${{ matrix.lane }}.json
+            ${{ runner.temp }}/peak-${{ matrix.lane }}.txt
+          if-no-files-found: error
+          retention-days: 7
 
   lint-proto:
     name: Protocol / Lint
