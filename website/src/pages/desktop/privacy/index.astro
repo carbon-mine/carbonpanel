@@ -1,34 +1,13 @@
-<!doctype html>
-<!-- SPDX-License-Identifier: MPL-2.0 -->
+---
+// SPDX-License-Identifier: MPL-2.0
+import Desktop from '../../../layouts/Desktop.astro';
+---
+<Desktop
+  policy="privacy"
+  title="Carbon Desktop Privacy Policy"
+  description="How Carbon Desktop handles Microsoft sign-in and local launcher data."
+>
 <!-- Legal text from carbon-mine/carbon-desktop/PRIVACY.md at 81a2cd1477c569b7b6354f736ea2b94c91258abc. -->
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Carbon Desktop Privacy Policy</title>
-  <meta name="description" content="How Carbon Desktop handles Microsoft sign-in and local launcher data.">
-  <link rel="canonical" href="https://carbonpanel.dev/desktop/privacy/">
-  <link rel="stylesheet" href="../legal.css">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Carbon Desktop">
-  <meta property="og:title" content="Carbon Desktop Privacy Policy">
-  <meta property="og:description" content="How Carbon Desktop handles Microsoft sign-in and local launcher data.">
-  <meta property="og:url" content="https://carbonpanel.dev/desktop/privacy/">
-  <meta property="og:image" content="https://carbonpanel.dev/assets/og.png?v=20261220">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Carbon Panel. Beautiful, production-grade Minecraft server management. Self-hosted and open-source.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Carbon Desktop Privacy Policy">
-  <meta name="twitter:description" content="How Carbon Desktop handles Microsoft sign-in and local launcher data.">
-  <meta name="twitter:image" content="https://carbonpanel.dev/assets/og.png?v=20261220">
-  <meta name="twitter:image:alt" content="Carbon Panel. Beautiful, production-grade Minecraft server management. Self-hosted and open-source.">
-</head>
-<body>
-  <header><a href="https://github.com/carbon-mine/carbon-desktop">Carbon Desktop</a></header>
-  <main>
-<h1>Carbon Desktop Privacy Policy</h1>
 <p>Effective 2 December 2026</p>
 <p>This policy covers Carbon Desktop, the desktop Minecraft launcher maintained by the Carbon Mine project.</p>
 <h2>Microsoft sign-in</h2>
@@ -40,10 +19,4 @@
 <p>Carbon Desktop's session diagnostics stay on your device. If you choose to send details to the project for support, we use the information you send to respond and investigate. GitHub issues are public, so use email for private privacy enquiries.</p>
 <h2>Contact and changes</h2>
 <p>For privacy questions or requests about information you shared with the project, email <a href="mailto:hi@carbonpanel.dev">hi@carbonpanel.dev</a>. If our practices change, we will update this policy and its effective date in the Carbon Desktop repository.</p>
-  </main>
-  <footer><nav aria-label="Carbon Desktop policies">
-    <a href="../terms/">Terms of Service</a>
-    <a href="../privacy/" aria-current="page">Privacy Policy</a>
-  </nav></footer>
-</body>
-</html>
+</Desktop>
