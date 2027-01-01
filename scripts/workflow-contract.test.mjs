@@ -398,7 +398,12 @@ test('generated console client changes keep Go, frontend and website checks on P
     assert.ok(job, `missing CI job: ${id}`);
     assert.doesNotMatch(job, /^    if:/m);
   }
-  const paths = read('docs.yml').match(/^  pull_request:\n    paths:\n((?:      - .+\n)+)/m)?.[1];
+  const docs = read('docs.yml');
+  const website = jobBlock(docs, 'website');
+  assert.ok(website, 'missing website job');
+  assert.match(website, /^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.verify_live_headers != true$/m,
+    'website must run on PRs');
+  const paths = docs.match(/^  pull_request:\n    paths:\n((?:      - .+\n)+)/m)?.[1];
   assert.ok(paths, 'docs.yml: missing PR paths');
   assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
   assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
