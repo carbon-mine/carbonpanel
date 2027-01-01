@@ -130,7 +130,7 @@ Remaining implementation for OSS-457: **none**.
 
 ## Focused tests run
 
-From `C:/carbonpanel-wt/oss457-worlds-route/web/carbon-panel`:
+From `web/carbon-panel`:
 
 ```
 bun test --conditions=browser --isolate \

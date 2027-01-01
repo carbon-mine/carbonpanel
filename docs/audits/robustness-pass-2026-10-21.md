@@ -2,14 +2,14 @@
 # Robustness Pass — 2026-10-21
 
 Scope: carbon-panel web UI after mobile-responsive pass.
-Method: go vet/test, bun check/test, Vite production build, targeted source scans, the prior [quality-of-life report](audits/qol-report.md).
+Method: go vet/test, bun check/test, Vite production build, targeted source scans, the prior [quality-of-life report](qol-report.md).
 
 ## Completed in this pass
 
 - Responsive/mobile UI: committed and pushed to main.
   - carbon-panel: `6474f86b`
 - Validation:
-  - `go vet ./...` clean (after removing stray `CUsersDaybreak8458` directory).
+  - `go vet ./...` clean after removing a stray directory.
   - `go test ./...` green except Windows-only upload temp-file lock + disk-space test environment failures.
   - `bun run check` 0 errors/0 warnings.
   - `bun test` 33 pass / 0 fail.

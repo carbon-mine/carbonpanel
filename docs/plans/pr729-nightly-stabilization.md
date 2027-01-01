@@ -1,5 +1,12 @@
 # PR #729 Nightly stabilization and split
 
+> Historical scope: [PR #729 as merged](https://github.com/carbon-mine/carbonpanel/commit/091a0dbccdcffd3108e0b6e4504e539546c67779).
+> The removal list and follow-ups below describe the split, not today's wire
+> contract or a migration procedure. Later work added [reviewed mod staging](../../internal/rpc/services/mod_update_apply_test.go)
+> and [scheduled updates](../../internal/scheduler/mod_update_task_test.go).
+> Consult the [task schema](../../proto/carbonpanel/v1/task.proto) before
+> interpreting stored tasks or field numbers.
+
 **Status:** split executed locally on `pr/729-stabilize` on top of
 `5f8af05ed79c6a29fd6ff33d94443a179c8e5744`. History and published ancestry are
 preserved; nothing was rewritten, rebased or pushed. The branch is a descendant
@@ -103,7 +110,7 @@ the native terrain dimension (`internal/worldterrain`, `native-map.ts`,
 separable live-terrain viewport. No files were removed for this slice, and
 main's `/worlds` routes were not touched.
 
-## Remaining acceptance / transplant queue
+## Follow-ups recorded at the split
 
 - #687 owns the reviewed apply RPC fields, apply service, scheduler policy,
   staging candidate context and review UI. Do not re-add a second copy here.

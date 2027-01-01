@@ -6,10 +6,10 @@ status: stable
 owners: [oss-runtime]
 code_refs: [internal/scheduler, internal/command, internal/events, internal/ws]
 sources:
-  - title: Cron validation issue
-    resource: ../../docs/issues/002-SCH-7-cron-validation.md
-  - title: Task recovery issue
-    resource: ../../docs/issues/014-SCH-8-task-execution-recovery-ws-reconnect.md
+  - title: Cron validation on task creation and update
+    resource: ../../internal/rpc/services/task_test.go
+  - title: Startup recovery and cancellation of orphaned executions
+    resource: ../../internal/scheduler/scheduler_test.go
 ---
 
 # Parts
