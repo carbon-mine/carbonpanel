@@ -6,7 +6,10 @@ import sys
 import tempfile
 import unittest
 
-from scripts.check_lint_report import check_report
+if __package__:
+    from .check_lint_report import check_report
+else:
+    from check_lint_report import check_report
 
 
 class LintReportTest(unittest.TestCase):

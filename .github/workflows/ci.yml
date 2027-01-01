@@ -292,8 +292,8 @@ jobs:
           status=0
           golangci-lint run --output.json.path=validation/lint/findings.json --output.text.path=validation/lint/findings.txt ./... || status=$?
           printf '%s\n' "$status" > validation/lint/exit-code.txt
-          python3 -m unittest scripts.test_check_lint_report
-          python3 scripts/check_lint_report.py validation/lint/findings.json "$status"
+          python3 -m unittest scripts.ci.test_check_lint_report
+          python3 scripts/ci/check_lint_report.py validation/lint/findings.json "$status"
 
       - name: Upload full lint report
         if: always()

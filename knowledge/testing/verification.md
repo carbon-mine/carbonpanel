@@ -4,7 +4,7 @@ title: Verification
 description: The commands that define a verified change in this repository.
 status: stable
 owners: [oss-runtime]
-code_refs: [Makefile, scripts/verify.sh, .github/workflows/ci.yml, cmd/govulncheck-policy, scripts/check_lint_report.py]
+code_refs: [Makefile, scripts/verify.sh, .github/workflows/ci.yml, cmd/govulncheck-policy, scripts/ci/check_lint_report.py]
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
