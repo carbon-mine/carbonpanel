@@ -252,6 +252,21 @@ def stage_version(snapshot, source, project, route):
             rebase, text), encoding="utf-8")
 
 
+def prepare_roadmap(output, base):
+    """The Worker serves roadmap/ independently of the active Pages release."""
+    page = output / "roadmap/index.html"
+    text = page.read_text(encoding="utf-8")
+    # Starlight injects an optional link-prefetch module on every Astro page.
+    # Leave the authored roadmap.js in place, but don't depend on another
+    # release's hashed module. Reject unexpected generated dependencies.
+    prefix = base + "_astro/"
+    text = re.sub(r'<script type="module" src="' + re.escape(prefix)
+                  + r'page\.[\w-]+\.js"></script>', "", text)
+    if prefix in text:
+        raise ValueError("Roadmap depends on generated assets outside its Worker route")
+    page.write_text(text, encoding="utf-8")
+
+
 def build_site(project, routes, site, base, staging_route):
     """One lock, one Astro render. Index only pages owned by each version."""
     generated = project / "src/generated"
@@ -548,6 +563,8 @@ def build(root, base, site, promotion=None):
             routes.append({"route": route, "channel": version["channel"],
                            "sidebar": version_sidebar(version["pages"], route)})
         staged = build_site(project, routes, site, base, staging_route)
+        if not candidate:
+            prepare_roadmap(staged, base)
         publish_design_system(root, staged)
         if output.exists():
             shutil.rmtree(output)

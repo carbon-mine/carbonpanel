@@ -19,6 +19,7 @@ from scripts.build_website import (
     export_snapshot,
     normalize_mdx,
     prepare_project,
+    prepare_roadmap,
     publish_design_system,
     publish_shared_index,
     rebase_static_urls,
@@ -544,6 +545,21 @@ class WebsiteTests(unittest.TestCase):
 
 class PrepareProjectStagingTests(unittest.TestCase):
     """Candidate staging is explicit build state, never a base-path guess."""
+
+    def test_standalone_roadmap_has_no_generated_pages_dependency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            page = output / "roadmap/index.html"
+            page.parent.mkdir()
+            authored = '<script src="./roadmap.js" defer></script>'
+            for base in ("/", "/portal/"):
+                generated = f'<script type="module" src="{base}_astro/page.abc123.js"></script>'
+                page.write_text(authored + generated, encoding="utf-8")
+                prepare_roadmap(output, base)
+                self.assertEqual(page.read_text(encoding="utf-8"), authored)
+                page.write_text(generated.replace("page.", "required."), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Worker route"):
+                    prepare_roadmap(output, base)
 
     def test_one_render_scopes_sitemaps_and_search_to_each_edition(self):
         routes = [{"route": "/docs/"}, {"route": "/docs/nightly/"},
