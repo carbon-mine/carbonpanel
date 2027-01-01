@@ -22,6 +22,11 @@ sources:
     resource: ../../docs/node-runtime/verified-artifacts-install.md
 ---
 
+Before creating a tag, select the release guide and history together from the
+target commit. Reject mixed layouts. Only the exact [navigation page](../../docs/releases.md)
+may accompany the current pair at the former guide path; never publish it as
+the guide. Preserve that page for links in older release bundles.
+
 Panel publication writes the Carbon Mine GHCR package and the legacy Docker Hub
 repository. The mirror copies approved Docker Hub manifests to the organization
 repository by digest. It preserves existing version tags, checks public release

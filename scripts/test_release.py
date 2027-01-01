@@ -1976,6 +1976,8 @@ class ReleaseTests(unittest.TestCase):
         stub = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
         with patch.object(release, "run", side_effect=[paths, stub]) as git:
             self.assertEqual(release.release_doc_paths("a" * 40), current)
+            git.assert_any_call("git", "ls-tree", "-r", "--name-only", "a" * 40, "--",
+                                *current, "docs/releases.md", "docs/release-history.md")
             git.assert_called_with("git", "show", "a" * 40 + ":docs/releases.md")
         legacy = "docs/releases.md\ndocs/release-history.md"
         for incomplete in (stub, "", "# Release guide moved"):
