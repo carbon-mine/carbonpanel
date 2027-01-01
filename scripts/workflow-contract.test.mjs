@@ -390,6 +390,19 @@ test('browser review jobs install apt deps on an Ubuntu release the Microsoft re
   }
 });
 
+test('generated console client changes keep Go, frontend and website checks on PRs', () => {
+  const ci = read('ci.yml');
+  for (const id of ['test-backend', 'test-frontend']) {
+    const job = jobBlock(ci, id);
+    assert.ok(job, `missing CI job: ${id}`);
+    assert.doesNotMatch(job, /^    if:/m);
+  }
+  const paths = read('docs.yml').match(/^  pull_request:\n    paths:\n((?:      - .+\n)+)/m)?.[1];
+  assert.ok(paths, 'docs.yml: missing PR paths');
+  assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
+  assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
+});
+
 test('server archive UI path filters cover the frontend surfaces the job builds', () => {
   const source = read('server-archive-rehearsal.yml');
   const filterStart = source.indexOf('    paths:\n');
@@ -685,6 +698,10 @@ test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', ()
     ['ci.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
     ['build-inputs.yml', ['module-images', 'panel-image']],
   ]);
+  // Iterating only the discovered workflows would silently accept a deleted fallback.
+  for (const name of [...expected.keys(), 'ci-runner-fallback.yml']) {
+    assert.ok(workflowNames.includes(name), `missing runner workflow: ${name}`);
+  }
   const runsOn =
     "runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}";
 
