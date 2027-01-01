@@ -58,5 +58,5 @@ An ambiguous disconnect during commit requires inspecting the target and any
 reported recovery temporary before retrying. Controller and worker images must
 be upgraded together for bulk operations.
 
-See [storage streaming operations](../storage-streaming.md) for limits and
+See [storage streaming operations](../operations/storage-streaming.md) for limits and
 recovery ownership.

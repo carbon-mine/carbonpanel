@@ -33,7 +33,7 @@ Release preparation depends on native Linux ARM, macOS and Windows runners,
 but avoids emulating compiler work. Unsigned portable archives remain the
 distribution format; installers and code signing are separate future work.
 The source commit timestamp is used for reproducible archive metadata and
-build dates. See [release operations](../releases.md).
+build dates. See [release operations](../releases/README.md).
 
 ## Registry mirror
 

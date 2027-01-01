@@ -24,7 +24,7 @@ assumed from a template alone.
 
 1. The unprivileged LXC mode is a **separately documented artifact lane** under
    `packaging/node-lxc/`, with user-facing prerequisites in
-   `docs/node-lxc-mode.md`. It does not fork, redefine or mount the shared
+   `docs/deployment/node-lxc-mode.md`. It does not fork, redefine or mount the shared
    enrollment/control contract of ADR 0019. There is no new RPC, credential
    type, TLS stack or product release in this lane.
 2. A **read-only nested-runtime capability gate** consumes a host-provided
