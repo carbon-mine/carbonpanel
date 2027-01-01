@@ -3,8 +3,8 @@ import copy
 import itertools
 import unittest
 
-from scripts import release
-from scripts import stable_recovery as recovery
+from scripts.releases import release
+from scripts.releases import stable_recovery as recovery
 
 
 class InterruptedPublicationTests(unittest.TestCase):

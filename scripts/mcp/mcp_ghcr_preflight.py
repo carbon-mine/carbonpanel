@@ -18,7 +18,7 @@ import json
 import re
 import subprocess
 
-from scripts import release
+from scripts.releases import release
 from .validate_mcp_server_json import EXPECTED_IMAGE
 
 

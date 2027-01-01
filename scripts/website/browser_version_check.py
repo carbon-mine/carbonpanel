@@ -22,7 +22,8 @@ import threading
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from scripts import release, version_contract as vc
+from scripts import version_contract as vc
+from scripts.releases import release
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / ".website-build/site"

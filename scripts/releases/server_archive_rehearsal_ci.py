@@ -19,7 +19,7 @@ world, host service or repository:
   minecraft-protocol client plus a live console roster request.
 
 With ``--ui-driver`` the export/preview/import/start half is replaced by three
-production-UI phases driven by ``scripts/qualify-archive-ui-hosted.mjs``: the
+production-UI phases driven by ``scripts/releases/qualify-archive-ui-hosted.mjs``: the
 running refusal, the real download of both formats, and the real
 create-from-archive wizard upload. The harness still verifies the downloaded
 bytes, destination bytes and stopped engine container independently; the UI
@@ -52,7 +52,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE_SCHEMA = 1
 MANIFEST_NAME = "manifest.json"
 DATA_PREFIX = "data/"
@@ -86,7 +86,7 @@ ARCHIVE_TIMEOUT_SECONDS = 3600
 REPORT_NAME = "server-archive-rehearsal.json"
 UI_PLAN_SCHEMA = "archive-ui-acceptance-plan-v1"
 UI_RUN_SCHEMA = "archive-ui-acceptance-run-v1"
-UI_DRIVER = ROOT / "scripts" / "qualify-archive-ui-hosted.mjs"
+UI_DRIVER = ROOT / "scripts" / "releases" / "qualify-archive-ui-hosted.mjs"
 # The UI job is capped at 50 minutes. A driver phase must stay well below that
 # cap so the wrapper's EXIT trap still removes its owned containers/networks if
 # the browser hangs; a 3600-second phase could outlive the job and skip cleanup.
@@ -2362,7 +2362,7 @@ def main(argv=None):
     parser.add_argument("--destination-readiness-host",
                         help="dedicated host for game ports on the nested destination engine")
     parser.add_argument("--readiness-script",
-                        default=str(ROOT / "scripts" / "qualify-archive-player.mjs"))
+                        default=str(ROOT / "scripts" / "releases" / "qualify-archive-player.mjs"))
     parser.add_argument("--ui-driver",
                         help="run the production-UI acceptance phases with this browser driver")
     parser.add_argument("--readiness-timeout", type=int, default=120)

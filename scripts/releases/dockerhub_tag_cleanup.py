@@ -24,11 +24,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
+ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
     sys.path.insert(0, str(ROOT))
-from scripts import dockerhub_description as hub_desc
-from scripts import release as release_contract
+from scripts.releases import dockerhub_description as hub_desc
+from scripts.releases import release as release_contract
 
 REPOSITORY = "atharvnaphade/carbonpanel"
 NAMESPACE = "atharvnaphade"

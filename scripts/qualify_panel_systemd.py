@@ -18,7 +18,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from scripts import upgrade_rehearsal_ci as rehearsal
+from scripts.releases import upgrade_rehearsal_ci as rehearsal
 
 
 def require(condition, message):

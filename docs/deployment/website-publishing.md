@@ -149,8 +149,8 @@ published a probe or rollback artifact serves bytes built from an earlier
 commit, so once that artifact has expired it is refused before any rebuild. A
 missing or unverified baseline blocks the deployment. Management of these gates
 lives in
-`scripts/docs_publication_gate.py` and
-`scripts/test_docs_publication_gate.py`; the channel-promotion lane reuses the
+`scripts/releases/docs_publication_gate.py` and
+`scripts/releases/test_docs_publication_gate.py`; the channel-promotion lane reuses the
 same successful-deployment identity and byte-qualified artifact check.
 
 ## Multi-version documentation

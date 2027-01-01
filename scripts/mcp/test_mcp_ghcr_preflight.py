@@ -10,7 +10,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts import release
+from scripts.releases import release
 from . import mcp_ghcr_identity as identity
 from . import mcp_ghcr_preflight as preflight
 

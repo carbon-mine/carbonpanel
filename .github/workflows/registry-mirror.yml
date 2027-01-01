@@ -164,7 +164,7 @@ jobs:
           if [[ "$BACKFILL" == "true" ]]; then
             args+=(--backfill)
           fi
-          python3 -m scripts.registry_mirror "${args[@]}"
+          python3 -m scripts.releases.registry_mirror "${args[@]}"
 
   ghcr:
     name: Backfill GHCR
@@ -198,4 +198,4 @@ jobs:
           if [[ -n "$SKIP_BUILD_TAG" ]]; then
             args+=(--skip-ghcr-build-tag "$SKIP_BUILD_TAG")
           fi
-          python3 -m scripts.registry_mirror "${args[@]}"
+          python3 -m scripts.releases.registry_mirror "${args[@]}"

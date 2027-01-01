@@ -17,7 +17,7 @@ import argparse
 import json
 import subprocess
 
-from scripts import release
+from scripts.releases import release
 from .validate_mcp_server_json import EXPECTED_NAME
 
 MCP_LABEL = "io.modelcontextprotocol.server.name"

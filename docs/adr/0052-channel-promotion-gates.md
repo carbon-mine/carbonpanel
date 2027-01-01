@@ -139,10 +139,10 @@ paraphrased below rather than duplicated:
    gate; no hardcoded digest is accepted as evidence. A failed dual-registry
    stable alias write is compensated by restoring the prior aliases and docs.
    Both release jobs refuse an older release target whose checked-out
-   `scripts/release.py` lacks the trusted gate commands, instead of silently
-   using the wrong script. Offline injection covers a second-registry write
-   failure, final-probe failure, prior-receipt rollback, bounded bootstrap,
-   an older target and a prerelease candidate.
+   `scripts/release.py` or its packaged implementation lacks the trusted gate
+   commands, instead of silently using the wrong script. Offline injection
+   covers a second-registry write failure, final-probe failure, prior-receipt
+   rollback, bounded bootstrap, an older target and a prerelease candidate.
 
 ## Consequences
 
@@ -155,7 +155,7 @@ they are executed only after independent exact-head review and green CI.
 
 ## Verification
 
-Offline fixtures in `scripts/test_release.py` cover first publish, retry after a
+Offline fixtures in `scripts/releases/test_release.py` cover first publish, retry after a
 failed deploy, stale/out-of-order revisions, partial-failure rollback preserving
 the previous verified digest, dual-registry digest parity, arbitrary/legacy tag
 refusal, bounded bootstrap, and CLI/workflow wiring with no registry, release,

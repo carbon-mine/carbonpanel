@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from scripts import historical_version_proposal as proposal_tool
+from scripts.releases import historical_version_proposal as proposal_tool
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 STABLE_COMMIT = "f88748be6a216b187e675bbb1f110df07e544148"
 PREVIEW_COMMIT = "5bbc06fefe5fc0c600672ef8401f9bf7e4495a01"
 SOURCE_ONLY_COMMIT = "69ddb46d596aea8ed117a3dba6a1f63521572664"

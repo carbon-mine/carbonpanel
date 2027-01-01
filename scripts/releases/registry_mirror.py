@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
-from scripts.release import RegistryError, observe_reference, valid_digest
+from scripts.releases.release import RegistryError, observe_reference, valid_digest
 
 DOCKER_SOURCE = "docker.io/atharvnaphade/carbonpanel"
 DOCKER_TARGET = "docker.io/carbonmine/carbon-panel"

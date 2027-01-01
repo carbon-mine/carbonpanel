@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import dockerhub_description as description
-from scripts import dockerhub_description as hub
-from scripts import release as release_contract
+from scripts.releases import dockerhub_description as description
+from scripts.releases import dockerhub_description as hub
+from scripts.releases import release as release_contract
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 LEGACY = {
     "version": "1.0.40", "tag": "v1.0.40",

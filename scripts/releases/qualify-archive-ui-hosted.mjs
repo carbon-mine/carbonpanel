@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Hosted production-UI half of the server-portability acceptance rehearsal.
 //
-// This driver is only started by scripts/qualify-server-archive-hosted.sh inside
+// This driver is only started by scripts/releases/qualify-server-archive-hosted.sh inside
 // the disposable GitHub-hosted job. It logs in to the candidate controller with
 // a throwaway local administrator, drives the real SvelteKit /servers/[id] and
 // /servers/new routes, downloads the archive the UI prepared, uploads that same
@@ -16,7 +16,7 @@
 //
 //   ARCHIVE_UI_USER=<fixture admin> ARCHIVE_UI_PASSWORD=<throwaway> \
 //   PLAYWRIGHT_BROWSERS_PATH=<pinned cache> \
-//     node scripts/qualify-archive-ui-hosted.mjs \
+//     node scripts/releases/qualify-archive-ui-hosted.mjs \
 //       --plan <plan.json> --out <evidence/ui> --phase export
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -26,7 +26,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, "..");
+const repoRoot = path.resolve(here, "../..");
 
 export const PLAN_SCHEMA = "archive-ui-acceptance-plan-v1";
 export const RECORD_SCHEMA = "archive-ui-acceptance-run-v1";
@@ -728,7 +728,7 @@ export async function runDriver({ planPath, outDir, env = process.env, cwd = rep
 
   // Imported lazily so the offline tests can exercise the plan/evidence helpers
   // without a browser package installed on the test host.
-  const { launchReviewBrowser } = await import("./review/browser.mjs");
+  const { launchReviewBrowser } = await import("../review/browser.mjs");
   const { browser, metadata } = await launchReviewBrowser();
   record.browser = metadata;
   const context = await browser.newContext({

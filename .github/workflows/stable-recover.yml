@@ -66,7 +66,7 @@ jobs:
       - name: Verify the current release, deployment and aliases and recover each owned alias
         id: recovery
         run: |
-          python3 -m scripts.stable_recovery recover --prior retained/prior --candidate retained/candidate \
+          python3 -m scripts.releases.stable_recovery recover --prior retained/prior --candidate retained/candidate \
             --journal retained/stable-transaction-plan/transaction.json
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: steps.recovery.outputs.restore_pages == 'true'

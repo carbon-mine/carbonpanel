@@ -14,8 +14,11 @@ on:
       - docs/dockerhub-description.json
       - docs/version-index.json
       - scripts/dockerhub_description.py
-      - scripts/registry_mirror.py
-      - scripts/test_dockerhub_description.py
+      - scripts/__init__.py
+      - scripts/releases/__init__.py
+      - scripts/releases/dockerhub_description.py
+      - scripts/releases/registry_mirror.py
+      - scripts/releases/test_dockerhub_description.py
       - .github/workflows/dockerhub-description.yml
   # A trusted successful Stable release is an immediate refresh signal. The
   # job gate below still requires a successful run on main, and the generator
@@ -161,7 +164,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
-          from scripts.registry_mirror import lookup
+          from pathlib import Path
+          if Path("scripts/releases").is_dir():
+              from scripts.releases.registry_mirror import lookup
+          else:  # Resolve against the pinned main checkout.
+              from scripts.registry_mirror import lookup
 
           destination = "docker.io/" + os.environ["DOCKERHUB_DESCRIPTION_REPOSITORY"] + ":stable"
           if lookup(destination) != os.environ["STABLE_DIGEST"]:

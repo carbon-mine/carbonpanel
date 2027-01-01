@@ -23,7 +23,7 @@ function required(name) {
 }
 
 function minecraftClient() {
-  const fallback = resolve(dirname(fileURLToPath(import.meta.url)), "qualify-compose-client");
+  const fallback = resolve(dirname(fileURLToPath(import.meta.url)), "..", "qualify-compose-client");
   const require = createRequire(resolve(process.env.QUALIFY_NPM_PREFIX || fallback, "package.json"));
   return require("minecraft-protocol").createClient;
 }

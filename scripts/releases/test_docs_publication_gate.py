@@ -18,7 +18,8 @@ from unittest.mock import patch
 import urllib.error
 import zipfile
 
-from scripts import docs_publication_gate as gate, version_contract
+from scripts import version_contract
+from scripts.releases import docs_publication_gate as gate
 from scripts.website import changelog_page
 
 

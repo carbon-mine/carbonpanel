@@ -12,7 +12,7 @@
 # (OSS-426/427) with an empty frontend embed. ARCHIVE_UI=1 builds the real
 # production frontend, keeps the same disposable controller and second engine,
 # and adds the OSS-428 browser export/import phases driven by
-# scripts/qualify-archive-ui-hosted.mjs. Both modes share one provenance record,
+# scripts/releases/qualify-archive-ui-hosted.mjs. Both modes share one provenance record,
 # one evidence tree and the same ownership-gated cleanup.
 set -euo pipefail
 umask 077
@@ -422,12 +422,12 @@ stage=rehearsal
 echo "=== Run the native archive acceptance rehearsal ==="
 ui_args=()
 if [[ "${ARCHIVE_UI:-0}" == 1 ]]; then
-  ui_args=(--ui-driver "$repo_root/scripts/qualify-archive-ui-hosted.mjs")
+  ui_args=(--ui-driver "$repo_root/scripts/releases/qualify-archive-ui-hosted.mjs")
   echo "=== Production UI export/import phases are enabled ==="
 fi
 set +e
 QUALIFY_NPM_PREFIX="$PWD/scripts/qualify-compose-client" \
-python3 scripts/server_archive_rehearsal_ci.py \
+python3 scripts/releases/server_archive_rehearsal_ci.py \
   --workspace "$work" \
   --fixture "$work/fixture.json" \
   --base "http://127.0.0.1:$controller_port" \
@@ -440,7 +440,7 @@ python3 scripts/server_archive_rehearsal_ci.py \
   --mc-version "${MC_VERSION:-1.21.1}" \
   --readiness-host 127.0.0.1 \
   --destination-readiness-host "$remote_address" \
-  --readiness-script "$PWD/scripts/qualify-archive-player.mjs" \
+  --readiness-script "$PWD/scripts/releases/qualify-archive-player.mjs" \
   "${ui_args[@]}"
 status=$?
 set -e

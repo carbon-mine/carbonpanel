@@ -10,9 +10,9 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts import docker_readable_aliases as aliases
+from scripts.releases import docker_readable_aliases as aliases
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 CHECKED_IN = ROOT / "docs" / "docker-readable-aliases.json"
 FULL_PLATFORMS = [("linux", "amd64"), ("linux", "arm64")]
 

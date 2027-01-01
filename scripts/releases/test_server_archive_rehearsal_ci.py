@@ -20,7 +20,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest import mock
 
-from scripts import server_archive_rehearsal_ci as rehearsal
+from scripts.releases import server_archive_rehearsal_ci as rehearsal
 
 
 def properties_bytes():
@@ -963,7 +963,7 @@ class HostedFixtureBindingTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix", "hosted cleanup uses Bash on Linux")
 class ShellCleanupTests(unittest.TestCase):
     def test_wrong_owner_is_untouched_and_failed_removal_fails_the_job(self):
-        script = (rehearsal.ROOT / "scripts" / "qualify-server-archive-hosted.sh").read_text()
+        script = (rehearsal.ROOT / "scripts" / "releases" / "qualify-server-archive-hosted.sh").read_text()
         cleanup_functions = script.split("owned_container() {", 1)[1].split(
             "trap cleanup EXIT", 1)[0]
         fixture = r"""

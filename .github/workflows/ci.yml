@@ -62,10 +62,10 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
+      - run: python3 -m unittest scripts.releases.test_release scripts.releases.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.releases.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
       - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
-      - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
+      - run: python3 -m unittest scripts.releases.test_dockerhub_description scripts.test_version_bump_channels scripts.releases.test_dockerhub_publication_guard scripts.releases.test_dockerhub_tag_cleanup scripts.releases.test_registry_mirror scripts.releases.test_docker_readable_aliases
       - run: python3 -m unittest scripts.test_node_vm_boot_qual scripts.test_node_vm_gpt
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
       - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance

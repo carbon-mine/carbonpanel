@@ -16,13 +16,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/upgrade-rehearsal.yml'
-      - 'scripts/upgrade_rehearsal_ci.py'
-      - 'scripts/test_upgrade_rehearsal_ci.py'
-      - 'scripts/rehearse_upgrade.py'
+      - 'scripts/__init__.py'
+      - 'scripts/releases/__init__.py'
+      - 'scripts/releases/upgrade_rehearsal_ci.py'
+      - 'scripts/releases/test_upgrade_rehearsal_ci.py'
+      - 'scripts/releases/rehearse_upgrade.py'
       - 'scripts/node_vm_upgrade.py'
       - 'scripts/compose-upgrade.sh'
       - 'scripts/compose-upgrade-rollback.sh'
       - 'scripts/release.py'
+      - 'scripts/releases/release.py'
       - 'internal/db/**'
       - 'internal/storage/**'
       - 'internal/config/**'
@@ -66,7 +69,7 @@ jobs:
         run: mkdir -p web/build && touch web/build/.gitkeep
 
       - name: Run offline helper fail-closed tests
-        run: python3 -m unittest scripts.test_upgrade_rehearsal_ci
+        run: python3 -m unittest scripts.releases.test_upgrade_rehearsal_ci
 
       - name: Run real-binary disposable rehearsal (legacy + derived current stable)
         env:
@@ -76,7 +79,7 @@ jobs:
           # authoritative GitHub release record via the product version contract.
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/upgrade_rehearsal_ci.py \
+          python3 scripts/releases/upgrade_rehearsal_ci.py \
             --workspace "$WORKSPACE" \
             --target-os linux --target-arch amd64 \
             --candidate-version "$CANDIDATE_VERSION" \

@@ -10,7 +10,7 @@ One job runs TWO fail-closed cases on caller-owned disposable paths:
   branch additions such as `archive_imports` do not require a new literal.
 * CURRENT stable: the highest published product stable derived from the
   authoritative GitHub release record via the product version contract
-  (`scripts/release.py`), -> candidate. No hardcoded table count: the candidate
+  (`scripts/releases/release.py`), -> candidate. No hardcoded table count: the candidate
   schema must be an additive superset of whatever the current stable binary
   produces. When a new stable is published, this case follows it.
 
@@ -24,13 +24,13 @@ restores. Every write stays under --workspace (a caller-owned temp directory),
 apart from toolchain build caches. Nothing here touches a live world, host,
 registry, tag or release, and no check may be silently skipped.
 
-The checked-in MODEL rehearsal (`scripts/rehearse_upgrade.py`) and the staged
+The checked-in MODEL rehearsal (`scripts/releases/rehearse_upgrade.py`) and the staged
 planner (`scripts/node_vm_upgrade.py`) are executed as additional deterministic
 checks; neither replaces the real binaries below.
 
 Typical CI invocation (Linux runner)::
 
-    python3 scripts/upgrade_rehearsal_ci.py \
+    python3 scripts/releases/upgrade_rehearsal_ci.py \
       --workspace "$RUNNER_TEMP/upgrade-rehearsal" \
       --target-os linux --target-arch amd64 \
       --candidate-version 2.0.0-verify.ci \
@@ -53,7 +53,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
 RELEASE_BASE = "https://github.com/carbon-mine/carbonpanel/releases/download/{tag}"
 
 # Legacy table counts use the project's historical convention (every table,
@@ -128,8 +130,7 @@ def extract_archive(archive, destination):
 
 def legacy_baseline():
     """The explicit v1.0.40 baseline, sourced from the release contract module."""
-    sys.path.insert(0, str(ROOT))
-    from scripts import release  # noqa: WPS433
+    from scripts.releases import release  # noqa: WPS433
     return {
         "tag": release.LEGACY_STABLE_TAG,
         "version": release.LEGACY_STABLE_TAG,
@@ -145,8 +146,7 @@ def derive_current_stable():
     gh failure can never silently downgrade the weekly rehearsal to the legacy
     path or skip the current case.
     """
-    sys.path.insert(0, str(ROOT))
-    from scripts import release  # noqa: WPS433
+    from scripts.releases import release  # noqa: WPS433
     versions = release.published_stable_versions()
     if versions is None or not versions:
         raise RehearsalError("published stable versions are unavailable; refusing to guess a baseline")
@@ -587,8 +587,8 @@ def run_case(workspace, label, stable_binary, candidate_binary,
 
 def run_model_and_planner_checks(workspace):
     """Exercise the checked-in model rehearsal and staged planner as extra gates."""
-    sys.path.insert(0, str(ROOT))
-    from scripts import rehearse_upgrade, node_vm_upgrade  # noqa: WPS433
+    from scripts import node_vm_upgrade  # noqa: WPS433
+    from scripts.releases import rehearse_upgrade  # noqa: WPS433
     model = rehearse_upgrade.run(workspace / "model-rehearsal")
     policy = json.loads((ROOT / "packaging/node-vm/config/upgrade-policy.json").read_text())
     old = {"carbon-node/agent": b"old-agent-bytes"}

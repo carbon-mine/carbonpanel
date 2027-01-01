@@ -7,7 +7,9 @@ owners: [oss-runtime]
 code_refs:
   - .github/workflows/release.yml
   - scripts/release.py
+  - scripts/releases/release.py
   - scripts/docs_publication_gate.py
+  - scripts/releases/docs_publication_gate.py
   - scripts/browser_version_check.py
   - scripts/website/browser_version_check.py
 sources:
@@ -23,7 +25,10 @@ sources:
   `docs_publication_gate.py`, `browser_version_check.py`, `stable_recovery`)
   from the trusted dispatch SHA, not from the pinned candidate checkout. The
   trusted static gate probe reads the candidate gate script as DATA before any
-  candidate Python is imported.
+  candidate Python is imported. It checks a historical flat script directly.
+  For packaged revisions it requires the known `scripts/release.py` launcher,
+  both package markers and `scripts/releases/release.py` from that revision.
+  Missing commands and mixed layouts fail closed.
 - Candidate artifacts, docs and the packaged site are supplied as explicit
   paths (the browser check receives `.website-build/site` positionally),
   because each module derives its root from its own `__file__`. Rendering tools

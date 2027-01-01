@@ -8,7 +8,8 @@ code_refs:
   - .github/workflows/docs-only-publish.yml
   - .github/workflows/landing.yml
   - scripts/docs_publication_gate.py
-  - scripts/test_docs_publication_gate.py
+  - scripts/releases/docs_publication_gate.py
+  - scripts/releases/test_docs_publication_gate.py
 sources:
   - title: Parent concept
     resource: website-docs.md

@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest import mock
 import urllib.error
 
-from scripts import dockerhub_tag_cleanup as cleanup
-from scripts import dockerhub_description as hub_desc
+from scripts.releases import dockerhub_tag_cleanup as cleanup
+from scripts.releases import dockerhub_description as hub_desc
 
 
 def tags_fixture(*names, digest="sha256:" + "1" * 64):

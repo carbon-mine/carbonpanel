@@ -16,7 +16,7 @@ spelled inconsistently between the tooling, workflows and operations docs.
 ## Decision
 
 There is one publication boundary, enforced by `publication_allowed()` in
-`scripts/release.py`: only an operator `workflow_dispatch` with `publish=true`
+`scripts/releases/release.py`: only an operator `workflow_dispatch` with `publish=true`
 may write to a registry or GitHub release. Branch pushes, tag pushes, pull
 requests, `workflow_run` and every other automatic event only stage, build and
 verify. A version/tag ref is always safe to stage. The workflow derives its

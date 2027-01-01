@@ -10,6 +10,7 @@ code_refs:
   - scripts/build_website.py
   - scripts/website/build_website.py
   - scripts/docs_publication_gate.py
+  - scripts/releases/docs_publication_gate.py
   - scripts/website/test_website.py
   - scripts/changelog_browser_check.py
   - scripts/website/changelog_browser_check.py

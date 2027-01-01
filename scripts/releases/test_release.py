@@ -10,6 +10,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -18,9 +19,9 @@ import urllib.parse
 import zipfile
 from unittest.mock import MagicMock, patch
 
-from scripts import release
+from scripts.releases import release
 from scripts.website import browser_version_check as bvc
-from scripts import docs_publication_gate as gate
+from scripts.releases import docs_publication_gate as gate
 from scripts import version_contract as vc
 
 
@@ -1883,7 +1884,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_upgrade_rehearsal_is_deterministic_and_passes_on_disposable_fixtures(self):
         import importlib
-        rehearsal = importlib.import_module("scripts.rehearse_upgrade")
+        rehearsal = importlib.import_module("scripts.releases.rehearse_upgrade")
         summaries = []
         for _ in range(2):
             with tempfile.TemporaryDirectory() as directory:
@@ -2441,7 +2442,7 @@ class ChannelPromotionTests(unittest.TestCase):
 
     def test_release_uses_trusted_policy_declaration_and_safe_path(self):
         source = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        self.assertIn("PYTHONPATH=.trusted-release python3 -P -m scripts.stable_recovery",
+        self.assertIn("PYTHONPATH=.trusted-release python3 -P -m scripts.releases.stable_recovery",
                       source)
         self.assertIn("--declaration .trusted-release/docs/maintained-guides.json", source)
 
@@ -2920,7 +2921,7 @@ class ChannelPromotionTests(unittest.TestCase):
 
     def test_nightly_alias_move_binds_current_and_prior_observations(self):
         import yaml
-        from scripts.docs_publication_gate import PAGES_DEPLOY_STEPS
+        from scripts.releases.docs_publication_gate import PAGES_DEPLOY_STEPS
         workflow = yaml.safe_load((release.ROOT / ".github/workflows/cd.yml").read_text(
             encoding="utf-8"))
         steps = {step["id"]: step for step in workflow["jobs"]["channel-transaction"]["steps"]
@@ -3411,6 +3412,51 @@ class ChannelTransactionTests(unittest.TestCase):
         action, reason, _, _ = self.decide(candidate=candidate)
         self.assertEqual(action, "refuse")
         self.assertIn("stable", reason)
+
+    def test_trusted_launcher_keeps_candidate_arguments_relative_without_importing_it(self):
+        with tempfile.TemporaryDirectory(prefix="candidate checkout ") as directory:
+            scripts = Path(directory) / "scripts"
+            scripts.mkdir()
+            (scripts / "__init__.py").write_text('raise RuntimeError("candidate imported")', encoding="utf-8")
+            target = scripts / "release.py"
+            for commands, expected in (([], False), (release.REQUIRED_GATE_COMMANDS, True)):
+                target.write_text(json.dumps(commands), encoding="utf-8")
+                completed = subprocess.run(
+                    [sys.executable, str(release.ROOT / "scripts/release.py"),
+                     "verify-gate-script", "--path", "scripts/release.py"],
+                    cwd=directory, env={**os.environ, "PYTHONPATH": directory},
+                    text=True, capture_output=True)
+                self.assertEqual(completed.returncode == 0, expected, completed.stderr)
+                self.assertEqual(json.loads(completed.stdout)["verified"], str(expected).lower())
+
+    def test_trusted_gate_reads_only_complete_candidate_layouts_as_data(self):
+        with tempfile.TemporaryDirectory(prefix="release target ") as directory:
+            scripts = Path(directory) / "scripts"
+            scripts.mkdir()
+            launcher = scripts / "release.py"
+            package = scripts / "releases"
+            implementation = package / "release.py"
+            # Executing either candidate would fail, even for the valid layout.
+            flat = 'raise RuntimeError("candidate imported")\n' + json.dumps(release.REQUIRED_GATE_COMMANDS)
+            launcher.write_text(flat, encoding="utf-8")
+            self.assertEqual(release.verify_gate_script(launcher), (True, []))
+            package.mkdir()
+            implementation.write_text(flat, encoding="utf-8")
+            for marker in (scripts / "__init__.py", package / "__init__.py"):
+                marker.touch()
+            self.assertFalse(release.verify_gate_script(launcher)[0], "mixed layout")
+            shutil.copyfile(release.ROOT / "scripts/release.py", launcher)
+            self.assertEqual(release.verify_gate_script(launcher), (True, []))
+            implementation.write_text(flat.replace('"channel-rollback"', '"missing"'), encoding="utf-8")
+            self.assertEqual(release.verify_gate_script(launcher), (False, ["channel-rollback"]))
+            implementation.write_text(flat, encoding="utf-8")
+            (package / "__init__.py").unlink()
+            self.assertFalse(release.verify_gate_script(launcher)[0])
+            (package / "__init__.py").touch()
+            implementation.unlink()
+            self.assertFalse(release.verify_gate_script(launcher)[0])
+            launcher.unlink()
+            self.assertFalse(release.verify_gate_script(launcher)[0])
 
     def test_older_release_target_without_trusted_gate_script_is_refused(self):
         ok, missing = release.verify_gate_script(release.ROOT / "scripts/release.py")

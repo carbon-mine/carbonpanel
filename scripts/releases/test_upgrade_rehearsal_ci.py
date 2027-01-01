@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from scripts import upgrade_rehearsal_ci as rehearsal
+from scripts.releases import upgrade_rehearsal_ci as rehearsal
 
 
 def fixture_release(root, name, archive_bytes, checksum=None, version=None, commit=None):

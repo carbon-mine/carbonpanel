@@ -6,8 +6,8 @@ import json
 import os
 from pathlib import Path
 
-from scripts import docs_publication_gate as pages
-from scripts import release
+from scripts.releases import docs_publication_gate as pages
+from scripts.releases import release
 
 
 def index_identity(site):

@@ -6,9 +6,9 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - .github/workflows/server-archive-rehearsal.yml
-  - scripts/qualify-server-archive-hosted.sh
-  - scripts/server_archive_rehearsal_ci.py
-  - scripts/qualify-archive-ui-hosted.mjs
+  - scripts/releases/qualify-server-archive-hosted.sh
+  - scripts/releases/server_archive_rehearsal_ci.py
+  - scripts/releases/qualify-archive-ui-hosted.mjs
 sources:
   - title: Server portability archive format
     resource: ../../docs/operations/server-portability.md
@@ -23,7 +23,7 @@ never publish or deploy; [ADR 0057](../../docs/adr/0057-disposable-server-archiv
 records the full contract.
 
 Each job checks out the PR head it exports as `STAGED_SHA`, shares
-`scripts/qualify-server-archive-hosted.sh`, and starts a second privileged
+`scripts/releases/qualify-server-archive-hosted.sh`, and starts a second privileged
 Docker-in-Docker engine on an owned bridge with separate `/storage`, no host
 networking and no published management port; its digest is pinned from Docker
 Hub metadata. The controller reaches the non-loopback bridge address, which also
@@ -35,7 +35,7 @@ The RPC job creates a managed Vanilla source, confirms the running export
 refusal, saves, exports both formats, checks source and destination bytes, and
 starts both stopped imports to verify readiness with the pinned client.
 
-The UI job runs `scripts/qualify-archive-ui-hosted.mjs`: refuse export while the
+The UI job runs `scripts/releases/qualify-archive-ui-hosted.mjs`: refuse export while the
 source runs (warning visible, both controls disabled, no `ExportServerArchive`
 call), download ZIP and tar.gz through the real `/servers/[id]` panel with its
 disclosure and `HEAD` preflight, then upload each download through the real

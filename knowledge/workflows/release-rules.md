@@ -11,7 +11,7 @@ sources:
 # Rules
 
 - Publication is an explicit opt-in enforced by `publication_allowed()` in
-  `scripts/release.py`. Branch pushes, tag pushes, PRs, CI, documentation and
+  `scripts/releases/release.py`. Branch pushes, tag pushes, PRs, CI, documentation and
   rehearsal tags only stage, build and verify; no registry or release write.
   `workflow_dispatch` with `publish=true`, a canonical `carbonpanel-v*` tag, a
   trusted `refs/heads/main` ref and exact-commit main CI (verified by

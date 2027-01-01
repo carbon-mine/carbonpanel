@@ -4,7 +4,7 @@ from contextlib import redirect_stderr
 from io import StringIO
 from unittest.mock import Mock, patch
 
-from scripts.registry_mirror import (
+from scripts.releases.registry_mirror import (
     CHANNELS, DOCKER_SOURCE, DOCKER_TARGET, GHCR_SOURCE, GHCR_TARGET,
     RegistryError, has_public_release, main, mirror, plan_copies, source_tags,
 )
@@ -19,7 +19,7 @@ INDEX = {"channels": {
 
 
 class RegistryMirrorTest(unittest.TestCase):
-    @patch("scripts.registry_mirror.fetch_json")
+    @patch("scripts.releases.registry_mirror.fetch_json")
     def test_docker_inventory_reads_all_pages(self, fetch_json):
         fetch_json.side_effect = (
             {"results": [{"name": "2.2.1"}], "next": "page-2", "count": 2},
@@ -28,7 +28,7 @@ class RegistryMirrorTest(unittest.TestCase):
         self.assertEqual(source_tags(DOCKER_SOURCE), ["2.2.1", "stable"])
         self.assertTrue(fetch_json.call_args.args[0].endswith("&page=2"))
 
-    @patch("scripts.registry_mirror.fetch_page")
+    @patch("scripts.releases.registry_mirror.fetch_page")
     def test_ghcr_inventory_rejects_foreign_link_before_sending_token(self, fetch_page):
         fetch_page.side_effect = (
             ({"token": "test-token"}, None),
@@ -52,7 +52,7 @@ class RegistryMirrorTest(unittest.TestCase):
                            published=lambda tag, digest: tag != "2.2.3")
         self.assertEqual([tag for tag, _, _ in plan], ["2.2.1", "2.2.2-rc.1", "latest", "nightly", "stable"])
 
-    @patch("scripts.registry_mirror.fetch_json")
+    @patch("scripts.releases.registry_mirror.fetch_json")
     def test_unverified_release_digest_is_rejected(self, fetch_json):
         fetch_json.return_value = {
             "git_tag": "carbonpanel-v2.2.1", "semver": "2.2.1", "image_digest": HISTORY

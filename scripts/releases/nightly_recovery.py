@@ -17,7 +17,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from scripts import docs_publication_gate as pages, openapi_version, release
+from scripts import openapi_version
+from scripts.releases import docs_publication_gate as pages, release
 
 HUB = "atharvnaphade/carbonpanel"
 GHCR = "ghcr.io/athndev/carbonpanel"

@@ -146,8 +146,8 @@ release-version counter. The earlier `carbonpanel-v2.0.0` tag is occupied at
 
 Each artifact family owns a separate version domain. A published version is
 immutable: its Git tag, release assets and image manifest are never moved.
-`scripts/release.py` is the single source of truth for these rules and verifies
-them in `scripts/test_release.py`.
+The `scripts/release.py` command runs `scripts/releases/release.py`, which
+defines these rules. `scripts/releases/test_release.py` verifies them.
 
 | Domain | Tag/naming | Immutable identity | Moving aliases |
 | --- | --- | --- | --- |
@@ -406,7 +406,7 @@ Pushing a `carbonpanel-v*` tag — like a branch push, a pull request, a CI run,
 plain `v*` tag, a documentation tag or a rehearsal tag — only stages, builds and
 verifies. It never writes to a registry or a GitHub release. `mod-*` tags belong
 to the separate module workflow. The publication decision is made by
-`publication_allowed()` in `scripts/release.py` and requires an explicit
+`publication_allowed()` in `scripts/releases/release.py` and requires an explicit
 `workflow_dispatch` with **publish** on and a canonical product tag; inherited,
 source-only, preview, name-collision and unclassified tags are rejected. Before
 a requested publication, a fail-closed preflight confirms that Docker Hub and

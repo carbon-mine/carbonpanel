@@ -13,9 +13,9 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from scripts import dockerhub_description as description
+from scripts.releases import dockerhub_description as description
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "docs" / "dockerhub-description.json"
 README = ROOT / "README.md"
 VERSION_INDEX = ROOT / "docs" / "version-index.json"

@@ -14,7 +14,7 @@ import re
 from urllib.parse import urlsplit
 import unittest
 
-from scripts import release
+from scripts.releases import release
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website/src/pages"

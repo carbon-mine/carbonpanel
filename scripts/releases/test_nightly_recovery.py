@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import call, patch
 import urllib.error
 
-from scripts import nightly_recovery as recovery
+from scripts.releases import nightly_recovery as recovery
 from scripts.website import wait_pages_artifact as artifact
 
 PRIOR = "a" * 40
@@ -101,7 +101,7 @@ class ArtifactWaitTests(unittest.TestCase):
         git_api.assert_not_called()
 
     def test_workflow_gates_the_fresh_recheck_and_deploy_on_artifact_settlement(self):
-        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/cd.yml"
+        workflow = Path(__file__).resolve().parents[2] / ".github/workflows/cd.yml"
         source = workflow.read_text(encoding="utf-8")
         job = source.split("\n  recover-nightly:\n", 1)[1]
         upload = job.index("id: recovery_upload")
@@ -120,13 +120,13 @@ class ArtifactWaitTests(unittest.TestCase):
             "(steps.decision.outputs.action == 'prior' || steps.recovery_artifact_wait.outcome == 'success')",
             job[recheck:deploy],
         )
-        self.assertIn("python3 -m scripts.nightly_recovery decide", job[recheck:deploy])
+        self.assertIn("python3 -m scripts.releases.nightly_recovery decide", job[recheck:deploy])
         self.assertIn("steps.pages_recheck.outcome == 'success'", job[deploy:])
         self.assertIn("steps.pages_recheck.outputs.action != ''", job[deploy:])
         self.assertIn("steps.pages_recheck.outputs.action == steps.decision.outputs.action", job[deploy:])
 
     def test_ordinary_nightly_uses_the_same_bounded_waits_and_compensates_final_timeout(self):
-        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/cd.yml"
+        workflow = Path(__file__).resolve().parents[2] / ".github/workflows/cd.yml"
         source = workflow.read_text(encoding="utf-8")
         for step, name in (
             ("probe_artifact_wait", "github-pages-nightly-probe"),
