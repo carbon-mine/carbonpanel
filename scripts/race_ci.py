@@ -80,13 +80,15 @@ def run(lane, timings=None):
         return run_lane(lane, None)
     report = {"lane": lane, "revision": os.environ.get("GITHUB_SHA", "unknown"),
               "compile_seconds": "unknown", "status": "fail", "packages": {}}
-    started = time.monotonic()
-    try:
-        run_lane(lane, report)
-        report["status"] = "pass"
-    finally:
-        report["lane_seconds"] = time.monotonic() - started
-        timings.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # Reserve a fresh destination before running a potentially long suite.
+    with timings.open("x", encoding="utf-8") as output:
+        started = time.monotonic()
+        try:
+            run_lane(lane, report)
+            report["status"] = "pass"
+        finally:
+            report["lane_seconds"] = time.monotonic() - started
+            print(json.dumps(report, indent=2, sort_keys=True), file=output)
 
 
 def run_lane(lane, report):
@@ -132,6 +134,6 @@ def run_lane(lane, report):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lane", choices=("full", "packages", "services-1", "services-2"))
-    parser.add_argument("--timings", type=Path, metavar="PATH", help="write a log-free JSON timing report")
+    parser.add_argument("--timings", type=Path, metavar="PATH", help="create a new log-free JSON timing report (must not exist)")
     args = parser.parse_args()
     run(args.lane, args.timings)

@@ -72,6 +72,16 @@ class RaceTimingTests(unittest.TestCase):
     def report(self):
         return json.loads(self.path.read_text(encoding="utf-8"))
 
+    def test_invalid_report_path_fails_before_launching_go(self):
+        self.path.write_text("previous", encoding="utf-8")
+        with patch.object(race_ci, "run_lane") as launch:
+            with self.assertRaises(FileExistsError):
+                race_ci.run("full", self.path)
+            with self.assertRaises(FileNotFoundError):
+                race_ci.run("full", self.path.parent / "missing" / "result.json")
+            launch.assert_not_called()
+        self.assertEqual(self.path.read_text(encoding="utf-8"), "previous")
+
     def test_full_uses_go_package_totals_not_nested_or_concurrent_test_sums(self):
         self.events(
             {"Action": "output", "Package": "panel/a", "Output": "private logs"},
@@ -169,6 +179,7 @@ class RaceTimingTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     race_ci.run("services-1", self.path)
                 report = self.report()
+                self.path.unlink()
                 self.assertEqual(report["status"], "fail")
                 self.assertEqual(report["selected"], ["TestA"])
                 package = report["packages"][service]
