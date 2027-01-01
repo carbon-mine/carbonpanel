@@ -125,7 +125,8 @@ jobs:
       - name: Check release tooling
         # These tests belong to the requested revision, not the dispatch SHA.
         run: |
-          if compgen -G 'scripts/releases/*.py' > /dev/null; then
+          packaged=$(python3 -c 'from pathlib import Path; print(any(Path("scripts/releases").glob("*.py")))')
+          if [[ "$packaged" == True ]]; then
             python3 -m unittest scripts.releases.test_release scripts.test_openapi_version scripts.releases.test_stable_recovery
           else
             python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery

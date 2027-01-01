@@ -150,6 +150,39 @@ def present(digest=None, platforms=None):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_requested_revision_selects_packaged_tests_only_for_python_sources(self):
+        source = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        step = source.split("- name: Check release tooling\n", 1)[1].split("\n      - name:", 1)[0]
+        command = step.split("run: |\n", 1)[1].replace("python3 ", '"$PYTHON" ')
+        with tempfile.TemporaryDirectory(prefix="release checkout ") as root:
+            scripts = Path(root) / "scripts"
+            package = scripts / "releases"
+            (package / "__pycache__").mkdir(parents=True)
+            (package / "__pycache__/release.pyc").touch()
+            (scripts / "__init__.py").touch()
+            fixture = "import unittest\nclass Tests(unittest.TestCase):\n    def test_ok(self): pass\n"
+            for module in ("test_release", "test_stable_recovery", "test_openapi_version"):
+                (scripts / f"{module}.py").write_text(fixture, encoding="utf-8")
+
+            def run_step():
+                return subprocess.run([shutil.which("bash"), "-e", "-c", command], cwd=root,
+                                      env={**os.environ, "PYTHON": Path(sys.executable).as_posix()},
+                                      capture_output=True, text=True)
+
+            flat = run_step()
+            self.assertEqual(flat.returncode, 0, flat.stderr)
+            self.assertIn("Ran 3 tests", flat.stderr)
+            (package / ".helper.py").touch()
+            partial = run_step()
+            self.assertNotEqual(partial.returncode, 0)
+            self.assertIn("scripts.releases.test_release", partial.stderr)
+            (package / "__init__.py").touch()
+            for module in ("test_release", "test_stable_recovery"):
+                (scripts / f"{module}.py").rename(package / f"{module}.py")
+            packaged = run_step()
+            self.assertEqual(packaged.returncode, 0, packaged.stderr)
+            self.assertIn("Ran 3 tests", packaged.stderr)
+
     def test_unpublished_draft_is_read_by_its_stable_id(self):
         api_url = "https://api.github.com/repos/owner/panel/releases/123"
         def reply(*args):
