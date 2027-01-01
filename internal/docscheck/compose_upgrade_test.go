@@ -16,6 +16,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+const deploymentModesPath = "docs/deployment/deployment-modes.md"
+
 type composeDoc struct {
 	Services map[string]composeService `yaml:"services"`
 	Volumes  map[string]any            `yaml:"volumes"`
@@ -94,7 +96,7 @@ func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 		t.Fatal("compose-upgrade.sh must stop before up when the snapshot fails")
 	}
 
-	matrix := readRepoFile(t, root, "docs/deployment-modes.md")
+	matrix := readRepoFile(t, root, deploymentModesPath)
 	for _, needle := range []string{
 		"scripts/compose-upgrade.sh",
 		"scripts/compose-upgrade-rollback.sh",
@@ -107,7 +109,7 @@ func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 		"copy-back",
 	} {
 		if !strings.Contains(matrix, needle) {
-			t.Errorf("docs/deployment-modes.md must name %q", needle)
+			t.Errorf("%s must name %q", deploymentModesPath, needle)
 		}
 	}
 	assertHelmTerraformUnshipped(t, root, matrix)
@@ -178,7 +180,7 @@ func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 
 func TestUnshippedHelmAndTerraformStayAbsent(t *testing.T) {
 	root := repoRoot(t)
-	matrix := readRepoFile(t, root, "docs/deployment-modes.md")
+	matrix := readRepoFile(t, root, deploymentModesPath)
 	assertHelmTerraformUnshipped(t, root, matrix)
 }
 
@@ -186,7 +188,7 @@ func assertHelmTerraformUnshipped(t *testing.T, root, matrix string) {
 	t.Helper()
 	for _, rel := range []string{"helm", "charts", "deploy/helm", "terraform", "infra"} {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err == nil {
-			t.Fatalf("%s exists; update docs/deployment-modes.md — Helm/Terraform are no longer 'not shipped'", rel)
+			t.Fatalf("%s exists; update %s — Helm/Terraform are no longer 'not shipped'", rel, deploymentModesPath)
 		}
 	}
 	if !strings.Contains(matrix, "**Not shipped.**") {

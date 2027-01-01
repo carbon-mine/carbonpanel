@@ -31,16 +31,31 @@ func repoRoot(t *testing.T) string {
 	return ""
 }
 
+func TestDocumentationMapLinksToCurrentGuides(t *testing.T) {
+	root := repoRoot(t)
+	index := readRepoFile(t, root, "docs/README.md")
+	for _, target := range []string{
+		"../website/src/content/docs/getting-started/docker-compose.mdx",
+		"operations/runbook-panel-db-restore.md",
+		"releases/README.md",
+		"development/README.md#checking-a-change-locally",
+	} {
+		if !strings.Contains(index, "]("+target+")") {
+			t.Errorf("docs/README.md must link to %s", target)
+		}
+		path, _, _ := strings.Cut(target, "#")
+		if strings.TrimSpace(readRepoFile(t, root, "docs/"+path)) == "" {
+			t.Errorf("docs/%s is empty", path)
+		}
+	}
+}
+
 // TestFeatureMatrixCitesExistingSource is the regression this package exists
 // for: a renamed or deleted package must fail here, not silently turn a matrix
 // row into a claim with no implementation.
 func TestFeatureMatrixCitesExistingSource(t *testing.T) {
 	root := repoRoot(t)
-	const matrix = "docs/plans/oss-feature-completeness-matrix.md"
-	if _, err := os.Stat(filepath.Join(root, matrix)); err != nil {
-		t.Skipf("%s is not present in this checkout: %v", matrix, err)
-	}
-
+	const matrix = "docs/testing/oss-feature-completeness-matrix.md"
 	problems, err := CheckMatrix(root, matrix)
 	if err != nil {
 		t.Fatalf("CheckMatrix: %v", err)
@@ -52,11 +67,7 @@ func TestFeatureMatrixCitesExistingSource(t *testing.T) {
 
 func TestAdminAuditInventoryIsSourceBacked(t *testing.T) {
 	root := repoRoot(t)
-	const inventory = "docs/plans/oss358-admin-action-audit-inventory.md"
-	if _, err := os.Stat(filepath.Join(root, inventory)); err != nil {
-		t.Fatalf("%s is not present in this checkout: %v", inventory, err)
-	}
-
+	const inventory = "docs/testing/oss358-admin-action-audit-inventory.md"
 	problems, err := CheckAuditInventory(root, inventory)
 	if err != nil {
 		t.Fatalf("CheckAuditInventory: %v", err)
@@ -68,7 +79,7 @@ func TestAdminAuditInventoryIsSourceBacked(t *testing.T) {
 
 func TestAdminAuditInventoryMissingFileFailsClosed(t *testing.T) {
 	root := t.TempDir()
-	if _, err := CheckAuditInventory(root, "docs/plans/missing-inventory.md"); err == nil {
+	if _, err := CheckAuditInventory(root, "docs/testing/missing-inventory.md"); err == nil {
 		t.Fatal("CheckAuditInventory accepted a missing inventory file")
 	}
 }

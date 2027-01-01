@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import sys
 
-DEFAULT_MATRIX = Path("docs") / "plans" / "oss-406-acceptance-matrix.md"
+DEFAULT_MATRIX = Path("docs") / "testing" / "oss-406-acceptance-matrix.md"
 # Only the evidence-bearing sections are linted; the refresh log is prose.
 SECTIONS = ("Matrix", "Prioritized recurring-test backlog")
 TOKEN_RE = re.compile(r"`([^`\n]+)`")

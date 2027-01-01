@@ -3,9 +3,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Package docscheck keeps the planning documents honest.
+// Package docscheck checks repository documentation against source.
 //
-// docs/plans/oss-feature-completeness-matrix.md is a source-backed inventory:
+// docs/testing/oss-feature-completeness-matrix.md is a source-backed inventory:
 // every row names the code that is supposed to implement the workflow. Those
 // paths rot silently whenever a package moves, and a stale row then reads as
 // evidence for a feature nobody can find. CheckMatrix resolves every reference
