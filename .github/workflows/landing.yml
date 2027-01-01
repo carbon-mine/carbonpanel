@@ -18,6 +18,7 @@ on:
       - 'website/**'
       - 'docs/stable-backports/**'
       - 'docs/nightly-backports/**'
+      - 'scripts/__init__.py'
       - 'scripts/website/__init__.py'
       - 'scripts/website/docs_backports.py'
       - 'docs/design-system/**'

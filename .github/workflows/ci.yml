@@ -145,6 +145,7 @@ jobs:
       # tools/call against the compiled cmd/carbonpanel-mcp over real stdio,
       # with a disposable owned Connect mock (no live panel or real credential).
       - name: Check the supported MCP smoke launcher
+        shell: bash
         run: python3 scripts/test_mcp_real_binary.py --help | grep -F -- --binary
       - name: stdio conformance against cmd/carbonpanel-mcp
         run: python3 -m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json

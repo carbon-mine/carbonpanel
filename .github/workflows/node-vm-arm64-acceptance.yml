@@ -29,6 +29,7 @@ on:
     paths:
       - '.github/workflows/node-vm-arm64-acceptance.yml'
       - 'scripts/node_vm_arm64_acceptance.py'
+      - 'scripts/__init__.py'
       - 'scripts/node/__init__.py'
       - 'scripts/node/node_vm_arm64_acceptance.py'
       - 'scripts/node/test_node_vm_arm64_acceptance.py'

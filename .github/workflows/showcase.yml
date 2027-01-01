@@ -44,6 +44,7 @@ on:
       - 'scripts/review/entry-state.test.mjs'
       - 'scripts/review/devstack.sh'
       - 'scripts/review/fixtures/**'
+      - 'scripts/__init__.py'
       - 'scripts/review/__init__.py'
       - 'scripts/review/region_coverage.py'
       - 'scripts/showcase_assets.py'
