@@ -6,7 +6,7 @@
   "showcase_ref": "showcase-assets",
   "version_index": "docs/version-index.json",
   "short_description": "Self-hosted Minecraft server and modpack management with Docker.",
-  "mcp_guide_url": "https://github.com/carbon-mine/carbonpanel/blob/main/docs/carbon-panel/src/content/docs/guides/mcp-server.mdx",
+  "mcp_guide_url": "https://github.com/carbon-mine/carbonpanel/blob/main/website/src/content/docs/guides/mcp-server.mdx",
   "sections": [
     "Quick start",
     "Release channels",

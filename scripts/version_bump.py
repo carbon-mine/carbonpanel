@@ -21,10 +21,10 @@ from scripts import version_contract as vc
 from scripts import dockerhub_description as hub_description
 
 ROOT = _ROOT
-BANNER = ROOT / "docs/carbon-panel/src/components/VersionBanner.astro"
+BANNER = ROOT / "website/src/components/VersionBanner.astro"
 BUILDER = ROOT / "scripts/build_website.py"
 PROTO = ROOT / "proto/carbonpanel/v1/auth.proto"
-CHANGELOG = ROOT / "docs/carbon-panel/src/content/docs/changelog.md"
+CHANGELOG = ROOT / "website/src/content/docs/changelog.md"
 # The README and the derived Docker Hub body share one release-channel section.
 # The gate checks its aliases and docs links, never a hardcoded Stable version:
 # a promotion changes the verified identity without invalidating this copy.
@@ -101,7 +101,7 @@ def verify_surfaces(root, contract, index):
     banner = BANNER.read_text(encoding="utf-8")
     if "../generated/version-index.json" not in banner or "data-version-switcher" not in banner:
         errors.append("VersionBanner must render the common switcher from the generated index")
-    switcher_asset = root / "docs/carbon-panel/public/version-switch.js"
+    switcher_asset = root / "website/public/version-switch.js"
     if ("/commit/" not in banner or "onchange=" in banner
             or "data-version-switcher-script" not in banner
             or "version-switch.js" not in banner or not switcher_asset.is_file()):
