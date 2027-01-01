@@ -75,8 +75,10 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
+          # Name the ALSA library so apt does not satisfy QEMU's sound dependency
+          # with liboss4-salsa-asound2, which conflicts with the runner's libasound2.
           sudo apt-get install -y --no-install-recommends \
-            qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage ipxe-qemu
+            qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage ipxe-qemu libasound2t64
           command -v qemu-system-aarch64
           command -v qemu-img
           test -f /usr/share/AAVMF/AAVMF_CODE.fd
