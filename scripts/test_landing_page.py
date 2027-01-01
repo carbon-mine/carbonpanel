@@ -251,6 +251,23 @@ class LandingPageTests(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r"'sha256-[A-Za-z0-9+/]{43}='", source)
                             for source in script_sources[2:]))
 
+    def test_homepage_inline_copy_preserves_spaces_when_astro_trims_line_breaks(self):
+        page = HOMEPAGE.read_text(encoding="utf-8")
+        # Astro trims newlines at tag boundaries. Do not let the source-only
+        # FAQ check mask joined words by turning every tag into a space.
+        paragraphs = re.findall(r"<p\b[^>]*>(.*?)</p>", page, re.S)
+        markup = re.sub(r"(?<=>)\s*\n\s*|\s*\n\s*(?=<)", "", " ".join(paragraphs))
+        words = " ".join(re.sub(r"<[^>]+>", "", markup).split())
+        for phrase in (
+            "MPL-2.0 · Docker-native · Try the server controls", "Choose deep sleep",
+            "or freeze", "under MPL-2.0.", "The Docker Compose guide walks",
+            "the sleep and wake guide for", "the OIDC guide to",
+            "under CC BY-SA 4.0 via OvercastCommunity/CommunityMaps",
+            "MPL-2.0. Read full notice",
+        ):
+            self.assertIn(phrase, words)
+        self.assertEqual(words.count("Reload page · Open documentation"), 3)
+
     def test_narrow_compatibility_label_keeps_word_spacing(self):
         page = HOMEPAGE.read_text(encoding="utf-8")
         label = re.search(
