@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/worldview/native_map.go, internal/worldview/native_end.go, internal/worldview/native_scope.go, internal/worldview/proxy.go, internal/worldview/registry.go, web/src/lib/features/worldview/native-map-loader.ts]
 sources:
   - title: Native terrain format and access
-    resource: ../../docs/world-terrain.md
+    resource: ../../docs/operations/world-terrain.md
   - title: Map observation and authorization
     resource: ../architecture/world-viewing.md
 ---

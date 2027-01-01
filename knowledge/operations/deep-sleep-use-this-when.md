@@ -14,8 +14,8 @@ A server should hibernate or wake, or a sleep-related change is being reviewed.
 
 # Procedure
 
-Follow `docs/runbook-sleep-baseline.md` for the baseline and
-`docs/deep-sleep-tier-b.md` for the tier-B behavior. Do not infer the state
+Follow `docs/operations/runbook-sleep-baseline.md` for the baseline and
+`docs/operations/deep-sleep-tier-b.md` for the tier-B behavior. Do not infer the state
 machine from a single container inspect; read the recorded state.
 
 # Player knock versus intentional stop

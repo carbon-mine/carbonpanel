@@ -17,9 +17,9 @@ code_refs:
   - internal/docscheck/upgrade_safety_test.go
 sources:
   - title: Deployment modes matrix
-    resource: ../../docs/deployment-modes.md
+    resource: ../../docs/deployment/deployment-modes.md
   - title: Panel database restore
-    resource: ../../docs/runbook-panel-db-restore.md
+    resource: ../../docs/operations/runbook-panel-db-restore.md
 ---
 
 # Use this when

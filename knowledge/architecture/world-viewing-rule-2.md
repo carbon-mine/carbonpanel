@@ -11,7 +11,7 @@ sources:
   - title: Installed BlueMap discovery
     resource: ../../docs/adr/0040-bluemap-installed-module-discovery.md
   - title: World View operations
-    resource: ../../docs/world-viewing.md
+    resource: ../../docs/operations/world-viewing.md
 ---
 Managed BlueMap install and private discovery share one node eligibility
 check. It accepts legacy controller aliases and enabled registered nodes

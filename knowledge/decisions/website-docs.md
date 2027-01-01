@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [.github/workflows/landing.yml, .github/workflows/docs.yml, docs/website-source.json, docs/maintained-guides.json, docs/version-index.json, docs/adr/0045-version-contract-and-multi-version-docs.md, docs/adr/0050-maintained-operational-guides.md, scripts/version_contract.py, scripts/maintained_guides.py, scripts/test_maintained_guides.py, scripts/version_bump.py, scripts/openapi_version.py, scripts/test_openapi_version.py, scripts/browser_version_check.py, scripts/test_version_contract.py, internal/rpc/handlers/openapi.go, website, docs/design-system, website/src/components/SocialHead.astro, website/marketing-public/assets, web/src/lib/design-system/tokens.css, scripts/build_website.py, scripts/check_website.py, scripts/generate_social_cards.py, web/homepage-fragments]
 sources:
   - title: Website publishing
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 
 # Parts

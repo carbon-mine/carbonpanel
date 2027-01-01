@@ -7,10 +7,10 @@ owners: [oss-runtime]
 code_refs:
   - internal/hostmount
   - internal/docker/work_temp.go
-  - docs/runbook-windows-wsl2-docker.md
+  - docs/operations/runbook-windows-wsl2-docker.md
 sources:
   - title: Runbook
-    resource: ../../docs/runbook-windows-wsl2-docker.md
+    resource: ../../docs/operations/runbook-windows-wsl2-docker.md
 ---
 
 # Panel on Windows, daemon in WSL2
@@ -37,5 +37,5 @@ sources:
 
 # Read next
 
-- [Runbook](../../docs/runbook-windows-wsl2-docker.md)
+- [Runbook](../../docs/operations/runbook-windows-wsl2-docker.md)
 - [Server data ownership](../architecture/server-data-ownership.md)

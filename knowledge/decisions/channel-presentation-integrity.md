@@ -13,7 +13,7 @@ sources:
   - title: Channel changelog presentation
     resource: channel-changelog-presentation.md
   - title: Website and documentation publication
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 
 # Decision

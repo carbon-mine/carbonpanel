@@ -25,7 +25,7 @@ sources:
 - `controller_storage_root` (and no local directory at the node root path) is
 - pre-creating a controller-visible root and inadvertently testing shared storage.
 - shared and worker adapters. Old workers refuse bulk operations with an upgrade
-- See [limits and recovery](../../docs/storage-streaming.md).
+- See [limits and recovery](../../docs/operations/storage-streaming.md).
 - that UI hint. Staged file publication keeps verified on-node undo files and a
 - `cmd/carbon-storage --mode=accessor` serves the `storageworker` JSON line
 - `nodestorage.NewLocal`. `(*nodestorage.Resolver).ForNode(ctx, node, dataRoot)`

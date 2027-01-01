@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/noderuntime/agent, cmd/carbon-node/run.go, internal/nodeinstall/enrollment.go, internal/nodeinstall/credential.go, internal/rpc/oss377_managed_fixture_test.go]
 sources:
   - title: Connect the managed agent
-    resource: ../../docs/node-installer.md
+    resource: ../../docs/deployment/node-installer.md
   - title: ADR 0019 node control contract
     resource: ../../docs/adr/0019-node-control-contract.md
 ---

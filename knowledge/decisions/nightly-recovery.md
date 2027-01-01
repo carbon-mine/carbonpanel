@@ -11,7 +11,7 @@ code_refs:
   - scripts/test_nightly_recovery.py
 sources:
   - title: Nightly recovery runbook
-    resource: ../../docs/nightly-recovery.md
+    resource: ../../docs/releases/nightly-recovery.md
 ---
 
 # Decision

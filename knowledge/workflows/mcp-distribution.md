@@ -9,7 +9,7 @@ sources:
   - title: Artifact distribution ADR
     resource: ../../docs/adr/0034-mcp-server-distribution.md
   - title: MCP smoke runbook
-    resource: ../../docs/runbook-mcp-smoke.md
+    resource: ../../docs/testing/runbook-mcp-smoke.md
 ---
 # Rule
 

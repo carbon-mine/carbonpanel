@@ -4,7 +4,7 @@ title: "Portable node installer — How to check + Read next"
 description: "go test ./internal/nodeinstall/... and"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/nodeinstall, internal/noderuntime/enroll, cmd/carbon-node-installer, scripts/install-node.sh, scripts/qualify-node-installer-systemd.sh, internal/rpc/enrollment_integration_test.go, docs/node-installer.md]
+code_refs: [internal/nodeinstall, internal/noderuntime/enroll, cmd/carbon-node-installer, scripts/install-node.sh, scripts/qualify-node-installer-systemd.sh, internal/rpc/enrollment_integration_test.go, docs/deployment/node-installer.md]
 sources:
   - title: Parent concept
     resource: node-installer.md
@@ -33,4 +33,4 @@ sources:
 
 - [Node control protocol](node-control-protocol.md)
 - [Deployment modes](../operations/deployment-modes.md)
-- [Portable node installer](../../docs/node-installer.md)
+- [Portable node installer](../../docs/deployment/node-installer.md)

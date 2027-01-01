@@ -9,13 +9,13 @@ sources:
   - title: Continuous integration
     resource: ../../.github/workflows/ci.yml
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
   - title: Release artifact decision
     resource: ../../docs/adr/0010-versioned-release-artifacts.md
   - title: Publication boundary and version domains
     resource: ../../docs/adr/0033-release-tag-and-publication-policy.md
   - title: Retrospective tag classification and product tag migration
-    resource: ../../docs/release-history.md
+    resource: ../../docs/releases/release-history.md
   - title: Disposable real-binary upgrade rehearsal decision
     resource: ../../docs/adr/0044-disposable-upgrade-rehearsal-ci.md
   - title: Verified runtime artifact installation
@@ -26,7 +26,7 @@ Panel publication writes the Carbon Mine GHCR package and the legacy Docker Hub
 repository. The mirror copies approved Docker Hub manifests to the organization
 repository by digest. It preserves existing version tags, checks public release
 manifests for new versions, and verifies aliases against the public version index.
-See [Mirroring published images](../../docs/releases.md#mirroring-published-images).
+See [Mirroring published images](../../docs/releases/README.md#mirroring-published-images).
 Release site qualification keeps exact commit pins valid through the approved
 GitHub repository transfer redirect.
 Nightly digest staging and new published Nightly docs use the organization

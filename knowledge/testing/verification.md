@@ -16,7 +16,7 @@ sources:
 
 `make verify` runs the merge gate checks that work locally; `make verify-fast`
 leaves out the tests. Passing steps print nothing. Neither covers every gate job:
-see [checking a change locally](../../docs/development.md#checking-a-change-locally).
+see [checking a change locally](../../docs/development/README.md#checking-a-change-locally).
 
 # Parts
 

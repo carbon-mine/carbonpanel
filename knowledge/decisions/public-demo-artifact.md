@@ -15,9 +15,9 @@ code_refs:
   - scripts/test_cloudflare_workers_promotion.py
   - scripts/web-demo-build.sh
   - scripts/demo-gate/write-manifest.mjs
-  - docs/public-demo-artifact.md
+  - docs/deployment/public-demo-artifact.md
 sources:
-  - { title: Public demo artifact contract, resource: ../../docs/public-demo-artifact.md }
+  - { title: Public demo artifact contract, resource: ../../docs/deployment/public-demo-artifact.md }
   - { title: ADR 0059, resource: ../../docs/adr/0059-public-demo-nightly-artifact.md }
 ---
 

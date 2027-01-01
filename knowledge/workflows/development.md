@@ -16,7 +16,7 @@ code_refs:
   - web/vite.config.ts
 sources:
   - title: Development commands
-    resource: ../../docs/development.md
+    resource: ../../docs/development/README.md
 ---
 
 # Procedure

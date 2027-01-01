@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldstore, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/qualify_packaged_panel_restore.py, .github/workflows/panel-restore-qualification.yml, docker-compose.yml, web/src/lib/components/server-backups.svelte]
 sources:
   - title: Streaming limits and recovery
-    resource: ../../docs/storage-streaming.md
+    resource: ../../docs/operations/storage-streaming.md
   - title: Console restore and delete confirmation prompts (source assertions)
     resource: ../../web/src/lib/utils/a11y-audit.test.ts
   - title: Snapshot checksum, rollback exclusion and age-based retention tests
@@ -26,7 +26,7 @@ sources:
 - Scheduled backup archives, snapshot create/restore, and scheduled modpack
 - Panel database snapshots and the offline restore command are specified in
 - A backup is not complete until it can be restored. Test the restore path. It is recorded as verified stopped only when the server was down; one of a server that is up, or may be, and was not flushed is crash-consistent. `stop_for_backup` reads the container and leaves alone a paused server, one marked as failed that Docker still tries to start, and one in an unknown state.
-- `docs/runbook-panel-db-restore.md`.
+- `docs/operations/runbook-panel-db-restore.md`.
 - Dispatch the Packaged Panel database restore workflow with the exact release
   build run and product commit. It uses the staged Linux archive to verify daily
   snapshot restore, retained pre-restore state, and authenticated inventory after

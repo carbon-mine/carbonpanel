@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [web/homepage-fragments, web/src/lib/components/fragments, website/src/pages/index.astro, scripts/build_website.py]
 sources:
   - title: Website publishing and fragment build
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 
 The homepage hero links to the full browser-local demo at

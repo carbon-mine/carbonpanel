@@ -9,7 +9,7 @@ sources:
   - title: Parent concept
     resource: mcp-server.md
   - title: MCP artifact smoke runbook
-    resource: ../../docs/runbook-mcp-smoke.md
+    resource: ../../docs/testing/runbook-mcp-smoke.md
 ---
 The nine formerly PENDING operations are now mounted by production
 `NewServer` / `registerCombinedTools` and carry executable `tools/call`

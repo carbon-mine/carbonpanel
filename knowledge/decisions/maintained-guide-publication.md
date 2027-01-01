@@ -13,7 +13,7 @@ sources:
   - title: Parent concept
     resource: website-docs.md
   - title: Runbook
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 # Decision
 
@@ -55,4 +55,4 @@ sources:
   from an earlier commit: once that artifact has expired it is refused before
   any rebuild and blocks the run.
 - See [Website and documentation publication](website-docs-decision.md) and the
-  [website publishing runbook](../../docs/website-publishing.md).
+  [website publishing runbook](../../docs/deployment/website-publishing.md).

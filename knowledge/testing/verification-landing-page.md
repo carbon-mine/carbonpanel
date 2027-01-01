@@ -16,7 +16,7 @@ python3 scripts/check_brand_assets.py
 ```
 
 These check the homepage and distributed brand assets. For the combined Astro
-site, follow [Build and verify](../../docs/website-publishing.md#build-and-verify).
+site, follow [Build and verify](../../docs/deployment/website-publishing.md#build-and-verify).
 
 # Proto
 

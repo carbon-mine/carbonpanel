@@ -11,7 +11,7 @@ code_refs:
   - proto/carbonpanel/v1
 sources:
   - title: Server portability archive format
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
   - title: Server portability
     resource: https://carbonpanel.atlassian.net/browse/OSS-422
 ---

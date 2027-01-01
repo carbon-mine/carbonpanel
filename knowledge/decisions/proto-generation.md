@@ -13,7 +13,7 @@ code_refs:
   - scripts/check-toolchain-policy.mjs
 sources:
   - title: Development and generation commands
-    resource: ../../docs/development.md
+    resource: ../../docs/development/README.md
 ---
 
 # Choice

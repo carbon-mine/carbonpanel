@@ -10,7 +10,7 @@ code_refs:
   - internal/docscheck
 sources:
   - title: OSS-358 inventory
-    resource: ../../docs/plans/oss358-admin-action-audit-inventory.md
+    resource: ../../docs/testing/oss358-admin-action-audit-inventory.md
   - title: Security audit events
     resource: ../../docs/adr/0032-security-audit-events.md
 ---

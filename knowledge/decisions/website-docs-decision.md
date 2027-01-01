@@ -13,12 +13,12 @@ sources:
 - `website/` builds marketing pages and Starlight in one Astro invocation.
   Stage each pin under its own route prefix. Read its original content and
   public assets from that commit's layout, preserving historical backport paths.
-- Validation does not publish. Manual site-only deployment requires
-  `workflow_dispatch` with `deploy=true`, exact-commit main-CI verification
-  and a trusted `refs/heads/main` ref. Build and indexing jobs stay read-only;
-  `pages: write` and `id-token: write` belong only to the deploy job. IndexNow
-  submits changes only after successful deployment with a verified prior
-  deployment. See [release operations](../workflows/release.md).
+- Validation does not publish. Manual site-only deployment requires `workflow_dispatch`
+  with `deploy=true` on trusted `refs/heads/main` and exact-commit main CI.
+  Build and indexing stay read-only; only deploy gets `pages: write` and `id-token: write`.
+  After a successful Pages deployment, the workflow may submit mapped URLs to IndexNow
+  (ten-minute cooldown). The diff starts at the previous successful deployment SHA,
+  not necessarily the source of rollback content. See [release operations](../workflows/release.md).
 - Website CI pins the same Bun version as the frontend CI so frozen installs
   can read the application's checked-in lockfile format.
 - The source-build guide installs frontend dependencies with the frozen lockfile
@@ -32,7 +32,7 @@ sources:
   changing product pins, aliases or schema (ADR 0050).
 - Maintained operational guides publish automatically on trusted main CI; see
   [maintained guide publication](maintained-guide-publication.md) and the
-  [website publishing runbook](../../docs/website-publishing.md).
+  [website publishing runbook](../../docs/deployment/website-publishing.md).
 - `docs/website-source.json` is the single build contract; channel and
   availability are derived from the classified catalog
   `docs/release-history.json`, never from a `v` prefix. The generated

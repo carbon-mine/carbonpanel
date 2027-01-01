@@ -18,7 +18,7 @@ code_refs:
   - .github/workflows/docs-only-publish.yml
 sources:
   - title: Website and documentation publication
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
   - title: Maintained operational guides (ADR 0050)
     resource: ../../docs/adr/0050-maintained-operational-guides.md
 ---

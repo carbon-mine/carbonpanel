@@ -16,7 +16,7 @@ Every frontend or CLI call goes through a service defined in
 Existing product HTTP consumers migrate incrementally through shared behavior
 and tested compatibility adapters. [ADR 0012](../../docs/adr/0012-product-transports.md)
 defines the minimum deprecation window and explicit content/integration HTTP
-exceptions; [the inventory](../../docs/product-transports.md) identifies active
+exceptions; [the inventory](../../docs/development/product-transports.md) identifies active
 families. The rule describes the destination contract, not permission to remove
 live REST consumers without a migration.
 Node read responses are redacted: `dbNodeToProto` leaves `tls_ca_cert`,

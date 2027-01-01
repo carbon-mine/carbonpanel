@@ -7,10 +7,10 @@ owners: [oss-runtime]
 code_refs:
   - cmd/geyser
   - internal/module/builtin_templates.go
-  - docs/deployment-modes.md
+  - docs/deployment/deployment-modes.md
 sources:
   - title: Deployment modes
-    resource: ../../docs/deployment-modes.md
+    resource: ../../docs/deployment/deployment-modes.md
 ---
 
 # Choice

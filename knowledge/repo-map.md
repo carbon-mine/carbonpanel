@@ -1,7 +1,7 @@
 ---
 type: Overview
 title: Repository map
-description: Top-level directories and the subsystem each one owns.
+description: Top-level directory owners and locations for operations runbooks, acceptance matrices and publication data.
 status: stable
 owners: [oss-runtime]
 code_refs: [.agents, cmd, internal, pkg, proto, web, website, docs, docker, scripts, oidc, packaging]
@@ -30,7 +30,7 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `proto/carbonpanel/v1` | Connect-RPC contracts |
 | `web` | SvelteKit console, Go embed package, standalone demo profile and marketing homepage fragments |
 | `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
-| `docs` | Website pins, backports, design system, ADRs, audits, testing notes, plans, research and runbooks |
+| `docs` | [Documentation map](../docs/README.md), design system and backports. Use `operations/` for runbooks, `deployment/` for installation and publishing, `development/` and `releases/` for contributor workflows, `testing/` for acceptance matrices and action inventories |
 | `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
 | `scripts/review/fixtures` | Reusable qualification fixtures, including the disposable rootless Docker rehearsal |
 | `packaging` | Reproducible deployment artifacts (node VM QCOW2/cloud-init build definitions) |
@@ -47,10 +47,10 @@ Internal packages must have a runtime caller or an explicitly supported tool
 or test seam. Keep unimplemented feature requirements in Jira; an uncalled
 placeholder that returns synthetic credentials is not a provisioned capability.
 
-Documentation ownership is mapped in [docs/README.md](../docs/README.md):
-Starlight holds user guides, runbooks hold operations, ADRs hold accepted design,
-and knowledge holds concise governing concepts. Jira owns current work and
-status. Dated plans and research retain their recorded scope; handoff prompts,
+Keep the release catalog (`release-history.json`), website pins (`website-source.json`)
+and `maintained-guides.json` at the `docs/` root. Starlight holds user guides,
+ADRs hold accepted design and knowledge holds governing concepts. Jira owns current work and status.
+Dated plans, audits and research retain their recorded scope; handoff prompts,
 checkout ledgers and workstation configuration are not durable project context.
 
 # Read next
