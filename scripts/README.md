@@ -21,7 +21,7 @@ must use the scripts and layout at its own revision.
 | Area | Entry points | Purpose |
 | --- | --- | --- |
 | Development | [dev.sh](dev.sh), [dev.ps1](dev.ps1), [dev.ts](dev.ts) | Start the development processes through Bun. |
-| Development | [Update-CarbonPanelDev.ps1](Update-CarbonPanelDev.ps1) | Update a Windows development checkout. |
+| Development | [Update-CarbonPanelDev.ps1](Update-CarbonPanelDev.ps1) | Preview a nightly update to the existing local WSL Compose installation. Dry-run by default; `-Apply` backs up its database and recreates the scoped service. |
 | CI | [verify.sh](verify.sh), [check-toolchain-policy.mjs](check-toolchain-policy.mjs) (Bun), [test-ignore-policies.py](test-ignore-policies.py) | Local gates, toolchain pins and ignore policies. |
 | CI | [check_rulesets.py](check_rulesets.py), [check_acceptance_matrix.py](check_acceptance_matrix.py) | Check repository rules and evidence paths. |
 | Build | [go_mod_download.py](go_mod_download.py), [proto-generate.mjs](proto-generate.mjs) (Bun), [generate-docs-service-catalog.mjs](generate-docs-service-catalog.mjs) | Module downloads, clients and service metadata. |
@@ -42,7 +42,7 @@ that alter data, deploy services or publish artifacts.
 | Node | [install-node.sh](install-node.sh), [build-runtime-installer.sh](build-runtime-installer.sh), [build-runtime-lxc.sh](build-runtime-lxc.sh), [build-runtime-qcow2.sh](build-runtime-qcow2.sh) | Install a node or prepare distribution artifacts. |
 | Versions | [version_contract.py](version_contract.py), [version_bump.py](version_bump.py), [openapi_version.py](openapi_version.py) | Shared version and schema contracts. |
 | Node | [node_vm_arm64_acceptance.py](node_vm_arm64_acceptance.py), [node_vm_boot_qual.py](node_vm_boot_qual.py), [node_vm_build.py](node_vm_build.py), [node_vm_integrity.py](node_vm_integrity.py), [node_vm_upgrade.py](node_vm_upgrade.py), [node_vm_verify_image.py](node_vm_verify_image.py) | Arm64 workflow orchestration and VM qualification tools. |
-| Panel | [proxmox_controller_ct.py](proxmox_controller_ct.py), [ct_release_draft_gate.py](ct_release_draft_gate.py), [qualify_packaged_panel_restore.py](qualify_packaged_panel_restore.py), [qualify_panel_systemd.py](qualify_panel_systemd.py) | Controller distribution checks. |
+| Panel | [proxmox_controller_ct.py](proxmox_controller_ct.py), [ct_release_draft_gate.py](ct_release_draft_gate.py), [qualify_packaged_panel_restore.py](qualify_packaged_panel_restore.py), [qualify_panel_systemd.py](qualify_panel_systemd.py) | Controller distribution checks. Invoke the qualification tools as `python3 -m scripts.qualify_packaged_panel_restore` and `python3 -m scripts.qualify_panel_systemd`. |
 | Artifacts | [runtime_artifacts.py](runtime_artifacts.py) | Runtime artifact checks. |
 | Website | [build_website.py](build_website.py), [check_website.py](check_website.py), [check_website_headers.py](check_website_headers.py), [browser_version_check.py](browser_version_check.py) | Build and validate routes, headers and browser behavior. |
 | Website | [changelog_page.py](changelog_page.py), [changelog_browser_check.py](changelog_browser_check.py), [wait_pages_artifact.py](wait_pages_artifact.py) | Changelog and Pages checks. |
