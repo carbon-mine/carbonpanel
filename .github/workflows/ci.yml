@@ -373,25 +373,9 @@ jobs:
         run: python3 scripts/go_mod_download.py
 
       - name: Run race detector
-        if: github.event_name != 'pull_request'
         env:
           RACE_LANE: ${{ matrix.lane }}
         run: python3 scripts/race_ci.py "$RACE_LANE"
-
-      - name: Measure existing PR race lanes
-        if: github.event_name == 'pull_request'
-        env:
-          RACE_LANE: ${{ matrix.lane }}
-        run: python3 scripts/race_ci.py "$RACE_LANE" --timings "$RUNNER_TEMP/race-$RACE_LANE.json"
-
-      - name: Save race timings without raw logs
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: race-${{ matrix.lane }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/race-${{ matrix.lane }}.json
-          if-no-files-found: error
-          retention-days: 7
 
   lint-proto:
     name: Proto Lint

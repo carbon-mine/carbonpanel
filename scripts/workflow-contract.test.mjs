@@ -668,9 +668,7 @@ test('PR race lanes share one aggregate dependency and main keeps the full lane'
   const gate = jobSection(source, 'merge-queue-gate');
   assert.match(race, /fail-fast: false/);
   assert.match(race, /fromJSON\(github\.event_name == 'pull_request' && '\["packages","services-1","services-2"\]' \|\| '\["full"\]'\)/);
-  assert.match(race, /Run race detector\n +if: github.event_name != 'pull_request'\n +env:\n +RACE_LANE: .*\n +run: python3 scripts\/race_ci\.py "\$RACE_LANE"$/m);
-  assert.match(race, /Measure existing PR race lanes\n +if: github.event_name == 'pull_request'\n +env:\n +RACE_LANE: .*\n +run: python3 scripts\/race_ci\.py "\$RACE_LANE" --timings "\$RUNNER_TEMP\/race-\$RACE_LANE.json"$/m);
-  assert.ok(race.includes('path: ${{ runner.temp }}/race-${{ matrix.lane }}.json'));
+  assert.match(race, /run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
   assert.match(gate, /^      - test-race$/m);
 });
 
