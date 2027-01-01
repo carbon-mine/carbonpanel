@@ -423,7 +423,7 @@ class HistoricalVersionReplacementTests(unittest.TestCase):
                         ["agrees_with_trusted_source"])
         self.assertEqual(report["consumer_dependencies"]["proxmox_controller_ct"]
                          ["version"], self.ct_manifest["controller"]["version"])
-        self.assertIn("docs/releases.md", report["rollback_references"])
+        self.assertIn("docs/releases/README.md", report["rollback_references"])
         if not self.ct_manifest.get("approved_pin"):
             self.assertIn("packaging/proxmox-controller-ct/manifest.json", report["rollback_references"])
         self.assertIn("CHANGELOG.md", report["public_timeline_references"])

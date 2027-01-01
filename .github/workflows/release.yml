@@ -14,7 +14,7 @@ name: Carbon Panel Release
 on:
   push:
     # Staging-only trigger. Inherited v* tags are NOT panel release candidates;
-    # see the comment above, docs/release-history.md and publication_allowed().
+    # see the comment above, docs/releases/release-history.md and publication_allowed().
     tags: ['carbonpanel-v*']
   pull_request:
     paths:
@@ -34,9 +34,9 @@ on:
       - 'cmd/carbon-storage/main.go'
       - 'docker/Dockerfile.release'
       - 'docker/Dockerfile.carbon-panel'
-      - 'docs/release-bundle.md'
-      - 'docs/releases.md'
-      - 'docs/release-history.md'
+      - 'docs/releases/release-bundle.md'
+      - 'docs/releases/README.md'
+      - 'docs/releases/release-history.md'
       - 'docs/release-history.json'
   workflow_dispatch:
     inputs:
@@ -507,7 +507,7 @@ jobs:
       packages: write
       actions: read
     # One canonical destination per registry; kept in sync with scripts/release.py
-    # and docs/releases.md. No credential value is ever stored here.
+    # and docs/releases/README.md. No credential value is ever stored here.
     env:
       DOCKER_HUB_IMAGE: atharvnaphade/carbonpanel
       GHCR_IMAGE: ghcr.io/${{ github.repository }}

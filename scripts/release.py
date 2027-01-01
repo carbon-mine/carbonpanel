@@ -75,7 +75,7 @@ RESERVED_PRERELEASE = frozenset(
 # filenames. The Git tag carries the `carbonpanel-v` prefix; the user-facing
 # SemVer and the immutable image tag are MAJOR.MINOR.PATCH with the same
 # optional alpha/beta/rc suffix. Keep both fields instead of guessing one from
-# the other. See docs/releases.md, docs/release-history.md and ADR 0033.
+# the other. See docs/releases/README.md, docs/releases/release-history.md and ADR 0033.
 PRODUCT_PREFIX = "carbonpanel-v"
 PRODUCT_PRERELEASE = frozenset({"alpha", "beta", "rc"})
 PRODUCT_TAG = re.compile(
@@ -85,7 +85,7 @@ PRODUCT_TAG = re.compile(
 # The only verified historical stable release in athNdev/carbonpanel. It is
 # recognised for monotonic promotion and rollback, never republished or
 # retargeted. The next planned stable is the major upgrade 2.0.1 (see UPGRADE NOTES in
-# docs/releases.md): three intentional operator changes break an unchanged
+# docs/releases/README.md): three intentional operator changes break an unchanged
 # v1.0.40 config, so a compatible MINOR would be dishonest. The 1.0 alias stays
 # at 1.0.40 today; a future 1.0.x maintenance patch is not permanently banned
 # and may move that alias only through the normal explicit promotion path.
@@ -771,10 +771,23 @@ def verified_previous_release_tag(releases_json=None):
         return None
 
 
-def migration_guide_notes(repository, git_tag):
+def release_doc_paths(commit):
+    """Select links from the tag target, which can predate the release guide move."""
+    current = ("docs/releases/README.md", "docs/releases/release-history.md")
+    legacy = ("docs/releases.md", "docs/release-history.md")
+    if not valid_commit(commit):
+        raise ValueError("Expected a full commit SHA for release documentation")
+    paths = set(run("git", "ls-tree", "-r", "--name-only", commit, "--", *current, *legacy).splitlines())
+    for layout in (current, legacy):
+        if paths == set(layout):
+            return layout
+    raise ValueError("Missing or ambiguous release documentation at the target commit")
+
+
+def migration_guide_notes(guide_url, history_url):
     """User-facing UPGRADE NOTES block for the first MAJOR product stable."""
-    guide = f"https://github.com/{repository}/blob/{git_tag}/docs/releases.md#upgrade-notes-from-v1040"
-    history = f"https://github.com/{repository}/blob/{git_tag}/docs/release-history.md#upgrade-notes--read-before-upgrading-from-v1040"
+    guide = f"{guide_url}#upgrade-notes-from-v1040"
+    history = f"{history_url}#upgrade-notes--read-before-upgrading-from-v1040"
     return (
         "## UPGRADE NOTES — read before upgrading from v1.0.40\n\n"
         f"**User-facing migration guide: {guide}** (full provenance and evidence: {history}).\n\n"
@@ -1413,7 +1426,7 @@ def package(args):
             members.append((name, binary.read_bytes(), 0o755))
     for name in ("config.example.yaml", "LICENSE", "LICENSE.MPL-2.0"):
         members.append((name, (ROOT / name).read_bytes(), 0o644))
-    members.append(("README.md", (ROOT / "docs/release-bundle.md").read_bytes(), 0o644))
+    members.append(("README.md", (ROOT / "docs/releases/release-bundle.md").read_bytes(), 0o644))
     members.append(("BUILD-INFO.json", (json.dumps(info, indent=2) + "\n").encode(), 0o644))
     destination = output / archive_name(tag, *target)
     write_archive(destination, members, epoch)
@@ -2286,6 +2299,7 @@ def publish(args):
                 raise
         print(json.dumps({"git_tag": git_tag, "published": True, "reason": reason}))
         return
+    guide_path, history_path = release_doc_paths(args.commit)
     if not run("git", "tag", "--list", git_tag):
         github("api", "repos/{owner}/{repo}/git/refs", "-f", f"ref=refs/tags/{git_tag}", "-f", f"sha={args.commit}")
     # GitHub latest uses the same product-only verified stable ordering as the
@@ -2303,14 +2317,16 @@ def publish(args):
     repository = os.environ.get("GITHUB_REPOSITORY") or github("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
     channel = "This is an alpha/prerelease build for early testing.\n\n" if "-alpha." in tag else (
         "This is a prerelease build.\n\n" if "-" in tag else "")
-    upgrade = (migration_guide_notes(repository, git_tag)
+    source = f"https://github.com/{repository}/blob/{git_tag}"
+    guide_url = f"{source}/{guide_path}"
+    upgrade = (migration_guide_notes(guide_url, f"{source}/{history_path}")
                if previous_tag == "v1.0.40" and product and not product["prerelease"]
                and int(product["semver"].split(".")[0]) == 2 else "")
     docker_hub = f"- Docker Hub Stable channel: `{manifest['image']}`\n" if manifest["image"] != manifest["github_image"] else ""
     body = (f"{channel}{upgrade}## Downloads\n\nChoose the archive for your operating system and CPU. Each includes the panel with its web UI, the storage helper, configuration example and licenses.\n\n"
             f"Verify downloads against **checksums.txt**. **release-manifest.json** records the exact source commit and Docker image digest. Back up your database and configuration before upgrading; preserve server worlds and existing data.\n\n"
             f"Container images (Linux amd64 and arm64):\n\n{docker_hub}- GitHub Packages: `{manifest['github_image']}`\n\n"
-            f"[Installation and verification](https://github.com/{repository}/blob/{git_tag}/docs/releases.md)\n\n" + generated["body"])
+            f"[Installation and verification]({guide_url})\n\n" + generated["body"])
     with tempfile.TemporaryDirectory(prefix="carbon-release-notes-") as temporary:
         notes = Path(temporary) / "notes.md"
         notes.write_text(body, encoding="utf-8")
@@ -2343,7 +2359,7 @@ def publish(args):
 # schema_version 3 contract plus exact site build (docs). Every move is
 # digest-anchored and bound to the previously verified digest so a retry or a
 # partial failure can converge or roll back without ever overwriting an
-# immutable version tag. See ADR 0052 and docs/releases.md.
+# immutable version tag. See ADR 0052 and docs/releases/README.md.
 
 CHANNEL_CONTRACT_SCHEMA = 3
 CHANNEL_NAMES = ("stable", "nightly")

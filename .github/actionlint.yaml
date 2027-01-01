@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Read by the actionlint job in .github/workflows/toolchain-policy.yml.
-# See "Checking the workflow files" in docs/development.md.
+# See "Checking the workflow files" in docs/development/README.md.
 self-hosted-runner:
   # Blacksmith runner label used for performance-sensitive CI jobs when enabled.
   labels:

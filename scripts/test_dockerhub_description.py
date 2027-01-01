@@ -139,7 +139,7 @@ class DockerHubDescriptionTests(unittest.TestCase):
             self.assertIn("[MCP guide](https://github.com/carbon-mine/carbonpanel/blob/main/"
                           "website/src/content/docs/guides/mcp-server.mdx)", body)
             self.assertIn("https://hub.docker.com/r/carbonmine/carbon-panel", body)
-            self.assertIn("https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases.md", body)
+            self.assertIn("https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases/README.md", body)
             self.assertIn("## Release channels", body)
             self.assertIn("`:stable` and `:latest` follow tested releases", body)
             self.assertIn("`:nightly` follows qualified main builds", body)
@@ -210,7 +210,7 @@ class DockerHubDescriptionTests(unittest.TestCase):
 
     def test_relative_links_become_absolute_and_images_use_raw_host(self):
         text = """\
-[docs](docs/releases.md#upgrade)
+[docs](docs/releases/README.md#upgrade)
 ![shot](assets/shot.png)
 [license](./LICENSE.MPL-2.0)
 [external](https://example.org/a)
@@ -220,7 +220,7 @@ class DockerHubDescriptionTests(unittest.TestCase):
 ```
 """
         result = description.absolute_links(text, "carbon-mine/carbonpanel", "main")
-        self.assertIn("[docs](https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases.md#upgrade)", result)
+        self.assertIn("[docs](https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases/README.md#upgrade)", result)
         self.assertIn("![shot](https://raw.githubusercontent.com/carbon-mine/carbonpanel/main/assets/shot.png)", result)
         self.assertIn("[license](https://github.com/carbon-mine/carbonpanel/blob/main/LICENSE.MPL-2.0)", result)
         self.assertIn("[external](https://example.org/a)", result)

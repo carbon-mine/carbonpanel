@@ -30,7 +30,7 @@ on:
   # main CI, and verifies the staged image digest. It never writes latest,
   # a stable minor tag, edge, a release record or any MCP/runtime/module image.
   # Automatic schedule/workflow_run writes are gated by the same explicit
-  # repository opt-in NIGHTLY_SCHEDULE_PUBLISH (see releases.md); when unset the
+  # repository opt-in NIGHTLY_SCHEDULE_PUBLISH (see docs/releases/README.md); when unset the
   # run verifies only. 18:00 UTC is 04:00 AEST / 05:00 AEDT, ahead of the 06:30
   # Sydney local updater.
   schedule:
@@ -84,7 +84,7 @@ on:
         type: string
         default: ''
       recovery:
-        description: 'OSS-413 split Nightly recovery phase (see docs/nightly-recovery.md)'
+        description: 'OSS-413 split Nightly recovery phase (see docs/releases/nightly-recovery.md)'
         type: choice
         default: 'off'
         options: ['off', prepare, stage, hub, docs, commit, restore-hub, restore-docs, inspect]

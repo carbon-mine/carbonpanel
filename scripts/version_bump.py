@@ -5,7 +5,7 @@
 One command derives or validates EVERY affected surface on the SAME commit.
 It never creates a Git tag, publishes a release, writes a registry or marks a
 candidate published. Registry/Pages/GitHub have no atomic cross-provider
-transaction; see docs/website-publishing.md for the deterministic retry order.
+transaction; see docs/deployment/website-publishing.md for the deterministic retry order.
 """
 import argparse
 import copy
