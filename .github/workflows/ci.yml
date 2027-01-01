@@ -66,6 +66,7 @@ jobs:
       - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
+      - run: python3 -m unittest scripts.test_node_vm_boot_qual scripts.test_node_vm_gpt
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
       - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
 
@@ -143,6 +144,8 @@ jobs:
       # Reuses the existing harness: PUBLIC tools/list + a read-only
       # tools/call against the compiled cmd/carbonpanel-mcp over real stdio,
       # with a disposable owned Connect mock (no live panel or real credential).
+      - name: Check the supported MCP smoke launcher
+        run: python3 scripts/test_mcp_real_binary.py --help
       - name: stdio conformance against cmd/carbonpanel-mcp
         run: python3 -m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json
 

@@ -16,6 +16,7 @@ code_refs:
   - scripts/ci/race_ci.py
   - scripts/ci/test_race_ci.py
   - scripts/workflow-contract.test.mjs
+  - scripts/ci/python-discovery.test.mjs
 sources:
   - title: GitHub required status check behavior
     resource: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
@@ -28,6 +29,9 @@ sources:
 - Run the toolchain workflow on generated console client changes in PRs
   and main pushes. Move both filters with the client tree so its path
   assertions run even when a move changes no workflow files.
+- Register Python suites under scripts with an explicit workflow run command.
+  The toolchain check compares tracked test paths to commands, not path filters.
+  Compare test IDs and selected jobs separately when moving a family.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Skip PR-only Go race and Windows checks for presentation changes only when
