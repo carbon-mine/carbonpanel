@@ -33,10 +33,10 @@ must use the scripts and layout at its own revision.
 | Area | Entry points | Purpose |
 | --- | --- | --- |
 | Windows | [windows-verification-evidence.ps1](windows-verification-evidence.ps1), [test-windows-verification-evidence.ps1](test-windows-verification-evidence.ps1) | Dot-source the first file in PowerShell; see [Windows evidence](../docs/testing/windows-verification.md) for collection and policy tests. |
-| Windows | [windows-clean-profile-ci.ps1](windows-clean-profile-ci.ps1), [test-windows-clean-profile-ci.ps1](test-windows-clean-profile-ci.ps1), [test-update-carbonpaneldev.ps1](test-update-carbonpaneldev.ps1) | Clean-profile CI and updater fixtures. |
+| Windows | [windows-clean-profile-ci.ps1](windows-clean-profile-ci.ps1), [test-windows-clean-profile-ci.ps1](test-windows-clean-profile-ci.ps1), [test-update-carbonpaneldev.ps1](test-update-carbonpaneldev.ps1) | The first is [workflow-only](../.github/workflows/windows-clean-profile.yml) on an opted-in disposable GitHub-hosted Windows runner. The other two are test fixtures. |
 | Node | [test_node_installer_fixture.py](test_node_installer_fixture.py), [qualify-node-installer-systemd.sh](qualify-node-installer-systemd.sh) | Offline installer checks; the second requires an owned, disposable [Linux systemd environment](../docs/deployment/node-installer.md#linux-systemd-qualification-fixture). |
 | Console | [dev.test.ts](dev.test.ts), [web-build-selector.test.mjs](web-build-selector.test.mjs) | Run with `bun test` and `node --test`, respectively. |
-| Review | [a11y](manual-review/e2e/a11y-check.mjs), [changelog](manual-review/e2e/changelog-switcher-dom.mjs), [worldview](manual-review/e2e/worldview-five-state-matrix.mjs) | Browser fixtures; use the [manual review setup](manual-review/README.md). |
+| Review | [a11y](manual-review/e2e/a11y-check.mjs), [changelog](manual-review/e2e/changelog-switcher-dom.mjs), [worldview](manual-review/e2e/worldview-five-state-matrix.mjs) | Use the [CI production build and browser setup](../.github/workflows/ci.yml) for accessibility and World View. Run the changelog helper through its [Python driver after building the site](../docs/deployment/website-publishing.md#build-and-verify). |
 
 ## Distribution and operations
 
