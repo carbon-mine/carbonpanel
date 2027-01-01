@@ -165,7 +165,7 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
-          if Path("scripts/releases").is_dir():
+          if any(Path("scripts/releases").glob("*.py")):
               from scripts.releases.registry_mirror import lookup
           else:  # Resolve against the pinned main checkout.
               from scripts.registry_mirror import lookup

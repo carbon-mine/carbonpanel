@@ -3471,15 +3471,16 @@ def release_source(path):
     """Read a flat target or a known launcher and its sibling package as data."""
     launcher = Path(path)
     package = launcher.parent / "releases"
-    if launcher.is_symlink() or not launcher.is_file():
+    if launcher.is_symlink() or not launcher.is_file() or package.is_symlink():
         return ""
     text = launcher.read_text(encoding="utf-8")
-    if not package.exists():
+    # A checkout of a flat revision can leave an ignored __pycache__ behind.
+    if not package.exists() or (package.is_dir() and not any(package.glob("*.py"))):
         return text
     # A mixed tree must not qualify an old entry point with a newer gate (or
     # vice versa). Never follow an import or path supplied by the candidate.
     implementation = package / "release.py"
-    if (package.is_symlink() or not package.is_dir()
+    if (not package.is_dir()
             or text != (ROOT / "scripts/release.py").read_text(encoding="utf-8")
             or any(p.is_symlink() or not p.is_file() for p in (
                 launcher.parent / "__init__.py", package / "__init__.py", implementation))):

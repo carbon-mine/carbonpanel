@@ -3440,8 +3440,13 @@ class ChannelTransactionTests(unittest.TestCase):
             flat = 'raise RuntimeError("candidate imported")\n' + json.dumps(release.REQUIRED_GATE_COMMANDS)
             launcher.write_text(flat, encoding="utf-8")
             self.assertEqual(release.verify_gate_script(launcher), (True, []))
-            package.mkdir()
+            # Checking out a pre-package tag may leave ignored bytecode behind.
+            cache = package / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "release.cpython-312.pyc").touch()
+            self.assertEqual(release.verify_gate_script(launcher), (True, []))
             implementation.write_text(flat, encoding="utf-8")
+            self.assertFalse(release.verify_gate_script(launcher)[0], "partial package")
             for marker in (scripts / "__init__.py", package / "__init__.py"):
                 marker.touch()
             self.assertFalse(release.verify_gate_script(launcher)[0], "mixed layout")

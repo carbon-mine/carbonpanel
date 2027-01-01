@@ -651,6 +651,19 @@ def ct_source_errors(root, manifest, index):
     return errors
 
 
+def _rollback_references(root):
+    packaged = any((Path(root) / "scripts/releases").glob("*.py"))
+    rollback_references = {}
+    for relative in ROLLBACK_REFERENCE_FILES:
+        if packaged and relative.startswith("scripts/"):
+            relative = "scripts/releases/" + Path(relative).name
+        text = _read(root, relative)
+        matches = [line.strip() for line in text.splitlines() if "1.0.40" in line]
+        if matches:
+            rollback_references[relative] = matches
+    return rollback_references
+
+
 def audit(root=ROOT):
     """Return read-only audit evidence for the orchestrator."""
     root = Path(root)
@@ -682,14 +695,7 @@ def audit(root=ROOT):
                 published_timeline.setdefault(relative, {}).setdefault(
                     "proposed:" + label, []).append("already referenced")
 
-    rollback_references = {}
-    for relative in ROLLBACK_REFERENCE_FILES:
-        if relative.startswith("scripts/") and (Path(root) / "scripts/releases").is_dir():
-            relative = "scripts/releases/" + Path(relative).name
-        text = _read(root, relative)
-        matches = [line.strip() for line in text.splitlines() if "1.0.40" in line]
-        if matches:
-            rollback_references[relative] = matches
+    rollback_references = _rollback_references(root)
 
     changelog_source = json.loads(_read(root, CHANGELOG_SOURCE_PATH))
     notes = sorted(changelog_source.get("release_notes", {}))

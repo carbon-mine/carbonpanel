@@ -125,7 +125,7 @@ jobs:
       - name: Check release tooling
         # These tests belong to the requested revision, not the dispatch SHA.
         run: |
-          if [[ -d scripts/releases ]]; then
+          if compgen -G 'scripts/releases/*.py' > /dev/null; then
             python3 -m unittest scripts.releases.test_release scripts.test_openapi_version scripts.releases.test_stable_recovery
           else
             python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery
@@ -668,7 +668,7 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
-          if Path("scripts/releases").is_dir():
+          if any(Path("scripts/releases").glob("*.py")):
               from scripts.releases import release
           else:  # A staged revision can predate the package.
               from scripts import release

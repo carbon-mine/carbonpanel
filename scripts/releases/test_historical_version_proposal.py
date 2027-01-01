@@ -47,6 +47,25 @@ def all_tags(base=None):
         ROOT, name, base, proposal, catalog) for name in names}
 
 
+class RollbackReferenceTests(unittest.TestCase):
+    def test_cache_only_checkout_uses_flat_sources_but_partial_package_refuses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in proposal_tool.ROLLBACK_REFERENCE_FILES:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("legacy 1.0.40", encoding="utf-8")
+            package = root / "scripts/releases"
+            cache = package / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "release.cpython-312.pyc").touch()
+            self.assertEqual(proposal_tool._rollback_references(root)["scripts/release.py"],
+                             ["legacy 1.0.40"])
+            (package / "__init__.py").touch()
+            with self.assertRaises(FileNotFoundError):
+                proposal_tool._rollback_references(root)
+
+
 class HistoricalVersionReplacementTests(unittest.TestCase):
     def setUp(self):
         self.proposal = proposal_tool.load(ROOT)
