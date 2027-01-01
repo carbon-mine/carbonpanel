@@ -8,7 +8,7 @@ import tempfile
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_artifact as artifact
+from . import public_demo_artifact as artifact
 
 SCHEMA = "carbon-panel-public-demo-activation-intent/v1"
 RECOVERY_SCHEMA = "carbon-panel-public-demo-recovered-deployment/v1"

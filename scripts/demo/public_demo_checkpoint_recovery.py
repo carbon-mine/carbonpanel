@@ -11,10 +11,10 @@ import shutil
 import sys
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
-from scripts import public_demo_worker_rollout as rollout
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
+from . import public_demo_worker_rollout as rollout
 
 REPOSITORY = "carbon-mine/carbonpanel"
 REPOSITORY_ID = 1369132627

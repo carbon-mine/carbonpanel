@@ -8,10 +8,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 from scripts import cloudflare_workers_promotion as workers
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
 from scripts import test_cloudflare_workers_promotion as fake
-from scripts import test_public_demo_artifact as fixtures
+from . import test_public_demo_artifact as fixtures
 
 
 class PublicationReconciliationTest(unittest.TestCase):

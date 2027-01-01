@@ -9,13 +9,13 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
-from scripts import public_demo_requalification as refresh
-from scripts import test_public_demo_artifact as fixtures
-from scripts import test_public_demo_preflight as preflight_tests
-from scripts import test_public_demo_worker_rollout as rollout_tests
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
+from . import public_demo_requalification as refresh
+from . import test_public_demo_artifact as fixtures
+from . import test_public_demo_preflight as preflight_tests
+from . import test_public_demo_worker_rollout as rollout_tests
 
 
 class DiscoveryTest(unittest.TestCase):

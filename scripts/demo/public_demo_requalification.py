@@ -9,8 +9,8 @@ import time
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
 
 PENDING = "The public demo has no retained approved checkpoint or matching bootstrap seed."
 

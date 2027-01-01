@@ -108,9 +108,9 @@ jobs:
           archive="$package/public-demo-$SOURCE.zip"
           manifest="$package/artifact/public-demo-manifest.json"
           proof="$RUNNER_TEMP/rollout-evidence/promotion-verification.json"
-          python3 scripts/public_demo_artifact.py validate-archive \
+          python3 scripts/demo/public_demo_artifact.py validate-archive \
             --archive "$archive" --receipt "$package/public-demo-archive.json"
-          python3 scripts/public_demo_artifact.py validate \
+          python3 scripts/demo/public_demo_artifact.py validate \
             --artifact "$package/artifact" --manifest "$manifest" --expect-source-commit "$SOURCE"
           test "sha256:$(sha256sum "$archive" | cut -d' ' -f1)" = "$(jq -er '.candidate.archive_sha256' "$proof")"
           test "sha256:$(sha256sum "$manifest" | cut -d' ' -f1)" = "$(jq -er '.candidate.manifest_sha256' "$proof")"
@@ -121,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.event.repository.id }}
         run: |
-          python3 -m scripts.public_demo_preflight reconcile-publication \
+          python3 -m scripts.demo.public_demo_preflight reconcile-publication \
             --manifest "$RUNNER_TEMP/rollout-package/artifact/public-demo-manifest.json" \
             --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID" >> "$GITHUB_OUTPUT"
       - name: Download the immutable CD publication receipt
@@ -141,7 +141,7 @@ jobs:
         run: |
           manifest="$RUNNER_TEMP/rollout-package/artifact/public-demo-manifest.json"
           digest=$(jq -er '.nightly_receipt.digest | select(test("^sha256:[0-9a-f]{64}$"))' "$manifest")
-          python3 scripts/public_demo_artifact.py pin-channel-receipt \
+          python3 scripts/demo/public_demo_artifact.py pin-channel-receipt \
             --receipt "$RUNNER_TEMP/cd-publication/channel-receipt.json" --artifact-id "$CD_RECEIPT" \
             --expect-commit "$SOURCE" --expect-digest "$digest" --expect-publication-run "$CD_RUN" \
             --output "$RUNNER_TEMP/verified-cd-publication.json"

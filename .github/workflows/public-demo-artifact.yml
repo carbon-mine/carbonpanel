@@ -69,7 +69,7 @@ jobs:
           test "$workflow" = "$PUBLICATION_WORKFLOW"
           gh api --paginate --slurp \
             "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN/artifacts?per_page=100" > "$RUNNER_TEMP/receipts.json"
-          python3 -m scripts.public_demo_preflight select-publication --listing "$RUNNER_TEMP/receipts.json" >> "$GITHUB_OUTPUT"
+          python3 -m scripts.demo.public_demo_preflight select-publication --listing "$RUNNER_TEMP/receipts.json" >> "$GITHUB_OUTPUT"
           echo "run_id=$PUBLICATION_RUN" >> "$GITHUB_OUTPUT"
 
   package:
@@ -237,6 +237,7 @@ jobs:
           test -f "$CONSOLE_ROOT/demo-build/demo-manifest.json"
           test -f "$CONSOLE_ROOT/demo-build/demo.json"
 
+      # Use the stable CLI in this checkout: older pins predate scripts/demo/.
       - name: Capture the live Nightly receipt read-only
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -465,7 +466,7 @@ jobs:
           CD_RUN: ${{ needs.qualify.outputs.run_id }}
           CD_ARTIFACT: ${{ needs.qualify.outputs.artifact_id }}
         run: |
-          python3 -m scripts.public_demo_pending_checkpoint resolve --seed "$BOOTSTRAP_ID" \
+          python3 -m scripts.demo.public_demo_pending_checkpoint resolve --seed "$BOOTSTRAP_ID" \
             --attempt "$GITHUB_RUN_ATTEMPT" --cd-run "$CD_RUN" --cd-artifact "$CD_ARTIFACT" \
             --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID" \
             --package .public-demo/preflight \
@@ -490,7 +491,7 @@ jobs:
           curl --fail --silent --show-error https://carbonpanel.dev/version-index.json -o "$RUNNER_TEMP/live-index.json"
           args=()
           if [[ -n "$CHECKPOINT_ID" ]]; then args+=(--retained .public-demo/last-good --retained-source "$CHECKPOINT_SOURCE"); fi
-          python3 -m scripts.public_demo_preflight decide --source-commit "$SOURCE_SHA" \
+          python3 -m scripts.demo.public_demo_preflight decide --source-commit "$SOURCE_SHA" \
             --event "$GITHUB_EVENT_NAME" --console-root "$CONSOLE_ROOT" \
             --candidate .public-demo/preflight --live-index "$RUNNER_TEMP/live-index.json" \
             --hold-reason "$HOLD_REASON" "${args[@]}" --checkpoint-selection .public-demo/decision/checkpoint.json \

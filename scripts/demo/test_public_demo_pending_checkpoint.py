@@ -7,12 +7,12 @@ from io import StringIO
 import unittest
 from unittest.mock import Mock, patch
 
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_pending_checkpoint as pending
-from scripts import public_demo_preflight as preflight
-from scripts import test_public_demo_artifact as packages
-from scripts import test_public_demo_checkpoint as checkpoints
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
+from . import public_demo_pending_checkpoint as pending
+from . import public_demo_preflight as preflight
+from . import test_public_demo_artifact as packages
+from . import test_public_demo_checkpoint as checkpoints
 
 
 class InitialCheckpointTest(unittest.TestCase):

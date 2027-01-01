@@ -11,8 +11,8 @@ import sys
 import zipfile
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
 
 DEMO_ORIGIN = "https://demo.carbonpanel.dev"
 CHECKPOINT_SCHEMA = "carbon-panel-public-demo-checkpoint-selection/v1"

@@ -101,7 +101,7 @@ jobs:
           CHANNEL_ARTIFACT: ${{ inputs.channel_artifact_id }}
           RECORD_SHA: ${{ inputs.promotion_record_sha256 }}
         run: |
-          python3 -m scripts.public_demo_checkpoint_recovery \
+          python3 -m scripts.demo.public_demo_checkpoint_recovery \
             --source "$SOURCE_SHA" --record-sha256 "$RECORD_SHA" \
             --package-run "$PACKAGE_RUN" --package-artifact "$PACKAGE_ARTIFACT" \
             --channel-run "$CHANNEL_RUN" --channel-artifact "$CHANNEL_ARTIFACT" \

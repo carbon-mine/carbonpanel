@@ -5,21 +5,39 @@ from argparse import Namespace
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 import shutil
 from unittest.mock import patch
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_preflight as preflight
-from scripts import public_demo_worker_rollout as rollout
-from scripts import test_public_demo_artifact as fixtures
-from scripts import test_public_demo_checkpoint as discovery_fixtures
-from scripts import test_public_demo_preflight as preflight_fixtures
+from . import public_demo_artifact as artifact
+from . import public_demo_activation_intent as intents
+from . import public_demo_preflight as preflight
+from . import public_demo_worker_rollout as rollout
+from . import test_public_demo_artifact as fixtures
+from . import test_public_demo_checkpoint as discovery_fixtures
+from . import test_public_demo_preflight as preflight_fixtures
 
 VERSION = "12345678-1234-4234-8234-123456789abc"
+
+
+class RecoveryCommandTest(unittest.TestCase):
+    def test_published_recovery_command_still_requires_the_intent_marker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            result = subprocess.run(
+                [sys.executable, "-E", "-m", "scripts.public_demo_worker_rollout", "--phase", "recover",
+                 "--source-commit", fixtures.COMMIT, "--retained-source", fixtures.OTHER_COMMIT,
+                 "--intent", root / "intent.json", "--retained", root / "previous",
+                 "--scratch", root / "scratch", "--checkpoint", root / "checkpoint"],
+                cwd=fixtures.ROOT, capture_output=True, text=True)
+            self.assertFalse((root / "scratch").exists())
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("activation and recovery require a retained intent and expected marker", result.stderr)
 
 
 class Worker:
@@ -269,10 +287,10 @@ class WorkerRolloutTest(unittest.TestCase):
         })
 
     def test_workflow_keeps_approvals_and_credentials_separate_from_browser_gate(self):
-        workflow = (Path(__file__).resolve().parents[1] /
+        workflow = (Path(__file__).resolve().parents[2] /
                     ".github/workflows/public-demo-worker-rollout.yml").read_text(encoding="utf-8-sig")
         qualify, queue = workflow.split("\n  activate:", 1)
-        serialized = (Path(__file__).resolve().parents[1] /
+        serialized = (Path(__file__).resolve().parents[2] /
                       ".github/workflows/public-demo-serialized-activation.yml").read_text(encoding="utf-8-sig")
         refresh, activate = serialized.split("\n  activate:", 1)
         self.assertIn("vars.PUBLIC_DEMO_AUTOMATIC_ROLLOUT == 'true'", qualify)

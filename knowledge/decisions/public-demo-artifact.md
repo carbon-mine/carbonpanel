@@ -7,11 +7,12 @@ owners: [oss-runtime]
 code_refs:
   - .github/workflows/public-demo-artifact.yml
   - scripts/public_demo_artifact.py
-  - scripts/public_demo_preflight.py
+  - scripts/demo/public_demo_artifact.py
+  - scripts/demo/public_demo_preflight.py
   - scripts/cloudflare_workers_promotion.py
   - scripts/cloudflare_workers_version_upload.py
   - scripts/demo-gate/workers-static-host.mjs
-  - scripts/test_public_demo_artifact.py
+  - scripts/demo/test_public_demo_artifact.py
   - scripts/test_cloudflare_workers_promotion.py
   - scripts/web-demo-build.sh
   - scripts/demo-gate/write-manifest.mjs
@@ -28,6 +29,7 @@ sources:
   tree without `demo.json`/`demo-manifest.json`; the normal build refuses demo.
 - `demo-manifest.json` binds source and profile to a digest of `carbon-panel-demo-gate/v2`
   and sorted path, size and hash records. Packaging verifies it before and after adding `public-demo-manifest.json`.
+- Use `scripts/public_demo_artifact.py` from the pinned checkout for packaging and the trusted workflow revision for preflight.
 - Packaging checks out a full 40-hex trusted-main commit, verifies exact-commit
   push CI, builds with an empty base/SPA fallback, and records green-CI evidence
   (run id, matching SHA, `push`, main ref, `completed`, `success`) plus Nightly.

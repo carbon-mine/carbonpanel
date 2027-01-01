@@ -7,9 +7,9 @@ from unittest.mock import patch
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
 
 
 REPO = "org/repo"
@@ -144,7 +144,7 @@ class CheckpointDiscoveryTest(unittest.TestCase):
 class CheckpointRecoveryRolloutTest(unittest.TestCase):
     def setUp(self):
         # Reuse the protected rollout fixture, including real candidate and retained archive bytes.
-        from scripts import test_public_demo_worker_rollout as worker
+        from . import test_public_demo_worker_rollout as worker
         self.case = worker.WorkerRolloutTest()
         self.case.setUp()
         self.addCleanup(self.case.doCleanups)

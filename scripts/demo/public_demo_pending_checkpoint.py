@@ -6,10 +6,10 @@ from pathlib import Path
 import sys
 import time
 
-from scripts import public_demo_activation_intent as intents
-from scripts import public_demo_artifact as artifact
-from scripts import public_demo_preflight as preflight
-from scripts.public_demo_requalification import PENDING
+from . import public_demo_activation_intent as intents
+from . import public_demo_artifact as artifact
+from . import public_demo_preflight as preflight
+from .public_demo_requalification import PENDING
 
 ACTIVATE_STEP = "Requalify and activate the durably recorded version"
 MAX_WAITS = 6

@@ -13,9 +13,9 @@ import textwrap
 import unittest
 from unittest.mock import patch
 
-from scripts import public_demo_artifact as artifact
+from . import public_demo_artifact as artifact
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
 OTHER_COMMIT = "b" * 40
 DIGEST = "sha256:" + "1" * 64
@@ -878,6 +878,17 @@ class PublicDemoArtifactTest(unittest.TestCase):
         with self.assertRaisesRegex(artifact.ArtifactError, "receipt id disagrees"):
             artifact.verify_promotion(self.verify_args(nightly_receipt=str(live)))
 
+    def test_pinned_packaging_cli_checks_the_callers_artifact(self):
+        artifact.package(self.package_args(output=str(self.root / "demo package")))
+        command = [sys.executable, "-E", ROOT / "scripts/public_demo_artifact.py", "validate",
+                   "--artifact", "demo package", "--expect-source-commit"]
+        valid = subprocess.run([*command, COMMIT], cwd=self.root, capture_output=True,
+                               text=True, check=True)
+        self.assertEqual(json.loads(valid.stdout)["source_commit"], COMMIT)
+        refused = subprocess.run([*command, OTHER_COMMIT], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn(f"artifact source {COMMIT} is not expected {OTHER_COMMIT}", refused.stderr)
+
     def test_workflow_staging_holds_pre_move_dispatch_even_when_nightly_matches(self):
         workflow = (ROOT / ".github/workflows/public-demo-artifact.yml").read_text(encoding="utf-8")
         staging = workflow.split("Record the staging receipt and summary", 1)[1]
@@ -936,11 +947,11 @@ class PublicDemoArtifactTest(unittest.TestCase):
                          "github.workflow_sha",
                          "persist-credentials: false",
                          "public-demo-${SOURCE_SHA}.zip",
-                         "scripts.public_demo_pending_checkpoint resolve",
+                         "scripts.demo.public_demo_pending_checkpoint resolve",
                          "--checkpoint-selection .public-demo/decision/checkpoint.json",
                          "Package and validate the demo candidate",
                          "--nightly-receipt", "PUBLIC_DEMO_LAST_GOOD_ARTIFACT_ID",
-                         "scripts.public_demo_preflight decide", "Upload preflight decision"):
+                         "scripts.demo.public_demo_preflight decide", "Upload preflight decision"):
             self.assertIn(expected, workflow)
         self.assertNotIn("CARBONPANEL_PUBLIC_DEMO", workflow)
         self.assertNotIn("--ci-verified", workflow)
