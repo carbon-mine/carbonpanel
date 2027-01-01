@@ -10,11 +10,13 @@ on:
       - 'scripts/proto-generate.mjs'
       - 'scripts/check-toolchain-policy*'
       - 'scripts/workflow-contract*'
+      - 'web/carbon-panel/src/lib/proto/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
   push:
     branches: [main]
     paths:
+      - 'web/carbon-panel/src/lib/proto/**'
       - 'toolchain-versions.json'
       - 'go.mod'
       - 'Makefile'

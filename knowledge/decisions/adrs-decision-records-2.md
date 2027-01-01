@@ -24,3 +24,4 @@ sources:
 | [0058](../../docs/adr/0058-operation-daemon-id-disclosure.md) | Project operations with node, generation, reason code and derived correlation; never a raw daemon id | [Operation journal](../architecture/operation-journal.md), [Secrets and endpoints](../invariants/secrets-and-endpoints.md) |
 | [0059](../../docs/adr/0059-public-demo-nightly-artifact.md) | Read-only exact-main public-demo packaging with immutable manifest, live Nightly recheck and retained last-good rollback | [Public demo artifact](public-demo-artifact.md) |
 | [0060](../../docs/adr/0060-staged-publication-phase-record.md) | Batch-bound controller-owned publication record and phases govern next-restart staged recovery and identity verification | [Staged server updates](../invariants/staged-updates.md) |
+| [0061](../../docs/adr/0061-repository-layout.md) | Repository layout, dependency direction and compatibility gates | [Repository map](../repo-map.md) |
