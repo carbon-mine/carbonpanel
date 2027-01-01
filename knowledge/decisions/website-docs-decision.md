@@ -17,9 +17,8 @@ sources:
   `workflow_dispatch` with `deploy=true`, exact-commit main-CI verification
   and a trusted `refs/heads/main` ref. Build and indexing jobs stay read-only;
   `pages: write` and `id-token: write` belong only to the deploy job. IndexNow
-  submits changed URLs after a successful deployment only when the previous
-  deployment can be verified. See
-  [release operations](../workflows/release.md).
+  submits changes only after successful deployment with a verified prior
+  deployment. See [release operations](../workflows/release.md).
 - Website CI pins the same Bun version as the frontend CI so frozen installs
   can read the application's checked-in lockfile format.
 - The source-build guide installs frontend dependencies with the frozen lockfile
