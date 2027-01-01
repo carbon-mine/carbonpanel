@@ -8,6 +8,7 @@ code_refs:
   - .github/workflows/ci.yml
   - .github/workflows/toolchain-policy.yml
   - .github/workflows/registry-mirror.yml
+  - scripts/race_matrix.py
   - scripts/ci_scope.py
   - scripts/test_ci_scope.py
   - scripts/race_ci.py
@@ -22,11 +23,12 @@ sources:
 
 # Decision
 
-- Run the toolchain workflow on generated console client changes in PRs
-  and main pushes. Move both filters with the client tree so its path
-  assertions run even when a move changes no workflow files.
+- Keep toolchain filters for PRs and main pushes aligned with the generated
+  console client tree, including moves without workflow edits.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
+- Name checks `Category / Suite` except `Merge Queue Gate` and main’s `Go Race Detector`.
+  Number PR shards by suite in `race_matrix.py`; only `lane` selects the command.
 - Skip PR-only Go race and Windows checks for presentation changes only when
   the checked-out GitHub merge commit has the event's exact base and head
   parents and the diff to its base touches only allowlisted presentation files.

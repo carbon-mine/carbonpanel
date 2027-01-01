@@ -8,6 +8,29 @@ import unittest
 from unittest.mock import patch
 
 from scripts import race_ci
+from scripts.race_matrix import race_matrix
+
+
+class RaceMatrixTests(unittest.TestCase):
+    def test_current_lane_arguments(self):
+        self.assertEqual([row["lane"] for row in race_matrix()],
+                         ["packages", "services-1", "services-2"])
+
+    def test_asymmetric_lane_arguments_and_numbering(self):
+        for packages, services in ((3, 2), (2, 3)):
+            with self.subTest(packages=packages, services=services):
+                rows = race_matrix(packages, services)
+                self.assertEqual(len(rows), packages + services)
+                for suite, total in (("Packages", packages), ("Services", services)):
+                    self.assertEqual([row for row in rows if row["suite"] == suite], [
+                        {"suite": suite, "lane": f"{suite.lower()}-{i}", "index": i, "total": total}
+                        for i in range(1, total + 1)
+                    ])
+
+    def test_invalid_count_cannot_drop_a_suite(self):
+        for count in (0, -1, True, 1.5, None):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                race_matrix(services=count)
 
 
 class RaceCITests(unittest.TestCase):
