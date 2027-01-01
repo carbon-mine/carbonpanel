@@ -418,6 +418,11 @@ conflicting image digest for the same version. Module images use the same
 boundary: a `mod-*` tag push builds without pushing, and publication requires an
 explicit dispatch with the module version. Main CD owns the `nightly` alias.
 
+For an exact-commit rehearsal, the workflow looks for `package.json` and `bun.lock`
+together in `web/` or, on older revisions, `web/carbon-panel/`. It refuses a
+missing, incomplete or ambiguous layout. The build artifact keeps the selected
+console's `build/` path so that revision's Go package embeds the UI and schema.
+
 The frontend and API schema are generated once with pinned tools. The checked-in
 Go and TypeScript RPC sources are the same sources verified by main CI; schema
 generation writes separately rather than replacing those licensed source files. Native

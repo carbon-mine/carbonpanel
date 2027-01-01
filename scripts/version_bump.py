@@ -112,8 +112,9 @@ def verify_surfaces(root, contract, index):
     if "openapi_version.stamp_text" not in builder:
         errors.append("builder must stamp website OpenAPI copies with the exact product version")
     release_workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    if "openapi_version.py stamp" not in release_workflow or \
-            "web/build/schemav1.yaml" not in release_workflow:
+    stage_schema = ('CONSOLE_ROOT: ${{ steps.console.outputs.root }}\n'
+                    '        run: cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"')
+    if "openapi_version.py stamp" not in release_workflow or stage_schema not in release_workflow:
         errors.append("release workflow must stamp and stage the served schema")
     release_tool = (root / "scripts/release.py").read_text(encoding="utf-8")
     if "verify_text(" not in release_tool or "frontend / \"schemav1.yaml\"" not in release_tool:

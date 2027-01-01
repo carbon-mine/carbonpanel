@@ -163,6 +163,27 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
+      # Dispatch can rebuild a main revision from before the console move.
+      # Use its own layout, never a fallback to a different checkout.
+      - name: Locate the console at the pinned revision
+        id: console
+        run: |
+          root=
+          for dir in web web/carbon-panel; do
+            if [ -f "$dir/package.json" ] || [ -f "$dir/bun.lock" ]; then
+              if [ -n "$root" ] || [ ! -f "$dir/package.json" ] || [ ! -f "$dir/bun.lock" ]; then
+                echo "::error::Ambiguous or incomplete console layout"
+                exit 1
+              fi
+              root=$dir
+            fi
+          done
+          if [ -z "$root" ]; then
+            echo "::error::No locked console in pinned revision"
+            exit 1
+          fi
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.22.1'
@@ -185,25 +206,28 @@ jobs:
           RELEASE_SEMVER: ${{ needs.plan.outputs.semver }}
         run: python3 scripts/openapi_version.py stamp .website-build/release-schema/openapi.yaml "$RELEASE_SEMVER"
       - name: Build the embedded web UI
+        working-directory: ${{ steps.console.outputs.root }}
         env:
           APP_VERSION: ${{ needs.plan.outputs.semver }}
         run: |
-          cd web
           bun install --frozen-lockfile
           bun run build
       - name: Stage the stamped schema for the embedded handler
-        run: cp .website-build/release-schema/openapi.yaml web/build/schemav1.yaml
+        env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
+        run: cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"
       - name: Verify UI, CLI input and OpenAPI version parity
         env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
           RELEASE_SEMVER: ${{ needs.plan.outputs.semver }}
         run: |
-          python3 scripts/openapi_version.py verify-ui web/build "$RELEASE_SEMVER"
+          python3 scripts/openapi_version.py verify-ui "$CONSOLE_ROOT/build" "$RELEASE_SEMVER"
           python3 scripts/openapi_version.py verify .website-build/release-schema/openapi.yaml "$RELEASE_SEMVER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-build-inputs
           path: |
-            web/build
+            ${{ steps.console.outputs.root }}/build
             .website-build/release-schema/openapi.yaml
           include-hidden-files: true
           if-no-files-found: error
