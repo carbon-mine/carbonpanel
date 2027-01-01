@@ -838,15 +838,40 @@ jobs:
             --stable-commit "$RELEASE_COMMIT" --stable-digest "$IMAGE_DIGEST"
       - name: Require current Desktop publisher routes in the Stable Pages artifact
         run: |
-          for path in \
-            .well-known/microsoft-identity-association.json \
-            desktop/terms/index.html \
-            desktop/privacy/index.html \
-            desktop/legal.css; do
-            if ! cmp -s ".trusted-release/website/marketing-public/$path" ".website-build/site/$path"; then
+          # Render only the dispatch revision's policies, independent of the
+          # candidate's source layout, dependencies and channel pins.
+          website=.trusted-release/website
+          project=$(mktemp -d)
+          trap 'rm -rf "$project"' EXIT
+          mkdir -p "$project/src/pages"
+          cp "$website/package.json" "$website/package-lock.json" "$project/"
+          cp -R "$website/src/layouts" "$project/src/"
+          cp -R "$website/src/pages/desktop" "$project/src/pages/"
+          # Starlight injects a prefetch script even on non-docs pages.
+          cat > "$project/astro.config.mjs" <<'EOF'
+          import starlight from '@astrojs/starlight';
+          export default {
+            integrations: [starlight({ title: 'Carbon Panel', pagefind: false, disable404Route: true })],
+          };
+          EOF
+          (
+            cd "$project"
+            npm ci --no-audit --no-fund
+            ASTRO_TELEMETRY_DISABLED=1 npm run astro -- build
+          )
+          require_publisher_file() {
+            local root=$1 path=$2
+            if ! cmp -s "$root/$path" ".website-build/site/$path"; then
               echo "::error::Stable Pages artifact is missing or has outdated publisher content at $path"
               exit 1
             fi
+          }
+          require_publisher_file "$website/marketing-public" .well-known/microsoft-identity-association.json
+          require_publisher_file "$website/marketing-public" desktop/legal.css
+          require_publisher_file "$project/dist" desktop/terms/index.html
+          require_publisher_file "$project/dist" desktop/privacy/index.html
+          for script in "$project"/dist/_astro/page.*.js; do
+            require_publisher_file "$project/dist" "_astro/${script##*/}"
           done
       - name: Qualify rendered Stable HTML, version stamp, pins and both index routes
         id: rendered

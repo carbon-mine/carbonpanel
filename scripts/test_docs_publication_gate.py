@@ -1164,15 +1164,76 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertLess(self.text.index("guide-evidence"), self.text.index('if [ "$RECOVERY_ACTIVE" = true ]'))
         self.assertNotIn("site-only-$ACTIVE_COMMIT", landing)
 
-    def test_stable_compares_publisher_assets_with_the_trusted_marketing_tree(self):
+    @unittest.skipUnless(shutil.which("bash"), "the release step runs under Bash")
+    def test_stable_compares_publisher_files_with_the_trusted_render(self):
         import yaml
         release = (gate.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         steps = yaml.safe_load(release)["jobs"]["stable-channel-transaction"]["steps"]
-        check = next(step["run"] for step in steps if "microsoft-identity-association.json" in step.get("run", ""))
-        self.assertIn('cmp -s ".trusted-release/website/marketing-public/$path" ".website-build/site/$path"', check)
-        for path in (".well-known/microsoft-identity-association.json", "desktop/terms/index.html",
-                     "desktop/privacy/index.html", "desktop/legal.css"):
-            self.assertIn(path, check)
+        check = next(step["run"] for step in steps if "Desktop publisher routes" in step.get("name", ""))
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            trusted = work / ".trusted-release/website"
+            site = work / ".website-build/site"
+            assets = (".well-known/microsoft-identity-association.json", "desktop/legal.css")
+            pages = ("desktop/terms/index.html", "desktop/privacy/index.html")
+            script = "_astro/page.abc123.js"
+            website = gate.ROOT / "website"
+            for path in ("src/layouts", "src/pages/desktop"):
+                shutil.copytree(website / path, trusted / path)
+            for path in ("package.json", "package-lock.json"):
+                shutil.copyfile(website / path, trusted / path)
+            for path in assets:
+                target = trusted / "marketing-public" / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(website / "marketing-public" / path, target)
+            for path in pages:
+                rendered = work / "rendered" / path
+                rendered.parent.mkdir(parents=True, exist_ok=True)
+                rendered.write_text(f'<!doctype html><title>{path}</title><script src="/{script}"></script>',
+                                    encoding="utf-8")
+            (work / "rendered/_astro").mkdir()
+            (work / "rendered" / script).write_bytes(b"/* prefetch */")
+            shutil.copytree(trusted / "marketing-public", site)
+            shutil.copytree(work / "rendered", site, dirs_exist_ok=True)
+
+            # Keep CI offline. Stand in only for npm, checking the isolated inputs
+            # and producing HTML outside the trusted static tree, as Astro does.
+            npm = '''
+            fixture=$PWD
+            npm() {
+              case "$*" in
+                "ci --no-audit --no-fund")
+                  cmp package.json "$fixture/.trusted-release/website/package.json"
+                  cmp package-lock.json "$fixture/.trusted-release/website/package-lock.json"
+                  mkdir node_modules ;;
+                "run astro -- build")
+                  test -d node_modules && test -s astro.config.mjs || return 2
+                  diff -r src "$fixture/.trusted-release/website/src"
+                  cp -R "$fixture/rendered" dist ;;
+                *) return 2 ;;
+              esac
+            }
+            '''
+
+            def run_gate():
+                return subprocess.run([shutil.which("bash"), "-e", "-c", npm + check], cwd=work,
+                                      capture_output=True, text=True)
+
+            done = run_gate()
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            for path in (*pages, *assets, script):
+                candidate = site / path
+                original = candidate.read_bytes()
+                for state in ("stale", "missing"):
+                    with self.subTest(path=path, state=state):
+                        if state == "stale":
+                            candidate.write_bytes(original + b" ")
+                        else:
+                            candidate.unlink()
+                        done = run_gate()
+                        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                        self.assertIn(path, done.stdout)
+                candidate.write_bytes(original)
 
     def test_no_channel_writes_and_exact_prior_baseline(self):
         for forbidden in ("channel-promote", "channel-transaction", "--apply",
