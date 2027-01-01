@@ -61,8 +61,10 @@ def weighted_shards(inventory, weights, count):
     fallback = median(known) if known else 1
     lanes = [[] for _ in range(count)]
     loads = [0] * count
-    for name in sorted(names, key=lambda name: (-weights.get(name, fallback), name)):
-        lane = loads.index(min(loads))
+    ordered = sorted(names, key=lambda name: (-weights.get(name, fallback), name))
+    for i, name in enumerate(ordered):
+        # Seed each lane even when all observed timings round to zero.
+        lane = i if i < count else loads.index(min(loads))
         lanes[lane].append(name)
         loads[lane] += weights.get(name, fallback)
     if not all(lanes) or sorted(name for lane in lanes for name in lane) != names:

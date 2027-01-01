@@ -5,6 +5,7 @@ The PR matrix still runs `packages`, `services-1` and `services-2`. Main uses
 the repository root on identical revisions and Go build environments:
 
 ```sh
+set -e
 python scripts/race_ci.py split-packages scheduler rpc services
 for package in scheduler rpc services; do
   python scripts/race_ci.py split "$package" 1 2

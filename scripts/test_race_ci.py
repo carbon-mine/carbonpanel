@@ -72,6 +72,12 @@ class RacePlannerTests(unittest.TestCase):
                     self.assertEqual(race_ci.weighted_shards(inventory, {"TestGone": 1}, count),
                                      [runnable[i::count] for i in range(count)])
 
+    def test_zero_timings_still_seed_every_lane(self):
+        weights = {"TestA": 0, "TestB": 0}
+        for inventory in ("TestA\nTestB\nTestNew", "TestNew\nTestB\nTestA"):
+            self.assertEqual(race_ci.weighted_shards(inventory, weights, 3),
+                             [["TestA"], ["TestB"], ["TestNew"]])
+
     def test_invalid_or_empty_partitions_are_refused(self):
         source = "TestA\nTestB\n"
         for inventory in ("", "BenchmarkLoad\n", source + "TestA", source + "log", source + "\n"):
@@ -81,7 +87,7 @@ class RacePlannerTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 race_ci.weighted_shards(source, {"TestA": invalid}, 2)
         with self.assertRaises(ValueError):
-            race_ci.weighted_shards(source, {"TestA": 0, "TestB": 0}, 2)
+            race_ci.weighted_shards(source, {}, 3)
         for index, count in ((0, 2), (3, 2), (1, 1)):
             with self.subTest(index=index, count=count), patch.object(subprocess, "check_output") as listing:
                 with self.assertRaises(ValueError):
