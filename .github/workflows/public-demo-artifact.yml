@@ -53,7 +53,7 @@ jobs:
       run_id: ${{ steps.receipt.outputs.run_id }}
       source_commit: ${{ steps.receipt.outputs.source_commit }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
@@ -126,7 +126,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Check out the exact tested revision
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ steps.pinned.outputs.sha }}
           fetch-depth: 0
@@ -406,7 +406,7 @@ jobs:
       # candidate's code. The artifact is data only: it is hashed and validated,
       # not executed. No deployment credential or secret is in scope.
       - name: Check out the trusted default-branch verifier
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0

@@ -31,7 +31,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       ORIGINAL_RUN: ${{ inputs.release_run }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
       - name: Authenticate the source run before accessing its artifacts
@@ -54,7 +54,7 @@ jobs:
                   archive.extractall(Path("retained", target), filter="data")
           PY
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME || secrets.DOCKERHUB_USERNAME }}

@@ -32,7 +32,7 @@ jobs:
       publication_run: ${{ steps.publication.outputs.run_id }}
     steps:
       - name: Check out trusted gate code
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false

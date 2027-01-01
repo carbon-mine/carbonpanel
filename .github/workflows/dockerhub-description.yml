@@ -63,7 +63,7 @@ jobs:
        github.event.workflow_run.head_branch == 'main')
     steps:
       - name: Checkout workflow scripts
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
 
@@ -81,7 +81,7 @@ jobs:
             --event-sha "${{ github.sha }}"
 
       - name: Checkout the target commit
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0

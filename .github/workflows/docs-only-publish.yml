@@ -68,7 +68,7 @@ jobs:
           echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the exact tested trusted commit
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ steps.pinned.outputs.sha }}
           fetch-depth: 0
@@ -453,14 +453,14 @@ jobs:
       deploy_started: ${{ steps.marker.outputs.started }}
     steps:
       - name: Checkout the tested trusted revision for public verification
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       # The tested revision may predate the artifact-wait helper; keep a second
       # checkout of the workflow revision so the wait never depends on it.
       - name: Check out the trusted workflow revision for the artifact wait
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -565,7 +565,7 @@ jobs:
       name: github-pages
     steps:
       - name: Checkout the trusted workflow revision for the artifact wait
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

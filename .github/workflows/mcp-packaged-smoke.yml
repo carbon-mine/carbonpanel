@@ -32,12 +32,12 @@ jobs:
     env:
       MCP_VERSION: ${{ inputs.version || 'v0.0.0-ci' }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
       - name: Build both platforms and verify executable architecture
         run: |
           set -euo pipefail

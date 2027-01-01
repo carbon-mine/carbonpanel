@@ -40,7 +40,7 @@ jobs:
       evidence: ${{ steps.decision.outputs.action == 'unchanged' && inputs.evidence || steps.replacement.outputs.artifact-id }}
       evidence_run: ${{ steps.decision.outputs.action == 'unchanged' && github.event.workflow_run.id || github.run_id }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
@@ -141,7 +141,7 @@ jobs:
     environment: public-demo
     steps:
       - name: Check out trusted rollout code
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0

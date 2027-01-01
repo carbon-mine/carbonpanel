@@ -97,12 +97,12 @@ jobs:
       publication_reason: ${{ steps.plan.outputs.publication_reason }}
       artifact_run: ${{ steps.stage_source.outputs.run || github.run_id }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           ref: ${{ inputs.revision || github.ref }}
           persist-credentials: false
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         if: inputs.publish
         with:
           ref: ${{ github.sha }}
@@ -159,7 +159,7 @@ jobs:
     if: needs.plan.outputs.publish != 'true' || needs.plan.outputs.channel != 'stable'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
@@ -215,13 +215,13 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
-      - uses: useblacksmith/build-push-action@v2 # v7.4.0
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
+      - uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
         with:
           context: .
           file: docker/Dockerfile.carbon-panel
@@ -310,7 +310,7 @@ jobs:
     outputs:
       distribution_digest: ${{ steps.distribution.outputs.digest }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
@@ -329,9 +329,9 @@ jobs:
           RELEASE_COMMIT: ${{ needs.plan.outputs.commit }}
         run: python3 scripts/release.py collect --version "$RELEASE_VERSION" --commit "$RELEASE_COMMIT" --source dist/downloads --output dist/release
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
       - name: Assemble and verify both architectures locally (no registry write)
-        uses: useblacksmith/build-push-action@v2 # v7.4.0
+        uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
         with:
           context: dist/image
           file: docker/Dockerfile.release
@@ -415,7 +415,7 @@ jobs:
       CARBONPANEL_STABLE_REVISION: ${{ needs.plan.outputs.commit }}
       CARBONPANEL_STABLE_DIGEST: ${{ needs.image.outputs.distribution_digest }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -491,7 +491,7 @@ jobs:
       digest: ${{ steps.resolved.outputs.digest }}
       verified: ${{ steps.verify.outputs.verified }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -502,7 +502,7 @@ jobs:
           github-token: ${{ github.token }}
           path: dist/verified-oci
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
       - name: Fail closed without registry credentials
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -594,7 +594,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -681,13 +681,13 @@ jobs:
       prior_receipt: ${{ steps.prior.outputs.prior_receipt }}
       prior_hash: ${{ steps.prior.outputs.hash }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
       # Check out the trusted dispatch SHA BEFORE running any candidate Python.
       - name: Check out the trusted workflow gate revision
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1117,7 +1117,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -1237,14 +1237,14 @@ jobs:
       DOCKER_HUB_IMAGE: atharvnaphade/carbonpanel
       GHCR_IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
       - name: Refuse an older target that lacks the trusted gate script
         run: python3 scripts/release.py verify-gate-script --path scripts/release.py
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
       - name: Sign in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -1319,7 +1319,7 @@ jobs:
       # the stable alias and the EXACT prior docs bytes, then fail the run.
       - name: Check out the trusted workflow revision for the artifact wait
         if: always() && needs.plan.outputs.channel == 'stable' && (steps.stable_aliases.outcome != 'success' || steps.alias_verify.outcome != 'success')
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1383,7 +1383,7 @@ jobs:
       contents: read
     steps:
       - name: Check out the trusted workflow revision
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

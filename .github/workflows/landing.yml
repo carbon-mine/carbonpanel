@@ -64,7 +64,7 @@ jobs:
       previous_deployment: ${{ steps.live_state.outputs.previous }}
     steps:
       - name: Checkout
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
 
@@ -193,7 +193,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
       # Wait on the artifact first so the main-tip recheck below is the last
@@ -227,7 +227,7 @@ jobs:
       urls: ${{ steps.detect.outputs.urls }}
     steps:
       - name: Checkout history
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
       - name: Detect changed public pages

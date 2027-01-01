@@ -41,7 +41,7 @@ jobs:
       PRIOR_NIGHTLY_DIGEST: sha256:89d29a6f048a55835fa8815695a4e24367f2562627c91b84796ff7df0a18774a
       RESTORE_ROOT: ${{ github.workspace }}/.website-build/oss548-pages
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
       - name: Verify and unpack the exact rollback artifact

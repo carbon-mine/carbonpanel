@@ -167,7 +167,7 @@ jobs:
           fi
 
       - name: Checkout the pinned commit
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           # Never check out a moving branch tip: the tree must match the SHA
           # verified by CI and used for tags, labels and provenance. An unpinned
@@ -188,7 +188,7 @@ jobs:
           fi
 
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
 
       - name: Verify exact main CI for the pinned commit
         id: ci
@@ -388,7 +388,7 @@ jobs:
         # A reused verified sha image needs no rebuild. Verification-only runs
         # still build locally with push=false.
         if: ${{ steps.sha_gate.outputs.action == '' || steps.sha_gate.outputs.action == 'push' }}
-        uses: useblacksmith/build-push-action@v2 # v7.4.0
+        uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
         with:
           context: .
           file: docker/Dockerfile.carbon-panel
@@ -508,13 +508,13 @@ jobs:
 
       - name: Checkout the exact pinned revision
         if: steps.pinned.outputs.stable == 'true'
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ steps.pinned.outputs.sha }}
           fetch-depth: 0
       - name: Checkout the workflow revision for the artifact waiter
         if: steps.pinned.outputs.stable == 'true'
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           path: .trusted-release
@@ -568,7 +568,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v1
+        uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
         if: steps.pinned.outputs.stable == 'true'
       - name: Verify the public GHCR candidate by its staged digest
         id: sha_obs
@@ -1248,7 +1248,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 25
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1287,7 +1287,7 @@ jobs:
       RECOVERY_PHASE: ${{ inputs.recovery }}
       RECOVERY_EVIDENCE: ${{ inputs.recovery_evidence }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1388,7 +1388,7 @@ jobs:
           test "$LEGACY_RECONCILE" != true
           test "$LEGACY_PUSH" != true
           test "$LEGACY_NIGHTLY" != true
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

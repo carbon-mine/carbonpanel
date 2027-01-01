@@ -92,7 +92,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout exact candidate
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           # STAGED_SHA is the PR head (or dispatched commit), not the merge ref.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -189,7 +189,7 @@ jobs:
     timeout-minutes: 50
     steps:
       - name: Checkout exact candidate
-        uses: useblacksmith/checkout@v1 # v7.0.1
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false

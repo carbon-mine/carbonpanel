@@ -46,7 +46,7 @@ jobs:
       artifact_sha256: ${{ steps.archive.outputs.sha256 }}
       artifact_name: ${{ steps.archive.outputs.name }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.0.1
         with:
           python-version: '3.12'
@@ -170,7 +170,7 @@ jobs:
       product_tag: ${{ steps.gate.outputs.product_tag }}
       product_release_url: ${{ steps.gate.outputs.product_release_url }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           fetch-depth: 0
       - name: Trust only github.sha on refs/heads/main
@@ -251,7 +251,7 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
