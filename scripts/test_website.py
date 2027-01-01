@@ -19,7 +19,8 @@ from scripts.build_website import (
     prepare_project,
     publish_design_system,
     publish_shared_index,
-    render_astro_config,
+    stage_version,
+    version_sidebar,
     scoped_links,
 )
 from scripts import changelog_page, docs_backports
@@ -78,7 +79,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn("docker-compose.yml", presentation["stable_docs_backports"][stable_tag])
 
     def test_current_install_examples_use_carbon_mine_registries(self):
-        docs = vc.ROOT / "docs/carbon-panel/src/content/docs"
+        docs = vc.ROOT / "website/src/content/docs"
         compose = (vc.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
         self.assertIn("image: carbonmine/carbon-panel:stable", compose)
         for path in (docs / "getting-started/docker-compose.mdx",
@@ -147,6 +148,7 @@ class WebsiteTests(unittest.TestCase):
                 return subprocess.check_output(["git", *args], cwd=root).decode().strip()
             git("init", "--quiet")
             for name in ("docs/carbon-panel/src/content/docs/intro.md",
+                         "docs/carbon-panel/public/favicon.png",
                          "config.example.yaml", "docker-compose.yml", "buf.yaml", "buf.lock",
                          "proto/example.proto", "oidc/example/config.yml"):
                 file = root / name
@@ -233,16 +235,15 @@ class WebsiteTests(unittest.TestCase):
 
     def test_sidebar_only_contains_pages_at_the_exact_commit(self):
         root = Path(__file__).resolve().parent.parent
-        shell = (root / "docs/carbon-panel/astro.config.mjs").read_text(encoding="utf-8")
-        config = render_astro_config(
-            shell, ["", "introduction", "getting-started/docker-compose"], "/docs/")
-        self.assertIn('slug: "introduction"', config)
-        self.assertIn('slug: "getting-started/docker-compose"', config)
-        self.assertNotIn("modpack-studio", config)
-        self.assertIn("link: '../design-system/'", config)
-        nested = render_astro_config(
-            shell, ["", "introduction"], "/docs/versions/1.0.39/")
-        self.assertIn("link: '../../../design-system/'", nested)
+        sidebar = version_sidebar(["", "introduction", "getting-started/docker-compose"], "/docs/")
+        self.assertEqual(sidebar[0]["slug"], "docs")
+        self.assertEqual(sidebar[1]["slug"], "docs/introduction")
+        self.assertEqual(sidebar[2]["items"][0]["slug"], "docs/getting-started/docker-compose")
+        self.assertNotIn("modpack-studio", str(sidebar))
+        self.assertEqual(sidebar[-1]["link"], "design-system/")
+        nested = version_sidebar(["", "introduction"], "/docs/versions/1.0.39/")
+        self.assertEqual(nested[1]["slug"], "docs/versions/1.0.39/introduction")
+        self.assertEqual(nested[-1], sidebar[-1])
 
 
     def test_design_system_source_links_labels_and_fragments(self):
@@ -279,13 +280,13 @@ class WebsiteTests(unittest.TestCase):
             for href in ('../', '../docs/', '../docs/getting-started/docker-compose/'):
                 self.assertIn(f'href="{href}"', page)
             self.assertIn('src="../assets/brand-horizontal-light.svg"', page)
-            self.assertNotIn('../../landing/', page)
+            self.assertNotIn('../../website/', page)
             self.assertNotIn('../carbon-panel/src/', page)
             css = (design / "site.css").read_text(encoding="utf-8")
             self.assertIn('../assets/fonts/inter-latin-wght-normal.woff2', css)
-            self.assertNotIn('../../landing/', css)
+            self.assertNotIn('../../website/', css)
             links = Links()
-            links.feed((root / "landing/index.html").read_text(encoding="utf-8"))
+            links.feed((root / "website/src/pages/index.astro").read_text(encoding="utf-8"))
             self.assertIn("./design-system/", links.urls)
 
     def test_not_found_ignores_only_its_synthetic_canonical(self):
@@ -315,7 +316,7 @@ class WebsiteTests(unittest.TestCase):
 
     def test_banner_dropdown_and_pinned_links_fail_closed(self):
         root = Path(__file__).resolve().parent.parent
-        template = root / "docs/carbon-panel/src/components/VersionBanner.astro"
+        template = root / "website/src/components/VersionBanner.astro"
         self.assertNotIn("onchange=", template.read_text(encoding="utf-8"))
         contract, catalog = vc.load(root)
         index = vc.version_index(contract, catalog, root)
@@ -480,6 +481,27 @@ class WebsiteTests(unittest.TestCase):
 class PrepareProjectStagingTests(unittest.TestCase):
     """Candidate staging is explicit build state, never a base-path guess."""
 
+    def test_original_example_paths_survive_one_namespaced_build(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work) / "website"
+            for layout, route, depth in [("docs/carbon-panel", "/docs/", 5),
+                                          ("website", "/docs/nightly/", 4)]:
+                snapshot = Path(work) / layout.replace("/", "-")
+                source = snapshot / layout
+                docs = source / "src/content/docs"
+                docs.mkdir(parents=True)
+                (source / "public").mkdir()
+                example = snapshot / "config.example.yaml"
+                example.write_text(layout, encoding="utf-8")
+                (docs / "example.mdx").write_text(
+                    f"import yaml from '{'../' * depth}config.example.yaml?raw';", encoding="utf-8")
+                stage_version(snapshot, source, project, route)
+                output = project / "src/content/docs" / route.strip("/") / "example.mdx"
+                path = output.read_text(encoding="utf-8").split("'")[1].split("?")[0]
+                self.assertEqual((output.parent / path).resolve(), example)
+                with self.assertRaisesRegex(ValueError, "Invalid documentation route"):
+                    stage_version(snapshot, source, project, "/../unsafe/")
+
     def test_same_custom_base_scopes_only_when_candidate_is_flagged(self):
         root = Path(__file__).resolve().parent.parent
         contract, catalog = vc.load(root)
@@ -492,14 +514,11 @@ class PrepareProjectStagingTests(unittest.TestCase):
         for candidate in (False, True):
             with self.subTest(candidate=candidate), tempfile.TemporaryDirectory() as temporary:
                 snapshot = Path(temporary) / "snapshot"
-                head = subprocess.check_output(
-                    ["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-                export_snapshot(root, head, snapshot)
-                prepare_project(snapshot, root / "docs/carbon-panel", index, current,
+                export_snapshot(root, current["commit"], snapshot)
+                project = prepare_project(snapshot, root / "website", index, current,
                                 custom, custom, custom, "https://carbonpanel.dev",
                                 guides, revision, origin, root, candidate=candidate)
-                page = (snapshot / "docs/carbon-panel"
-                        / changelog_page.GENERATED_PAGE).read_text(encoding="utf-8")
+                page = (project / changelog_page.GENERATED_PAGE).read_text(encoding="utf-8")
                 if candidate:
                     self.assertIn("https://carbonpanel.dev/docs/changelog/", page)
                     self.assertNotIn(custom + "docs/changelog/", page)
@@ -594,7 +613,7 @@ class ChannelChangelogTests(unittest.TestCase):
 
     def test_banner_shows_actual_release_and_matching_page_options(self):
         banner = (Path(__file__).resolve().parent.parent
-                  / "docs/carbon-panel/src/components/VersionBanner.astro").read_text(encoding="utf-8")
+                  / "website/src/components/VersionBanner.astro").read_text(encoding="utf-8")
         self.assertIn("const tabLabel = current.tag || current.display;", banner)
         self.assertIn("current.version", banner)
         self.assertIn("rolling ", banner)
