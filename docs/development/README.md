@@ -76,7 +76,9 @@ python3 scripts/check_rulesets.py export
 
 The daily **Ruleset drift** workflow fails when the live rulesets and the files
 differ, and prints the difference. Run `python3 scripts/check_rulesets.py check`
-for the same comparison locally. Neither covers bypass actors, which GitHub shows
+for the same comparison locally. This supported command uses the same
+`scripts/ci/check_rulesets.py` implementation as the workflow.
+Neither covers bypass actors, which GitHub shows
 only to accounts that can edit the ruleset: review those in the settings. Classic
 branch protection rules are not covered either.
 

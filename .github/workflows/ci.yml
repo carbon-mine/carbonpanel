@@ -45,7 +45,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 scripts/ci_scope.py
+            python3 scripts/ci/ci_scope.py
           else
             echo "presentation_only=false" >> "$GITHUB_OUTPUT"
           fi
@@ -62,7 +62,7 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_ci_runner_fallback scripts.test_race_ci scripts.test_check_rulesets
+      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
       - run: python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
@@ -370,12 +370,12 @@ jobs:
 
       - name: Fetch dependencies with bounded transport retries
         timeout-minutes: 10
-        run: python3 scripts/go_mod_download.py
+        run: python3 scripts/ci/go_mod_download.py
 
       - name: Run race detector
         env:
           RACE_LANE: ${{ matrix.lane }}
-        run: python3 scripts/race_ci.py "$RACE_LANE"
+        run: python3 scripts/ci/race_ci.py "$RACE_LANE"
 
   lint-proto:
     name: Proto Lint

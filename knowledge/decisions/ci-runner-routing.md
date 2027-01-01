@@ -9,8 +9,8 @@ code_refs:
   - .github/workflows/ci.yml
   - .github/workflows/ci-runner-fallback.yml
   - .github/workflows/build-inputs.yml
-  - scripts/ci_runner_fallback.py
-  - scripts/test_ci_runner_fallback.py
+  - scripts/ci/ci_runner_fallback.py
+  - scripts/ci/test_ci_runner_fallback.py
   - scripts/workflow-contract.test.mjs
 sources:
   - title: Blacksmith runner tags
@@ -32,7 +32,7 @@ sources:
   reruns (`run_attempt != '1'`) always fall back (`continue-on-error` cannot
   catch pre-start billing rejections).
 - `ci-runner-fallback.yml` (`workflow_run`, active once on `main`) runs on
-  `ubuntu-latest` after attempt 1 fails, calls `scripts/ci_runner_fallback.py`,
+  `ubuntu-latest` after attempt 1 fails, calls `scripts/ci/ci_runner_fallback.py`,
   and calls `rerun-failed-jobs` only when a job failed before start
   (`runner_id` 0/null, empty `steps`) with a `blacksmith-*` label or spend-limit
   annotation. Attempt 2 routes those failed jobs to `ubuntu-24.04`.

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts.ci_scope import presentation_only
+from . import ci_scope
 
 
 class CIScopeTests(unittest.TestCase):
@@ -45,7 +45,7 @@ class CIScopeTests(unittest.TestCase):
         previous = Path.cwd()
         try:
             os.chdir(directory or self.root)
-            return presentation_only(event, *args)
+            return ci_scope.presentation_only(event, *args)
         finally:
             os.chdir(previous)
 
@@ -93,7 +93,7 @@ class CIScopeTests(unittest.TestCase):
     def test_unverified_diff_cannot_skip(self):
         args = self.comparison()
         self.assertFalse(self.classify(args))
-        with patch("scripts.ci_scope.git", side_effect=subprocess.TimeoutExpired("git", 30)):
+        with patch.object(ci_scope, "git", side_effect=subprocess.TimeoutExpired("git", 30)):
             self.assertFalse(self.classify(args))
 
 
@@ -102,12 +102,12 @@ class WebsiteWorkflowScopeTests(unittest.TestCase):
         for path in ("docs/website-source.json", "website/package-lock.json",
                      "website/src/content/docs/config.ts", "website/public/schemav1.yaml",
                      "landing/index.html", "docs/carbon-panel/src/content/docs/guide.mdx"):
-            with self.subTest(path=path), patch("scripts.ci_scope.verified_pr_paths", return_value=[path]):
-                self.assertFalse(presentation_only("pull_request", "merge", "base", "head"))
+            with self.subTest(path=path), patch.object(ci_scope, "verified_pr_paths", return_value=[path]):
+                self.assertFalse(ci_scope.presentation_only("pull_request", "merge", "base", "head"))
 
     def test_website_checks_and_main_rehearsal_cover_site_and_pin_inputs(self):
         import yaml
-        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
         for file, event in (("docs.yml", "pull_request"), ("landing.yml", "push")):
             with self.subTest(workflow=file):
                 workflow = yaml.load((workflows / file).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)

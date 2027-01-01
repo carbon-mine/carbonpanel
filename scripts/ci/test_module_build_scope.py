@@ -6,9 +6,9 @@ import shlex
 import unittest
 from unittest.mock import patch
 
-from scripts import module_build_scope as scope
+from . import module_build_scope as scope
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BASE = "a" * 40
 HEAD = "b" * 40
 MERGE = "d" * 40
@@ -39,6 +39,18 @@ class ModuleBuildScopeTests(unittest.TestCase):
                      ".github/workflows/build-inputs.yml", "scripts/module_build_scope.py"):
             with self.subTest(path=path):
                 self.assertEqual(scope.scope_for_paths([path]), (scope.MODULES, False))
+
+    def test_selector_changes_trigger_both_images_and_the_launcher(self):
+        import yaml
+        workflow = ROOT / ".github/workflows/build-inputs.yml"
+        triggers = yaml.load(workflow.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["on"]
+        for directory in ("scripts", "scripts/ci"):
+            for file in ("__init__.py", "ci_scope.py", "module_build_scope.py", "test_module_build_scope.py"):
+                path = f"{directory}/{file}"
+                with self.subTest(path=path):
+                    self.assertIn(path, triggers["pull_request"]["paths"])
+                    self.assertIn(path, triggers["push"]["paths"])
+                    self.assertEqual(scope.scope_for_paths([path]), (scope.MODULES, False))
 
     def test_docker_context_copy_inputs_match_the_guard(self):
         for module, expected in scope.DOCKER_INPUTS.items():

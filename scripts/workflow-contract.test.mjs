@@ -469,6 +469,8 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
   const source = read('build-inputs.yml');
   const inspector = jobSection(source, 'module-scope');
   assert.match(inspector, /^    if: github\.event_name == 'pull_request'$/m);
+  assert.match(inspector, /^      - run: python3 -m unittest scripts\.ci\.test_module_build_scope$/m);
+  assert.match(inspector, /^        run: python3 -m scripts\.ci\.module_build_scope$/m);
   assert.match(inspector, /^      skip_launcher: \$\{\{ steps\.scope\.outputs\.skip_launcher \}\}$/m);
 
   const launcher = jobSection(source, 'launcher');
@@ -518,7 +520,7 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(scope, /fetch-depth: 2/);
   assert.match(scope, /persist-credentials: false/);
-  assert.match(scope, /python3 scripts\/ci_scope\.py/);
+  assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
 
   assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
 });
@@ -691,7 +693,7 @@ test('PR race lanes share one aggregate dependency and main keeps the full lane'
   const gate = jobSection(source, 'merge-queue-gate');
   assert.match(race, /fail-fast: false/);
   assert.match(race, /fromJSON\(github\.event_name == 'pull_request' && '\["packages","services-1","services-2"\]' \|\| '\["full"\]'\)/);
-  assert.match(race, /run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
+  assert.match(race, /run: python3 scripts\/ci\/race_ci\.py "\$RACE_LANE"/);
   assert.match(gate, /^      - test-race$/m);
 });
 
@@ -700,7 +702,7 @@ test('pull requests run the tests of the ruleset check', () => {
   // request, so this job is what stops a change that breaks the check.
   const tools = jobSection(read('ci.yml'), 'release-tools');
   assert.doesNotMatch(tools, /^    if:/m);
-  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
+  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.ci\.test_check_rulesets(?: \S+)*$/m);
 });
 
 test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
@@ -725,7 +727,7 @@ test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', ()
       assert.match(source, /permissions:\n\s+contents: read\n\s+actions: write/);
       assert.match(source, /github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1/);
       assert.match(source, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
-      assert.match(source, /run: python3 scripts\/ci_runner_fallback\.py/);
+      assert.match(source, /run: python3 scripts\/ci\/ci_runner_fallback\.py/);
       continue;
     }
     const allowed = expected.get(name);

@@ -7,14 +7,12 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parent.parent
-# Allow both `python -m unittest scripts.test_acceptance_matrix` and direct
-# `python scripts/test_acceptance_matrix.py` invocations.
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+if __package__:
+    from . import check_acceptance_matrix as freshness
+else:
+    import check_acceptance_matrix as freshness
 
-from scripts import check_acceptance_matrix as freshness
-
+ROOT = Path(__file__).resolve().parents[2]
 MATRIX = Path("docs") / "testing" / "oss-406-acceptance-matrix.md"
 SCRIPT = Path(__file__).with_name("check_acceptance_matrix.py")
 
@@ -51,12 +49,14 @@ class LiveMatrixTests(unittest.TestCase):
         self.assertGreaterEqual(checked, 20)
 
     def test_command_exits_zero_on_real_matrix(self):
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT)], cwd=ROOT,
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("passed", result.stdout)
+        for script in (SCRIPT, ROOT / "scripts/check_acceptance_matrix.py"):
+            with self.subTest(script=script):
+                result = subprocess.run(
+                    [sys.executable, str(script)], cwd=ROOT,
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("passed", result.stdout)
 
 
 class FixtureTests(unittest.TestCase):

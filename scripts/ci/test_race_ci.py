@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from scripts import race_ci
+from . import race_ci
 
 
 class RaceCITests(unittest.TestCase):

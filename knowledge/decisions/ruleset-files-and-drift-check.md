@@ -8,7 +8,8 @@ code_refs:
   - .github/rulesets
   - .github/workflows/ruleset-drift.yml
   - scripts/check_rulesets.py
-  - scripts/test_check_rulesets.py
+  - scripts/ci/check_rulesets.py
+  - scripts/ci/test_check_rulesets.py
 sources:
   - title: GitHub REST API for repository rulesets
     resource: https://docs.github.com/en/rest/repos/rules

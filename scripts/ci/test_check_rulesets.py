@@ -8,11 +8,12 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import check_rulesets
+from . import check_rulesets
 
 LIST_PATH = "repos/carbon-mine/carbonpanel/rulesets?per_page=100"
 RULESETS = [
@@ -43,6 +44,21 @@ def cut_short(path, text, **_):
     """Stand in for Path.write_text when the disk fills part-way."""
     path.write_bytes(text[:20].encode())
     raise OSError("disk full")
+
+
+class RulesetCommandTest(unittest.TestCase):
+    def test_default_directory_contains_the_checked_in_rulesets(self):
+        self.assertTrue(check_rulesets.recorded_files(check_rulesets.RULESET_DIR))
+
+    def test_documented_command_refuses_an_empty_directory(self):
+        command = Path(__file__).resolve().parents[1] / "check_rulesets.py"
+        with tempfile.TemporaryDirectory(prefix="empty rulesets ") as directory:
+            result = subprocess.run(
+                [sys.executable, str(command), "check", "--dir", directory], cwd=directory,
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("no recorded rulesets", result.stderr)
 
 
 class RulesetCheckTest(unittest.TestCase):

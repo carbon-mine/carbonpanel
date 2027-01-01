@@ -5,7 +5,8 @@
 import json
 import os
 from pathlib import Path
-from scripts.ci_scope import verified_pr_paths
+
+from .ci_scope import verified_pr_paths
 
 MODULES = ("geyser", "status")
 # Repository context copied by the two Dockerfiles. Container-stage copies do
@@ -16,8 +17,10 @@ DOCKER_INPUTS = {
 }
 SHARED = {
     ".dockerignore", ".github/workflows/build-inputs.yml", "toolchain-versions.json",
-    "go.work", "go.work.sum", "scripts/module_build_scope.py",
-    "scripts/test_module_build_scope.py", "scripts/ci_scope.py",
+    "go.work", "go.work.sum", "scripts/__init__.py", "scripts/ci/__init__.py",
+    # A move or deletion can report either side of the selector path change.
+    "scripts/module_build_scope.py", "scripts/test_module_build_scope.py", "scripts/ci_scope.py",
+    "scripts/ci/module_build_scope.py", "scripts/ci/test_module_build_scope.py", "scripts/ci/ci_scope.py",
 }
 # Limit launcher skips to module-local source and recipes. Shared checkout and
 # toolchain controls keep the launcher even when found under a module directory.

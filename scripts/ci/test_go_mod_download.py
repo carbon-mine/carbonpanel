@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from scripts.go_mod_download import download
+from .go_mod_download import download
 
 
 class GoModuleDownloadTests(unittest.TestCase):

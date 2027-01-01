@@ -5,7 +5,8 @@ file is the durable index OSS-406 asks for: one row per required dimension, poin
 test or CI job that actually exercises it. It is evidence by reference, not a verification run; each
 row's job/test was read at the head above. Row 2 was refreshed at `3391c1aae` (evidence read at `7b6758b9e`).
 
-**Freshness:** `scripts/check_acceptance_matrix.py` fails CI when a backticked path in the matrix
+**Freshness:** Run `python3 scripts/check_acceptance_matrix.py` locally. CI uses the same
+`scripts/ci/check_acceptance_matrix.py` check. It fails when a backticked path in the matrix
 table or the prioritized backlog no longer exists, and reports past-EOF line ranges for the citation
 forms it parses (`path:12`, `path:12-34`, `path:12,34-56`). Tokens it cannot parse, and bare `:NN`
 continuations of a previous citation in the same cell, are skipped, so the guard is a delete/rot
@@ -60,11 +61,11 @@ and deterministic scale and resource budgets. Sub-surfaces still unproven: nativ
    cancellation paths outside the feature suites.
 5. **P2 — Upgrade rehearsal deployment modes.** Add the compose controller+node profile to the weekly
    upgrade rehearsal so packaging and deployment modes are exercised together.
-6. **P3 — Matrix freshness check (implemented 2026-12-10).** `scripts/check_acceptance_matrix.py`
+6. **P3 — Matrix freshness check (implemented 2026-12-10).** `scripts/ci/check_acceptance_matrix.py`
    fails when a cited workflow/test path in this file no longer exists and reports cited line
-   ranges past EOF; `scripts/test_acceptance_matrix.py` covers the real matrix plus a missing-path
+   ranges past EOF; `scripts/ci/test_acceptance_matrix.py` covers the real matrix plus a missing-path
    fixture. Evidence: the release-tools job in `.github/workflows/ci.yml` runs
-   `python3 -m unittest scripts.test_acceptance_matrix`.
+   `python3 -m unittest scripts.ci.test_acceptance_matrix`.
 
 ## Refresh log
 

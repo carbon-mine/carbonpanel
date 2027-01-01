@@ -6,7 +6,7 @@
 import json
 import unittest
 
-from scripts.ci_runner_fallback import handle_fallback
+from .ci_runner_fallback import handle_fallback
 
 
 class CiRunnerFallbackTests(unittest.TestCase):
