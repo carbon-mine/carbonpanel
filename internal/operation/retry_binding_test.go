@@ -26,6 +26,7 @@ import (
 // ID. While listFails is set it cannot list containers.
 type fakeDaemon struct {
 	host                   string
+	state                  string // of the container
 	lists, infos           atomic.Int32
 	infosBeforeFirstList   atomic.Int32
 	containerCalls, writes atomic.Int32
@@ -37,7 +38,7 @@ type fakeDaemon struct {
 
 func newFakeDaemon(t *testing.T, id, container string) *fakeDaemon {
 	t.Helper()
-	d := &fakeDaemon{}
+	d := &fakeDaemon{state: "running"}
 	var ping, list sync.Once
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/containers/") {
@@ -83,7 +84,7 @@ func newFakeDaemon(t *testing.T, id, container string) *fakeDaemon {
 				_, _ = w.Write([]byte(`[]`))
 				return
 			}
-			_, _ = w.Write([]byte(`[{"Id":"` + container + `","Names":["/` + container + `"],"State":"running"}]`))
+			_, _ = w.Write([]byte(`[{"Id":"` + container + `","Names":["/` + container + `"],"State":"` + d.state + `"}]`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"message":"not found"}`))

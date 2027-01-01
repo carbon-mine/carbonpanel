@@ -146,6 +146,41 @@ func checkDaemon(ctx context.Context, op db.ServerOperation, checked db.ServerBi
 	return nil
 }
 
+// acceptAnswer returns the binding an observation counts for. checked is the
+// binding that was compared before the daemon was asked. When the binding changed
+// after that comparison, the answer is refused unless the same daemon gave it.
+func acceptAnswer(ctx context.Context, op db.ServerOperation, checked db.ServerBinding, observed Observed) (db.ServerBinding, error) {
+	if !answeredElsewhere(op, observed) {
+		return checked, nil
+	}
+	if err := checkDaemon(ctx, op, checked, observed); err != nil {
+		return db.ServerBinding{}, fmt.Errorf("its node changed while it was being checked: %w", err)
+	}
+	// The answer counts for the endpoint that gave it.
+	checked.NodeID, checked.EndpointGeneration = observed.NodeID, observed.EndpointGeneration
+	return checked, nil
+}
+
+// ObserveRecordedBinding observes the container of an interrupted operation and
+// returns the binding the answer counts for. It fails when the server's binding
+// is no longer the recorded one, and when another daemon answered. The caller
+// must release the operation only while that binding still holds.
+func ObserveRecordedBinding(ctx context.Context, store any, observer Observer, op db.ServerOperation) (Observed, db.ServerBinding, error) {
+	verdict := bindingReview(ctx, store, op)
+	if verdict.changed {
+		return Observed{}, db.ServerBinding{}, fmt.Errorf("server %s no longer matches the recorded node binding: %s", op.ServerID, verdict.reason)
+	}
+	if observer == nil {
+		return Observed{}, db.ServerBinding{}, errors.New("no container observer is configured")
+	}
+	observed, err := observer.Observe(ctx, op.ServerID, op.ContainerID)
+	if err != nil {
+		return Observed{}, db.ServerBinding{}, fmt.Errorf("observe container identity: %w", err)
+	}
+	binding, err := acceptAnswer(ctx, op, verdict.binding, observed)
+	return observed, binding, err
+}
+
 // missingNodeReview preserves the controller-local path when no node row
 // exists. A remote node id without a row is still left to the observer, whose
 // locator fails closed instead of falling back to the local daemon.
@@ -172,18 +207,27 @@ func localNodeBinding(nodeID string) bool {
 	}
 }
 
-// ReviewRecordedBinding reports whether a staged operation recorded a node
-// binding that no longer matches the server's configured node. Staged
-// publication and discard recovery run after operation recovery at startup and
-// observe through the server's current node, so they must apply this gate
-// before touching a batch. A journal with no recorded binding can only belong
-// to the controller-local daemon, so it keeps the existing container-identity
-// checks while the server's node is local; once the server is assigned to a
-// remote node the journal cannot be placed, and operation recovery already
-// holds it.
-func ReviewRecordedBinding(ctx context.Context, store any, op db.ServerOperation) (string, bool) {
+// ErrBindingMoved marks a server that is no longer bound to the node its
+// operation recorded. Trying again does not change that.
+var ErrBindingMoved = errors.New("server no longer matches the recorded node binding")
+
+// CheckRecordedBinding returns an error when a staged operation recorded a node
+// binding that is not the server's configured one, and wraps ErrBindingMoved
+// unless a row could not be read. Staged discard recovery runs after operation
+// recovery at startup and opens the server's current node, so it must apply this
+// gate before touching a batch. A journal with no recorded binding can only
+// belong to the controller-local daemon, so it passes while the server's node is
+// local; once the server is assigned to a remote node the journal cannot be
+// placed, and operation recovery already holds it.
+func CheckRecordedBinding(ctx context.Context, store any, op db.ServerOperation) error {
 	verdict := bindingReview(ctx, store, op)
-	return verdict.reason, verdict.changed
+	if !verdict.changed {
+		return nil
+	}
+	if verdict.unreadable {
+		return errors.New(verdict.reason)
+	}
+	return fmt.Errorf("%w: %s", ErrBindingMoved, verdict.reason)
 }
 
 func bindingHeldDetail(op db.ServerOperation, reason string) string {
