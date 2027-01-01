@@ -508,10 +508,11 @@ class HistoricalVersionReplacementTests(unittest.TestCase):
         self.assertEqual(data["pre_change"]["stable"]["commit"], STABLE_COMMIT)
         self.assertEqual(data["refs"]["v1.0.40"]["peeled_commit"], STABLE_COMMIT)
         self.assertFalse(data["public_actions"]["refs_moved"])
-        timeline = "web/src/lib/changelog.md"
-        self.assertIn(timeline, data["pre_change"]["files"])
-        self.assertEqual(data["pre_change"]["files"][timeline]["sha256"],
-                         proposal_tool._sha256(ROOT / timeline))
+        for timeline in ("web/src/lib/changelog.md", "website/src/content/docs/changelog.md",
+                         "website/src/pages/index.astro"):
+            self.assertIn(timeline, data["pre_change"]["files"])
+            self.assertEqual(data["pre_change"]["files"][timeline]["sha256"],
+                             proposal_tool._sha256(ROOT / timeline))
         for relative in proposal_tool.PUBLIC_TIMELINE_FILES:
             self.assertIn(relative, data["pre_change"]["files"])
         with self.assertRaises(ValueError):
