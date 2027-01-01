@@ -53,7 +53,7 @@ revisions = set()
 for i in (1, 2, 3):
     samples = {}
     lanes = []
-    for path in (Path(sys.argv[1]) / f"attempt{i}").rglob("*.json"):
+    for path in sorted((Path(sys.argv[1]) / f"attempt{i}").rglob("*.json")):
         report = json.loads(path.read_text())
         assert report["status"] == "pass"
         revisions.add(report["revision"])
