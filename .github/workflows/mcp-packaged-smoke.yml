@@ -13,6 +13,8 @@ on:
       - 'go.sum'
       - 'cmd/carbonpanel-mcp/**'
       - 'internal/mcp/**'
+      - 'scripts/__init__.py'
+      - 'scripts/mcp/__init__.py'
       - 'scripts/mcp_build_only_packaged_smoke.py'
       - 'scripts/mcp_stdio_smoke.py'
       - 'scripts/mcp/mcp_build_only_packaged_smoke.py'
