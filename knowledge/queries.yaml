@@ -36,6 +36,8 @@
   expect: operations/deep-sleep
 - query: Does a player knock start an intentionally stopped server?
   expect: operations/deep-sleep
+- query: How does web/embed.go embed the console build without the demo?
+  expect: architecture/runtime-shape
 - query: Which commands verify the frontend?
   expect: workflows/frontend-change
 - query: How does the console stop scrollbar layout jump and honor reduced motion?

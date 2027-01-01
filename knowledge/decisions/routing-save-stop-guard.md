@@ -8,8 +8,8 @@ code_refs:
   - internal/rpc/services/proxy.go
   - internal/rpc/services/proxy_routing_stop_guard_test.go
   - proto/carbonpanel/v1/proxy.proto
-  - web/carbon-panel/src/lib/components/server-routing.svelte
-  - web/carbon-panel/src/lib/components/server-routing.dom.test.ts
+  - web/src/lib/components/server-routing.svelte
+  - web/src/lib/components/server-routing.dom.test.ts
 sources:
   - title: OSS-523
     resource: https://carbonpanel.atlassian.net/browse/OSS-523

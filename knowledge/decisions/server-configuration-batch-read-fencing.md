@@ -5,12 +5,12 @@ description: The Configuration screen applies only the newest staging-window rea
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/stores/scheduled-batch.ts
-  - web/carbon-panel/src/lib/components/server-configuration.svelte
-  - web/carbon-panel/src/lib/components/server-ui/ScheduledChanges.svelte
-  - web/carbon-panel/src/lib/components/ScheduleChangesDialog.svelte
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/routes/servers
+  - web/src/lib/stores/scheduled-batch.ts
+  - web/src/lib/components/server-configuration.svelte
+  - web/src/lib/components/server-ui/ScheduledChanges.svelte
+  - web/src/lib/components/ScheduleChangesDialog.svelte
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/routes/servers
 sources:
   - title: Frontend resilience
     resource: https://carbonpanel.atlassian.net/browse/OSS-185

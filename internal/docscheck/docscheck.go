@@ -51,9 +51,9 @@ var pathAliases = []struct {
 	target string
 }{
 	{"Services/", "internal/rpc/services/"},
-	{"Components/", "web/carbon-panel/src/lib/components/"},
-	{"routes/", "web/carbon-panel/src/routes/"},
-	{"lib/", "web/carbon-panel/src/lib/"},
+	{"Components/", "web/src/lib/components/"},
+	{"routes/", "web/src/routes/"},
+	{"lib/", "web/src/lib/"},
 }
 
 // continuationRoots are tried when a reference is written relative to the
@@ -68,8 +68,8 @@ var continuationRoots = []string{
 	"internal/minecraft/",
 	"internal/scheduler/",
 	"internal/module/",
-	"web/carbon-panel/src/",
-	"web/carbon-panel/src/lib/components/",
+	"web/src/",
+	"web/src/lib/components/",
 	"docs/",
 }
 

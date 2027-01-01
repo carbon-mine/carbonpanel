@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // sticky TOC, and the resynced lib copy.
 const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
 const libCopy = readFileSync(new URL('../../lib/changelog.md', import.meta.url), 'utf8');
-const root = readFileSync(new URL('../../../../../CHANGELOG.md', import.meta.url), 'utf8');
+const root = readFileSync(new URL('../../../../CHANGELOG.md', import.meta.url), 'utf8');
 
 test('lib changelog copy is resynced from the root CHANGELOG', () => {
 	assert.equal(libCopy, root);

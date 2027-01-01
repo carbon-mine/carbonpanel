@@ -1371,7 +1371,7 @@ def package(args):
     commit = run("git", "rev-parse", "HEAD")
     if subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=ROOT).returncode:
         raise ValueError("Release builds require a clean tracked tree")
-    frontend = ROOT / "web/carbon-panel/build"
+    frontend = ROOT / "web/build"
     if not (frontend / "index.html").is_file() or not (frontend / "_app").is_dir():
         raise ValueError("Build the complete, versioned frontend before packaging")
     if not any(display.encode() in asset.read_bytes() or tag.encode() in asset.read_bytes()

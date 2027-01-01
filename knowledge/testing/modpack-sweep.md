@@ -6,7 +6,7 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - docs/testing/modpack-compatibility-sweep.md
-  - web/carbon-panel/src/routes/modpacks
+  - web/src/routes/modpacks
 sources:
   - title: Modpack compatibility sweep
     resource: ../../docs/testing/modpack-compatibility-sweep.md

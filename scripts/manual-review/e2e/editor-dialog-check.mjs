@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = path.join(here, 'editor-dialog');
-const project = path.resolve(here, '../../../web/carbon-panel');
+const project = path.resolve(here, '../../../web');
 const requireFrontend = createRequire(path.join(project, 'package.json'));
 const { createServer, build, preview } = await import(pathToFileURL(requireFrontend.resolve('vite')).href);
 const { svelte } = await import(pathToFileURL(requireFrontend.resolve('@sveltejs/vite-plugin-svelte')).href);

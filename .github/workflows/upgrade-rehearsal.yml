@@ -63,7 +63,7 @@ jobs:
       # go:embed of the console requires the directory to exist on a fresh
       # checkout; this matches the backend jobs in ci.yml.
       - name: Ensure embedded web build directory exists
-        run: mkdir -p web/carbon-panel/build && touch web/carbon-panel/build/.gitkeep
+        run: mkdir -p web/build && touch web/build/.gitkeep
 
       - name: Run offline helper fail-closed tests
         run: python3 -m unittest scripts.test_upgrade_rehearsal_ci

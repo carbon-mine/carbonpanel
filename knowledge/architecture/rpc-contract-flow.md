@@ -4,7 +4,7 @@ title: "RPC contract — Flow + Invariants + Read next"
 description: "Regenerate with make proto (Docker + pinned Buf); generation and formatting"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/carbon-panel/src/lib/proto, internal/nodescan]
+code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/src/lib/proto, internal/nodescan]
 sources:
   - title: Parent concept
     resource: rpc-contract.md
@@ -19,7 +19,7 @@ sources:
    `internal/rpc/services`.
 4. Map the RPC to a permission and add negative authorization tests.
 5. Consume the generated TypeScript client from
-   `web/carbon-panel/src/lib/proto`.
+   `web/src/lib/proto`.
 
 # Invariants
 

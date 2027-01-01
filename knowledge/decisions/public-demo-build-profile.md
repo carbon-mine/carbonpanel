@@ -5,8 +5,8 @@ description: The shared Panel app selects synthetic demo adapters only in a sepa
 status: draft
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/public-demo
-  - web/carbon-panel/sveltekit.config.js
+  - web/src/lib/public-demo
+  - web/sveltekit.config.js
   - scripts/web-demo-build.sh
   - scripts/web-build.sh
   - scripts/demo-gate/artifact.mjs

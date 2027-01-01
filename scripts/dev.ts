@@ -64,7 +64,7 @@ export function developmentPlan(
 				name: 'frontend',
 				command: process.execPath,
 				args: ['run', 'dev'],
-				cwd: join(root, 'web', 'carbon-panel'),
+				cwd: join(root, 'web'),
 				env: childEnv
 			}
 		]

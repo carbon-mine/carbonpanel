@@ -135,4 +135,4 @@ cannot observe each other's writes.
 ## Verification
 
 Package-local tests: `bun test src/lib/public-demo/fleet` from
-`web/carbon-panel`, or the repository-level frontend test command.
+`web`, or the repository-level frontend test command.

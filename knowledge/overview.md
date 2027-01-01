@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs:
   - cmd/carbon-panel
   - internal
-  - web/carbon-panel
+  - web
 sources:
   - title: README
     resource: ../README.md

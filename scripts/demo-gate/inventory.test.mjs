@@ -373,7 +373,7 @@ test('the players redirect route is inventoried once with its declared contract'
 
 test('load-only page files are routes and a component plus load file is emitted once', () => {
   const root = mkdtempSync(join(tmpdir(), 'demo-gate-routes-'));
-  const routesDir = join(root, 'web', 'carbon-panel', 'src', 'routes');
+  const routesDir = join(root, 'web', 'src', 'routes');
   try {
     mkdirSync(join(routesDir, 'a'), { recursive: true });
     writeFileSync(join(routesDir, 'a', '+page.svelte'), '<!-- component -->');

@@ -8,7 +8,7 @@ code_refs:
   - proto/carbonpanel/v1
   - internal/rbac
   - internal/rpc
-  - web/carbon-panel/src/lib/proto
+  - web/src/lib/proto
 ---
 
 # Steps

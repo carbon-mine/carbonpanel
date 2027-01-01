@@ -10,7 +10,7 @@ code_refs:
   - internal/config/config.go
   - config.example.yaml
   - pkg/routing
-  - web/carbon-panel/src/lib/components/server-routing.svelte
+  - web/src/lib/components/server-routing.svelte
 sources:
   - title: Design specification
     resource: ../../DESIGN.md

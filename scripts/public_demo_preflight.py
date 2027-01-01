@@ -255,7 +255,7 @@ def checkpoint_identity(selection):
     return identifier, run_id, source, label
 
 
-def preflight(args):
+def preflight(args, *, event=None, console_root=None):
     root = args.candidate
     sha = args.source_commit
     artifact.require(artifact.SHA.fullmatch(sha), "invalid candidate source")
@@ -263,7 +263,13 @@ def preflight(args):
     sidecar = unique(root, artifact.ARCHIVE_RECEIPT_NAME)
     manifest = unique(root, artifact.MANIFEST_NAME)
     nightly = unique(root, "nightly-receipt.json")
-    candidate = artifact.validate_archive_files(archive, sidecar)
+    # Only the workflow's event and pinned selector can opt into inspection.
+    # Rollout and requalification supply neither and always use the current contract.
+    historical = event == "workflow_dispatch" and console_root == "web/carbon-panel"
+    artifact.require(historical or (event is None and console_root is None) or
+                     (event in ("workflow_dispatch", "workflow_run") and console_root == "web"),
+                     "unexpected event or pinned console layout")
+    candidate = artifact.validate_archive_files(archive, sidecar, retained_rollback=historical)
     artifact.require(candidate["source_commit"] == sha and candidate["manifest_sha256"] == artifact.sha256_file(manifest),
                      "candidate package and extracted manifest disagree")
     captured = artifact.normalize_nightly(artifact.read_json(nightly))
@@ -287,6 +293,14 @@ def preflight(args):
             _, _, selected_source, public_version = checkpoint_identity(artifact.read_json(selection))
             artifact.require(selected_source == previous_sha and public_version == verified["demo_version"],
                              "deployed checkpoint does not match the observed public demo version")
+    if historical:
+        # The rollback reader also accepts current builds. Require the exact old
+        # selection and verify the extracted tree before returning a terminal hold.
+        artifact.require(artifact.read_manifest(manifest).get("build_selection") == artifact.PRE_MOVE_BUILD_SELECTION,
+                         "pinned pre-move console and package build selection disagree")
+        artifact.validate_manifest(manifest, manifest.parent, expected_source=sha, retained_rollback=True)
+        artifact.load_nightly(args.live_index)
+        return "hold", "Manual pre-move builds are for inspection only."
     check = artifact.recheck(argparse.Namespace(
         manifest=manifest, artifact=manifest.parent, nightly_receipt=args.live_index, nightly_url=None,
         last_good_manifest=previous_manifest, checked_at=None, require_eligible=False,
@@ -330,6 +344,8 @@ def main(argv=None):
     run = commands.add_parser("decide")
     run.add_argument("--candidate", type=Path, required=True)
     run.add_argument("--source-commit", required=True)
+    run.add_argument("--event")
+    run.add_argument("--console-root")
     run.add_argument("--live-index", type=Path, required=True)
     run.add_argument("--retained", type=Path)
     run.add_argument("--retained-source")
@@ -367,7 +383,7 @@ def main(argv=None):
             print(f"{key}={value}")
         return 0
     try:
-        action, reason = preflight(args)
+        action, reason = preflight(args, event=args.event, console_root=args.console_root)
     except (artifact.ArtifactError, OSError, ValueError, TypeError, KeyError, AttributeError, zipfile.BadZipFile) as error:
         action, reason = "error", str(error)
     artifact.write_json(args.output, {"schema": "carbon-panel-public-demo-preflight/v1",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Starts the accessibility fixture on a loopback-only port and prints
-// A11Y_FIXTURE_URL=<url> once Vite is listening. Run from web/carbon-panel:
+// A11Y_FIXTURE_URL=<url> once Vite is listening. Run from web:
 //   bun test/a11y-fixture/serve.mjs
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';

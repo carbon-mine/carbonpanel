@@ -8,6 +8,7 @@ from pathlib import Path
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -2003,14 +2004,18 @@ class ReleaseTests(unittest.TestCase):
         # package() search must find that exact string for a rehearsal tag.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            frontend = root / "web/carbon-panel/build/_app"
+            frontend = root / "web/build/_app"
             frontend.mkdir(parents=True)
-            (root / "web/carbon-panel/build/index.html").write_text("<html>", encoding="utf-8")
-            (frontend / "app.js").write_text("window.APP_VERSION='0.0.0-verify.9'", encoding="utf-8")
-            value = "v0.0.0-verify.9"
-            display = release.display_version(value)
-            self.assertIn(display.encode(), (frontend / "app.js").read_bytes())
-            self.assertNotEqual(display, value)
+            (root / "web/build/index.html").write_text("<html>", encoding="utf-8")
+            args = argparse.Namespace(version="v0.0.0-verify.9", goos="linux", goarch="amd64")
+            with patch.object(release, "ROOT", root), patch.object(release, "run", return_value="a" * 40), \
+                    patch.object(release.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                with self.assertRaisesRegex(ValueError, "does not contain the release version"):
+                    release.package(args)
+                (frontend / "app.js").write_text("window.APP_VERSION='0.0.0-verify.9'", encoding="utf-8")
+                # The canonical UI version now passes; stop at the next packaging prerequisite.
+                with self.assertRaisesRegex(ValueError, "Missing stamped release OpenAPI input"):
+                    release.package(args)
 
     def test_workflow_uses_one_canonical_version_form(self):
         source = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -2075,6 +2080,75 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("verify-immutable", job_block("publish-immutable"))
         self.assertIn("release-record", job_block("publish"))
         self.assertNotIn("github.event_name == 'push'", source)
+
+
+class ReleaseConsoleWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        import yaml
+        source = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.jobs = yaml.safe_load(source)["jobs"]
+        self.frontend = self.jobs["frontend"]["steps"]
+
+    def test_select_locked_console_from_pinned_checkout(self):
+        selector = next(step["run"] for step in self.frontend if step.get("id") == "console")
+        # Honor Git Bash on PATH rather than the Windows system WSL launcher.
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash)
+        current, historical = "web", "web/carbon-panel"
+        for packages, locks, expected in (
+            ([current], [current], current),
+            ([historical], [historical], historical),
+            ([], [], None),
+            ([current], [], None),
+            ([], [historical], None),
+            ([current, historical], [current, historical], None),
+            ([current, historical], [historical], None),
+            ([current], [current, historical], None),
+        ):
+            with self.subTest(packages=packages, locks=locks), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for filename, paths in (("package.json", packages), ("bun.lock", locks)):
+                    for path in paths:
+                        (root / path).mkdir(parents=True, exist_ok=True)
+                        (root / path / filename).touch()
+                output = root / "output"
+                output.touch()
+                result = subprocess.run([bash, "-e", "-c", selector], cwd=root,
+                                        env={**os.environ, "GITHUB_OUTPUT": output.name},
+                                        capture_output=True, text=True)
+                if expected:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(output.read_text().splitlines(), [f"root={expected}"])
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("::error::", result.stdout)
+                    self.assertEqual(output.read_text(), "")
+
+    def test_release_inputs_keep_the_pinned_embed_path(self):
+        for job in ("frontend", "binaries", "image"):
+            with self.subTest(job=job):
+                steps = self.jobs[job]["steps"]
+                self.assertTrue(steps[0]["uses"].startswith("actions/checkout@"))
+                self.assertEqual(steps[0]["with"]["ref"], "${{ needs.plan.outputs.commit }}")
+                self.assertFalse(steps[0]["with"]["persist-credentials"])
+                if job != "frontend":
+                    download = next(step for step in steps
+                                    if step.get("with", {}).get("name") == "release-build-inputs")
+                    self.assertEqual(download["with"]["path"], ".")
+
+        selected = "${{ steps.console.outputs.root }}"
+        build = next(step for step in self.frontend if "bun install" in step.get("run", ""))
+        self.assertEqual(build["working-directory"], selected)
+        self.assertEqual(build["run"].splitlines(), ["bun install --frozen-lockfile", "bun run build"])
+        stage = next(step for step in self.frontend if step.get("run", "").startswith("cp "))
+        self.assertEqual(stage["env"]["CONSOLE_ROOT"], selected)
+        self.assertEqual(stage["run"], 'cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"')
+        verify = next(step for step in self.frontend if "verify-ui" in step.get("run", ""))
+        self.assertEqual(verify["env"]["CONSOLE_ROOT"], selected)
+        self.assertIn('verify-ui "$CONSOLE_ROOT/build" "$RELEASE_SEMVER"', verify["run"])
+        upload = next(step for step in self.frontend if step.get("with", {}).get("name") == "release-build-inputs")
+        self.assertEqual(upload["with"]["path"].splitlines(),
+                         [f"{selected}/build", ".website-build/release-schema/openapi.yaml"])
 
 
 class ChannelPromotionTests(unittest.TestCase):

@@ -44,7 +44,7 @@ import (
 	"github.com/athNdev/carbon-panel/pkg/logger"
 	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 	"github.com/athNdev/carbon-panel/pkg/upload"
-	web "github.com/athNdev/carbon-panel/web/carbon-panel"
+	web "github.com/athNdev/carbon-panel/web"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )

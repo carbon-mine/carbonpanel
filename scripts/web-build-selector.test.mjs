@@ -14,8 +14,8 @@ import { hashArtifact, readDemoStamp, validateManifest } from './demo-gate/artif
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONFIGS = [
-  'web/carbon-panel/sveltekit.config.js',
-  'web/carbon-panel/vite.config.ts',
+  'web/sveltekit.config.js',
+  'web/vite.config.ts',
 ];
 
 function read(path) {
@@ -55,7 +55,7 @@ test('the retired public-demo selector is not read by web config', () => {
 });
 
 test('web config selects demo aliases and output only from the demo profile', () => {
-  const sveltekit = read('web/carbon-panel/sveltekit.config.js');
+  const sveltekit = read('web/sveltekit.config.js');
   assert.match(
     sveltekit,
     /const demoProfile = process\.env\.CARBONPANEL_BUILD_PROFILE === 'demo'/,
@@ -63,7 +63,7 @@ test('web config selects demo aliases and output only from the demo profile', ()
   assert.match(sveltekit, /demoProfile \? publicDemoAliases : \{\}/);
   assert.match(sveltekit, /demoOutput\s*\?\s*\{[^}]*pages: 'demo-build'/s);
 
-  const vite = read('web/carbon-panel/vite.config.ts');
+  const vite = read('web/vite.config.ts');
   assert.match(
     vite,
     /const publicDemo = process\.env\.CARBONPANEL_BUILD_PROFILE === 'demo'/,
@@ -101,6 +101,34 @@ test('the demo build requires the demo profile and ignores the legacy selector',
   assert.match(result.stderr, /requires CARBONPANEL_BUILD_PROFILE=demo/);
 });
 
+test('the demo workflow uses exactly one locked console from the pinned checkout', (t) => {
+  if (skipWithoutBash(t)) return;
+  const workflow = read('.github/workflows/public-demo-artifact.yml').replace(/\r\n/g, '\n');
+  const script = workflow.match(/id: console\n        run: \|\n((?:          .*\n)+)/)?.[1];
+  assert.ok(script, 'missing pinned console selector');
+  const root = mkdtempSync(join(tmpdir(), 'panel-demo-source-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  function select(expected) {
+    writeFileSync(join(root, 'output'), '');
+    const result = spawnSync('bash', ['-e', '-c', script], {
+      cwd: root, encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: 'output' },
+    });
+    assert.equal(result.status, expected ? 0 : 1, result.stderr);
+    assert.equal(readFileSync(join(root, 'output'), 'utf8').trim(), expected ? 'root=' + expected : '');
+  }
+  select(null);
+  mkdirSync(join(root, 'web/carbon-panel'), { recursive: true });
+  for (const dir of ['web', 'web/carbon-panel']) {
+    writeFileSync(join(root, dir, 'package.json'), '{}');
+    select(null);
+    writeFileSync(join(root, dir, 'bun.lock'), '');
+    select(dir === 'web' ? dir : null);
+  }
+  rmSync(join(root, 'web/package.json'));
+  rmSync(join(root, 'web/bun.lock'));
+  select('web/carbon-panel');
+});
+
 // Run the real wrappers with fixture Git metadata, a tiny Vite substitute and
 // a controllable scanner error. Neither wrapper touches the working checkout.
 function fixture(t) {
@@ -113,8 +141,8 @@ function fixture(t) {
   for (const file of ['web-build.sh', 'web-demo-build.sh', 'demo-gate/write-manifest.mjs', 'demo-gate/artifact.mjs']) {
     put('scripts/' + file, read('scripts/' + file));
   }
-  put('web/carbon-panel/src/lib/public-demo/content/assets/demo-world-map.svg', '<svg/>');
-  put('web/carbon-panel/node_modules/vite/bin/vite.js', `
+  put('web/src/lib/public-demo/content/assets/demo-world-map.svg', '<svg/>');
+  put('web/node_modules/vite/bin/vite.js', `
     const fs = require('node:fs');
     const demo = process.env.CARBONPANEL_BUILD_PROFILE === 'demo';
     const out = demo ? 'demo-build/' : 'build/';
@@ -137,7 +165,7 @@ function fixture(t) {
       cwd: root, encoding: 'utf8', timeout: 30000, env: { ...env, ...extra },
     });
   };
-  return { run, head, root: join(root, 'web/carbon-panel/demo-build') };
+  return { run, head, root: join(root, 'web/demo-build') };
 }
 
 test('demo build binds its stamp, manifest and compiled version to one checkout', (t) => {

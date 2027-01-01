@@ -9,7 +9,7 @@ code_refs:
   - internal
   - cmd
   - pkg
-  - web/carbon-panel
+  - web
   - docs
   - knowledge
   - scripts
@@ -19,7 +19,7 @@ sources:
   - title: Lenses for the Go backend
     resource: ../../internal/REVIEW.md
   - title: Lenses for the console
-    resource: ../../web/carbon-panel/REVIEW.md
+    resource: ../../web/REVIEW.md
 ---
 
 # Steps
@@ -27,7 +27,7 @@ sources:
 1. Finish the change and run its [checks](../testing/verification.md).
 2. Open [REVIEW.md](../../REVIEW.md) and the area file it names for your paths:
    the [backend](../../internal/REVIEW.md) or the
-   [console](../../web/carbon-panel/REVIEW.md).
+   [console](../../web/REVIEW.md).
 3. Answer each lens with a file and line, or say why it does not apply. Fix the
    gaps, or name them in the pull request.
 

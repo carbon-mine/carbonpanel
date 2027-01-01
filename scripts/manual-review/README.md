@@ -10,9 +10,9 @@ and Monaco in Chromium. Only the RPC boundary is replaced with deferred response
 It needs no Docker daemon, server account or running Panel installation.
 
 ```sh
-cd web/carbon-panel
+cd web
 bun install --frozen-lockfile
-cd ../../scripts/manual-review/e2e
+cd ../scripts/manual-review/e2e
 bun install --frozen-lockfile
 bun run install-browser
 bun run editor-dialog

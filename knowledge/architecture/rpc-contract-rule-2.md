@@ -4,7 +4,7 @@ title: "RPC contract — Rule (part 2)"
 description: "Packwiz pack control and staged config rollout are further compatibility"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/carbon-panel/src/lib/proto, internal/nodescan]
+code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/src/lib/proto, internal/nodescan]
 sources:
   - title: Parent concept
     resource: rpc-contract.md

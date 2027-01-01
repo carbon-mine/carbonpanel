@@ -9,11 +9,11 @@ code_refs:
   - internal/ws/console_node_test.go
   - pkg/logger/log_resync_test.go
   - scripts/manual-review/e2e/websocket-browser/socket.test.ts
-  - web/carbon-panel/src/lib/stores/websocket.svelte.ts
-  - web/carbon-panel/src/lib/stores/websocket.test.ts
+  - web/src/lib/stores/websocket.svelte.ts
+  - web/src/lib/stores/websocket.test.ts
   - scripts/manual-review/e2e/websocket-reconnect-check.mjs
-  - web/carbon-panel/src/lib/components/server-console.svelte
-  - web/carbon-panel/e2e/oss-245-diagnostics-reconnect.spec.ts
+  - web/src/lib/components/server-console.svelte
+  - web/e2e/oss-245-diagnostics-reconnect.spec.ts
   - scripts/review/oss-245-diagnostics-reconnect-check.mjs
 sources:
   - title: Frontend change workflow

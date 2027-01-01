@@ -105,7 +105,7 @@ proto_lint() {
 }
 
 frontend() {
-	(cd web/carbon-panel && bun "$@")
+	(cd web && bun "$@")
 }
 
 steps=0

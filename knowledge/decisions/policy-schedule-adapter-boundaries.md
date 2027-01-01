@@ -12,9 +12,9 @@ code_refs:
   - internal/rpc/services/task.go
   - internal/rpc/services/backup.go
   - internal/rpc/services/player.go
-  - web/carbon-panel/src/lib/components/server-tasks.svelte
-  - web/carbon-panel/src/lib/components/server-backups.svelte
-  - web/carbon-panel/src/lib/features/players
+  - web/src/lib/components/server-tasks.svelte
+  - web/src/lib/components/server-backups.svelte
+  - web/src/lib/features/players
 sources:
   - title: OSS-507 policy and schedule adapters
     resource: ../../docs/plans/oss507-policy-schedule-adapters.md

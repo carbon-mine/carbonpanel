@@ -10,7 +10,7 @@
 .PHONY: dev prod clean build build-frontend run deps test fmt lint check help kill-dev image dev-docker dev-auth modules proto proto-clean proto-lint proto-format proto-breaking gen dev-docs knowledge knowledge-lint knowledge-index knowledge-search knowledge-mcp knowledge-mcp-git knowledge-mcp-smoke knowledge-for-path snapshot-panel-db compose-upgrade compose-upgrade-rollback review-stack-clean verify verify-fast
 
 DATA_DIR := ./data
-FRONTEND_DIR := web/carbon-panel
+FRONTEND_DIR := web
 CARBONPANEL_BIN := build/carbon-panel
 BUF_IMAGE ?= bufbuild/buf:1.50.0
 BUF_RUN := docker run --rm \
@@ -216,7 +216,7 @@ proto:
 proto-clean:
 	@echo "Cleaning generated proto files..."
 	rm -rf pkg/proto
-	rm -rf web/carbon-panel/src/lib/proto
+	rm -rf web/src/lib/proto
 	@echo "Proto files cleaned!"
 
 proto-lint:

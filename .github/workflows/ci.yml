@@ -92,7 +92,7 @@ jobs:
           cache: true
 
       - name: Ensure embedded web build directory exists
-        run: mkdir -p web/carbon-panel/build && touch web/carbon-panel/build/.gitkeep
+        run: mkdir -p web/build && touch web/build/.gitkeep
 
       # Runs the full suite (`go test ./...`), same as `make test`, so CI,
       # Makefile and local dev all agree on what "the test suite" means.
@@ -235,7 +235,7 @@ jobs:
           cache: true
 
       - name: Ensure embedded web build directory exists
-        run: mkdir -p web/carbon-panel/build && touch web/carbon-panel/build/.gitkeep
+        run: mkdir -p web/build && touch web/build/.gitkeep
 
       - name: go vet
         run: go vet ./...
@@ -366,7 +366,7 @@ jobs:
           cache: true
 
       - name: Ensure embedded web build directory exists
-        run: mkdir -p web/carbon-panel/build && touch web/carbon-panel/build/.gitkeep
+        run: mkdir -p web/build && touch web/build/.gitkeep
 
       - name: Fetch dependencies with bounded transport retries
         timeout-minutes: 10
@@ -428,7 +428,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: web/carbon-panel
+        working-directory: web
 
     steps:
       - name: Checkout Repository
@@ -486,13 +486,13 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Install frontend dependencies
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun install --frozen-lockfile
 
       # The route journey drives the packaged bundle, not a dev server. Build
       # the real SvelteKit output before launching the loopback static server.
       - name: Production frontend build for packaged routes
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun run build
 
       - name: Install browser harness
@@ -520,13 +520,13 @@ jobs:
         run: node worldview-five-state-matrix.mjs
 
       - name: Local administrator OIDC linking (Chromium)
-        working-directory: web/carbon-panel
+        working-directory: web
         run: node e2e/oidc-admin-linking.mjs
 
       # OSS-245/OSS-185 named diagnostics fixture: stale console responses,
       # AUTH_FAIL sign-out, non-idempotent requests and recreated subscriptions.
       - name: Diagnostics reconnect fixture (Chromium)
-        working-directory: web/carbon-panel
+        working-directory: web
         env:
           OSS245_LIVE_BROWSER: '1'
         run: bun test --conditions=browser e2e/oss-245-diagnostics-reconnect.spec.ts
@@ -658,11 +658,11 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Install frontend dependencies
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun install --frozen-lockfile
 
       - name: Production frontend build for packaged routes
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun run build
 
       - name: Install browser harness

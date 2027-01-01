@@ -11,7 +11,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { launchReviewBrowser } from "../../review/browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(here, "../../../web/carbon-panel");
+const web = path.resolve(here, "../../../web");
 const configFile = path.join(web, "test/a11y-fixture/vite.config.mjs");
 const evidence = path.resolve(
   process.env.NATIVE_MAP_EVIDENCE ??

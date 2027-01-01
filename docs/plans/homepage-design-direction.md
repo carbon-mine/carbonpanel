@@ -59,7 +59,7 @@ individual operator understanding their own servers.
 | Server operations | See state, inspect logs, manage files and configure backups | The interactive demo demonstrates UI with simulated operations; it does not establish runtime or recovery guarantees |
 | Node placement and routing | Run workloads on compatible machines under one controller | Do not imply automatic infrastructure purchasing, universal storage transport, controller HA or seamless migration |
 
-The implementation basis includes the [Studio route](../../web/carbon-panel/src/routes/modpacks/studio/+page.svelte),
+The implementation basis includes the [Studio route](../../web/src/routes/modpacks/studio/+page.svelte),
 [export handlers](../../internal/rpc/handlers/packwiz.go),
 [dependency reporting](../../internal/packwiz/dependencies.go),
 [staging invariant](../../knowledge/invariants/staged-updates.md),
@@ -426,18 +426,18 @@ local fixture-backed data/action implementation instead of production clients.
 Source inspection shows why directly importing the current routes would not
 be enough:
 
-- [Root layout](../../web/carbon-panel/src/routes/+layout.svelte) performs
+- [Root layout](../../web/src/routes/+layout.svelte) performs
   authentication checks and server polling.
-- [Server list](../../web/carbon-panel/src/routes/servers/+page.svelte) and
-  [server store](../../web/carbon-panel/src/lib/stores/servers.ts) call RPCs
-  directly; [CarbonShell](../../web/carbon-panel/src/lib/components/carbon/CarbonShell.svelte)
+- [Server list](../../web/src/routes/servers/+page.svelte) and
+  [server store](../../web/src/lib/stores/servers.ts) call RPCs
+  directly; [CarbonShell](../../web/src/lib/components/carbon/CarbonShell.svelte)
   also reads authentication, routing and node data.
-- [Studio](../../web/carbon-panel/src/routes/modpacks/studio/+page.svelte)
+- [Studio](../../web/src/routes/modpacks/studio/+page.svelte)
   uses the authenticated REST helper, and
-  [Console](../../web/carbon-panel/src/lib/components/server-console.svelte)
+  [Console](../../web/src/lib/components/server-console.svelte)
   uses RPC and WebSocket state. Replacing only the Connect transport would
   leave other network paths active.
-- [Application CSS](../../web/carbon-panel/src/app.css) contains global rules;
+- [Application CSS](../../web/src/app.css) contains global rules;
   tooltip/toast providers and overlay placement also need deliberate ownership.
 
 Extract the demonstrated portions of screens into shared feature components.

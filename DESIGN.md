@@ -16,7 +16,7 @@ migrated; this architecture overview does not imply complete adoption.
 
 ## 1. Executive Summary & Design Principles
 
-**Carbon Panel** is a modern, production-grade Minecraft server orchestration platform and intelligent TCP reverse proxy. It couples a containerized backend written in Go with an IBM Carbon Design System web interface engineered in SvelteKit 2 and Svelte 5.
+**Carbon Panel** is a modern, production-grade Minecraft server orchestration platform and intelligent TCP reverse proxy. It couples a containerized backend written in Go with an IBM Carbon Design System web interface engineered in SvelteKit 3 and Svelte 5.
 
 ### Core Principles
 1. **Deterministic Isolation**: Every game server runs as an independent, sandboxed OCI/Docker container. No runtime dependencies, libraries, or JVM artifacts are shared across server environments.
@@ -90,12 +90,12 @@ flowchart TB
 
 ## 3. Frontend Architecture: IBM Carbon Design System
 
-The frontend application in `web/carbon-panel` is built using **SvelteKit 2**, **Svelte 5 Runes**, **Tailwind CSS v4**, and custom IBM Carbon Design System components.
+The frontend application in `web` is built using **SvelteKit 3**, **Svelte 5 Runes**, **Tailwind CSS v4**, and custom IBM Carbon Design System components.
 
 ### 3.1 Architectural Foundation
 - **Svelte 5 Runes Mode**: Reactivity is implemented exclusively using Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`, and `{#snippet}`) eliminating legacy Svelte 3/4 stores and mutable reactive declarations (`$: ...`).
 - **Tooling & Runtime**: Managed with **Bun** for fast package installation, lockfile resolution (`bun.lock`), and local execution.
-- **Build Target**: Compiled via `@sveltejs/adapter-static` for zero-overhead embedding directly into the Go backend binary via `embed.FS`.
+- **Build Target**: `@sveltejs/adapter-static` writes the production console to `web/build/`. The Go package in [`web/embed.go`](web/embed.go) embeds `all:build`, not the separate `web/demo-build/` output.
 
 ### 3.2 IBM Carbon Design System Implementation
 
@@ -268,8 +268,8 @@ The following are current entry points, not proposed package names:
   [TestUpdateServerConfigImmediateRefusesUnconfirmedStop](internal/rpc/services/config_schedule_only_test.go)
   for the case where stopping could not be confirmed.
 - **Generated contracts:** [buf.gen.yaml](buf.gen.yaml) maps protobuf inputs to
-  Go and Connect in `pkg/proto/`, TypeScript in `web/carbon-panel/src/lib/proto/`
-  and `schemav1.yaml` in both `web/carbon-panel/static/` and `docs/carbon-panel/public/`.
+  Go and Connect in `pkg/proto/`, TypeScript in `web/src/lib/proto/`
+  and `schemav1.yaml` in both `web/static/` and `docs/carbon-panel/public/`.
 
 ## 5. API & Protocol Contracts
 
@@ -421,7 +421,7 @@ A unified development environment is configured to eliminate manual rebuild cycl
 
 | Layer | Technology | Tool | Port | Hotloading Mechanism |
 | :--- | :--- | :--- | :--- | :--- |
-| **Frontend** | SvelteKit / Tailwind | Vite 7 | `5174` | Vite Hot Module Replacement (HMR) with automatic reverse proxy to `:8080` |
+| **Frontend** | SvelteKit / Tailwind | Vite 8 | `5174` | Vite Hot Module Replacement (HMR) with automatic reverse proxy to `:8080` |
 | **Backend** | Go 1.24 | Air (`.air.toml`) | `8080` | File-system watcher triggers automatic recompilation to `./tmp/carbon-panel-dev` |
 | **Orchestrator** | TypeScript | `scripts/dev.ts` | — | Concurrently spawns Air and Vite with unified stdout/stderr logging and signal handling |
 

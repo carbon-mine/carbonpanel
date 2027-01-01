@@ -4,7 +4,7 @@ title: Frontend change
 description: How to change the SvelteKit console, ServerTabPanel tab-fill chrome, and verify it without breaking the embedded build.
 status: stable
 owners: [oss-runtime]
-code_refs: [web/carbon-panel, scripts/web-build.sh]
+code_refs: [web, scripts/web-build.sh]
 sources:
   - title: SvelteKit resolve navigation ADR
     resource: ../../docs/adr/0002-sveltekit-resolve-navigation.md
@@ -14,7 +14,7 @@ sources:
 
 # Parts
 
-- [Frontend change — Steps](frontend-change-steps.md) — Work in web/carbon-panel (SvelteKit 3, Svelte 5, IBM Carbon tokens).
+- [Frontend change — Steps](frontend-change-steps.md) — Work in web (SvelteKit 3, Svelte 5, IBM Carbon tokens).
 - [Frontend change — Rules](frontend-change-rules.md) — SvelteKit 3 rejects any /server/ directory under src as server-only, even
 - [Frontend change — Rules (part 2)](frontend-change-rules-2.md) — removed. Login, signup, route-change layout and sidebar collapse inherit that
 - [Frontend change — Read next + Shared design system](frontend-change-read-next.md) — Shared homepage feature components also run in the fixture-only build. After

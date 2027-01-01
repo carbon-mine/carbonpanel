@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "assets" / "branding"
-SURFACES = ("landing/assets", "web/carbon-panel/static", "docs/carbon-panel/public")
+SURFACES = ("landing/assets", "web/static", "docs/carbon-panel/public")
 NAMES = ("mark-dark.svg", "mark-light.svg", "horizontal-light.svg")
 
 

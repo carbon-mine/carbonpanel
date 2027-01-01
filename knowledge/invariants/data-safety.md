@@ -9,7 +9,7 @@ sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
   - title: Console restore and delete confirmation prompts (source assertions)
-    resource: ../../web/carbon-panel/src/lib/utils/a11y-audit.test.ts
+    resource: ../../web/src/lib/utils/a11y-audit.test.ts
   - title: Panel database restore runbook
     resource: ../../docs/runbook-panel-db-restore.md
   - title: Deployment modes

@@ -34,12 +34,12 @@ on:
       - 'scripts/web-build-selector.test.mjs'
       - 'scripts/web-build.sh'
       - 'scripts/web-demo-build.sh'
-      - 'web/carbon-panel/bun.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/src/lib/public-demo/**'
-      - 'web/carbon-panel/src/routes/**'
-      - 'web/carbon-panel/sveltekit.config.js'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/bun.lock'
+      - 'web/package.json'
+      - 'web/src/lib/public-demo/**'
+      - 'web/src/routes/**'
+      - 'web/sveltekit.config.js'
+      - 'web/vite.config.ts'
   pull_request:
     paths:
       - '.github/workflows/public-demo-artifact.yml'
@@ -60,12 +60,12 @@ on:
       - 'scripts/web-build-selector.test.mjs'
       - 'scripts/web-build.sh'
       - 'scripts/web-demo-build.sh'
-      - 'web/carbon-panel/bun.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/src/lib/public-demo/**'
-      - 'web/carbon-panel/src/routes/**'
-      - 'web/carbon-panel/sveltekit.config.js'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/bun.lock'
+      - 'web/package.json'
+      - 'web/src/lib/public-demo/**'
+      - 'web/src/routes/**'
+      - 'web/sveltekit.config.js'
+      - 'web/vite.config.ts'
 
 permissions:
   contents: read
@@ -97,7 +97,7 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Install frontend dependencies
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun install --frozen-lockfile
 
       - name: Test the public-demo artifact contract
@@ -134,12 +134,12 @@ jobs:
         run: |
           CARBONPANEL_DEMO_SOURCE="$(git rev-parse HEAD)"
           export CARBONPANEL_DEMO_SOURCE
-          test ! -e web/carbon-panel/build/index.html
+          test ! -e web/build/index.html
           bash scripts/web-demo-build.sh
-          test ! -e web/carbon-panel/build/index.html
-          test -f web/carbon-panel/demo-build/index.html
-          test -f web/carbon-panel/demo-build/demo-manifest.json
-          test -f web/carbon-panel/demo-build/demo.json
+          test ! -e web/build/index.html
+          test -f web/demo-build/index.html
+          test -f web/demo-build/demo-manifest.json
+          test -f web/demo-build/demo.json
 
       - name: Build and scan the ordinary artifact
         timeout-minutes: 20
@@ -188,7 +188,7 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/carbonpanel-demo-gate-browsers
         run: |
           node scripts/demo-gate/run.mjs \
-            --artifact web/carbon-panel/demo-build \
+            --artifact web/demo-build \
             --head "$(git rev-parse HEAD)" \
             --target artifact \
             --out tmp/demo-gate-output

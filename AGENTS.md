@@ -14,7 +14,7 @@ cluster.
   targets a branch other than `main`, compare with that branch; in a fork clone,
   use the remote for `carbon-mine/carbonpanel` instead of `origin`. Use the
   linter version pinned in `.github/workflows/ci.yml`.
-- Frontend: `cd web/carbon-panel && bun install --frozen-lockfile && bun run check && bun run lint && bun run test`.
+- Frontend: `cd web && bun install --frozen-lockfile && bun run check && bun run lint && bun run test`.
 - Production frontend build: `bash scripts/web-build.sh`.
 - Proto lint: `make proto-lint`.
 - Merge gate checks that run locally, in one command: `make verify-fast`, or

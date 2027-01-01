@@ -4,7 +4,7 @@ title: Operation journal
 description: Lifecycle mutations are journalled before the Docker call, so an interrupted request leaves evidence and a release path instead of a half-changed server.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/operation, internal/activity, internal/db, internal/rpc/services/operation.go, internal/rpc/services/activity.go, internal/rpc/services/support.go, internal/rpc/services/server.go, web/carbon-panel/src/lib/components/server-operations.svelte, web/carbon-panel/src/lib/components/server-activity.svelte]
+code_refs: [internal/operation, internal/activity, internal/db, internal/rpc/services/operation.go, internal/rpc/services/activity.go, internal/rpc/services/support.go, internal/rpc/services/server.go, web/src/lib/components/server-operations.svelte, web/src/lib/components/server-activity.svelte]
 sources:
   - title: Server operations runbook
     resource: ../../docs/runbook-server-operations.md

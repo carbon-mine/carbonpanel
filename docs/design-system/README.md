@@ -11,7 +11,7 @@ workflow and source evidence.
 1. Read the foundations and the relevant interaction patterns below before
    designing a screen. Use existing components before adding new ones.
 2. The canonical machine-readable values are in
-   [tokens.css](../../web/carbon-panel/src/lib/design-system/tokens.css).
+   [tokens.css](../../web/src/lib/design-system/tokens.css).
    The panel application and the standalone homepage load those values.
 3. Open the standalone [design-system homepage](index.html), or serve the
    repository root with a static HTTP server and visit /docs/design-system/.

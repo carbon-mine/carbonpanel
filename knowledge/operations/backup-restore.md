@@ -4,12 +4,12 @@ title: Backup and restore
 description: Where panel database snapshot, backup storage, restore and retention are specified.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldstore, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/qualify_packaged_panel_restore.py, .github/workflows/panel-restore-qualification.yml, docker-compose.yml, web/carbon-panel/src/lib/components/server-backups.svelte]
+code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldstore, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/qualify_packaged_panel_restore.py, .github/workflows/panel-restore-qualification.yml, docker-compose.yml, web/src/lib/components/server-backups.svelte]
 sources:
   - title: Streaming limits and recovery
     resource: ../../docs/storage-streaming.md
   - title: Console restore and delete confirmation prompts (source assertions)
-    resource: ../../web/carbon-panel/src/lib/utils/a11y-audit.test.ts
+    resource: ../../web/src/lib/utils/a11y-audit.test.ts
   - title: Snapshot checksum, rollback exclusion and age-based retention tests
     resource: ../../internal/snapshot/integrity_retention_test.go
   - title: Packaged Panel database restore workflow

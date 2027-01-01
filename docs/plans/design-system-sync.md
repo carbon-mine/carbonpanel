@@ -497,10 +497,10 @@ rather than reinvent.
 
 ## 8. Verification
 
-- `cd web/carbon-panel && bun install --frozen-lockfile && bun run check && bun run test`
+- `(cd web && bun install --frozen-lockfile && bun run check && bun run test)`
 - `python -m unittest scripts.test_design_system_page` (and `scripts.test_landing_page` after the
   fragment rebuild)
-- `bun run build:homepage` after any fragment/token change; confirm `landing` renders the updated
+- `(cd web && bun run build:homepage)` after any fragment/token change; confirm `landing` renders the updated
   fragments with the `:host`-rewritten tokens
 - `bash scripts/web-build.sh` for the production frontend build
 - Manual: both themes, both densities, reduced motion via media query **and** the stored

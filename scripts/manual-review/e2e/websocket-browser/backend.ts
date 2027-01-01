@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import { create, fromBinary, toBinary } from '../../../../web/carbon-panel/node_modules/@bufbuild/protobuf';
-import { WebSocketClientMessageSchema, WebSocketServerMessageSchema, WSMessageType } from '../../../../web/carbon-panel/src/lib/proto/carbonpanel/v1/websocket_pb';
+import { create, fromBinary, toBinary } from '../../../../web/node_modules/@bufbuild/protobuf';
+import { WebSocketClientMessageSchema, WebSocketServerMessageSchema, WSMessageType } from '../../../../web/src/lib/proto/carbonpanel/v1/websocket_pb';
 
 let firstSocket: { close: (code: number, reason: string) => void } | undefined;
 const backend = Bun.serve({

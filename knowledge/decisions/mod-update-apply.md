@@ -13,8 +13,8 @@ code_refs:
   - internal/db/staged_config.go
   - internal/db/models.go
   - proto/carbonpanel/v1/mod.proto
-  - web/carbon-panel/src/lib/components/server-mods.svelte
-  - web/carbon-panel/src/lib/mod-update-ui.ts
+  - web/src/lib/components/server-mods.svelte
+  - web/src/lib/mod-update-ui.ts
 sources:
   - title: ADR 0053
     resource: ../../docs/adr/0053-reviewed-mod-update-application.md

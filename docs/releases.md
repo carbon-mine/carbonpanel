@@ -138,7 +138,7 @@ operator behavior — against SemVer. `1.0.0` already defines that API; existing
 published versions and Go module endpoints are never renumbered, retargeted or
 unpublished. A tag identifies one source commit. Published releases and their
 assets are not overwritten. Correct a bad release with a new version.
-`web/carbon-panel/package.json` is a private workspace package, not a second
+`web/package.json` is a private workspace package, not a second
 release-version counter. The earlier `carbonpanel-v2.0.0` tag is occupied at
 `69ddb46d596aea8ed117a3dba6a1f63521572664` and stays at that commit.
 
@@ -417,6 +417,11 @@ or stale commits, moved tags, already-published versions and a second,
 conflicting image digest for the same version. Module images use the same
 boundary: a `mod-*` tag push builds without pushing, and publication requires an
 explicit dispatch with the module version. Main CD owns the `nightly` alias.
+
+For an exact-commit rehearsal, the workflow looks for `package.json` and `bun.lock`
+together in `web/` or, on older revisions, `web/carbon-panel/`. It refuses a
+missing, incomplete or ambiguous layout. The build artifact keeps the selected
+console's `build/` path so that revision's Go package embeds the UI and schema.
 
 The frontend and API schema are generated once with pinned tools. The checked-in
 Go and TypeScript RPC sources are the same sources verified by main CI; schema

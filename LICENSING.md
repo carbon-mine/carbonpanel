@@ -27,9 +27,9 @@ MPL notice.
 These paths are not MPL-2.0:
 
 - LICENSE
-- web/carbon-panel/src/lib/proto/gnostic/openapi/v3/annotations_pb.ts
+- web/src/lib/proto/gnostic/openapi/v3/annotations_pb.ts
   (Copyright 2022 Google LLC)
-- web/carbon-panel/src/lib/proto/gnostic/openapi/v3/openapiv3_pb.ts
+- web/src/lib/proto/gnostic/openapi/v3/openapiv3_pb.ts
   (Copyright 2020 Google LLC)
 - go.mod, go.sum, and lockfiles (package-lock.json, bun.lock, buf.lock,
   flake.lock, and other *.lock files). They are dependency metadata.

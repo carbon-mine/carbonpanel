@@ -4,7 +4,7 @@ title: Runtime model Docker memory limit
 description: Container runtime profiles are qualified before create, including operator overrides; storage-opt size cannot bound a bind-mounted world. Unenforceable writable-layer quota fails create; excess world bytes are refused.
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/carbon-panel/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web/carbon-panel]
+code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web]
 sources:
   - title: Design specification
     resource: ../../DESIGN.md

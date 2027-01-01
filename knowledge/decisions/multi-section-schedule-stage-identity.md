@@ -5,11 +5,11 @@ description: Overview and Configuration stages in one run continue on the batch 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers/schedule-stage-identity.ts
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/lib/components/server-configuration.svelte
-  - web/carbon-panel/src/lib/components/server-settings.svelte
-  - web/carbon-panel/src/lib/features/servers/server-field-scheduling.ts
+  - web/src/lib/features/servers/schedule-stage-identity.ts
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/lib/components/server-configuration.svelte
+  - web/src/lib/components/server-settings.svelte
+  - web/src/lib/features/servers/server-field-scheduling.ts
   - proto/carbonpanel/v1/config.proto
   - internal/db/staged_config.go
   - internal/rpc/services/config.go

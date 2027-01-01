@@ -17,7 +17,7 @@
 //        node a11y-check.mjs --engine=webkit    (cross-engine smoke)
 //   Add --packaged-routes-only to a cross-engine smoke to omit the component fixture.
 //   REVIEW_CHROME may point at an explicit owned Chromium executable.
-//   The packaged-route half requires `bun run build` in web/carbon-panel first.
+//   The packaged-route half requires `bun run build` in web first.
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -30,7 +30,7 @@ import { launchReviewBrowser, reviewBrowserPath, reviewDriver } from '../../revi
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
-const webDir = resolve(repo, 'web/carbon-panel');
+const webDir = resolve(repo, 'web');
 
 async function runShellJourney(browser, base) {
 	const root = base.replace(/\/$/, '');

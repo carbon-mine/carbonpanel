@@ -1,7 +1,7 @@
 # Validation policy and reports
 
 Run the ordinary backend tests and static checks from the contributor guide.
-`bun run lint` in `web/carbon-panel` uses Prettier's `--end-of-line auto`, then
+`bun run lint` in `web` uses Prettier's `--end-of-line auto`, then
 ESLint, so a native Windows CRLF checkout does not need a formatting rewrite.
 
 ## Vulnerability scan

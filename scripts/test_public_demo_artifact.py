@@ -3,9 +3,13 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -140,6 +144,7 @@ class PublicDemoArtifactTest(unittest.TestCase):
         self.assertEqual(result["source_commit"], COMMIT)
         self.assertEqual(manifest["build_profile"], artifact.PROFILE)
         self.assertEqual(manifest["build_selection"], artifact.BUILD_SELECTION)
+        self.assertEqual(manifest["build_selection"]["output"], "web/demo-build")
         self.assertEqual(manifest["source"]["repository"], "https://github.com/carbon-mine/carbonpanel")
         self.assertEqual(manifest["source"]["commit"], COMMIT)
         self.assertEqual(manifest["source"]["ci"], {
@@ -547,6 +552,39 @@ class PublicDemoArtifactTest(unittest.TestCase):
         receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
         return path, receipt_path, receipt
 
+    def test_pre_move_demo_output_is_valid_only_for_retained_rollback(self):
+        # Reproduce the immutable archive and receipt emitted before the move.
+        with patch.dict(artifact.BUILD_SELECTION, output="web/carbon-panel/demo-build"):
+            manifest, record, _ = self.write_last_good()
+            self.write_promotion_archive()
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.verify_promotion(self.verify_args(last_good_receipt=str(record)))
+        self.write_promotion_archive()
+        decision = artifact.verify_promotion(self.verify_args(last_good_receipt=str(record)))
+        self.assertEqual(decision["action"], "promote")
+        self.assertTrue(decision["rollback"]["receipt_checked"])
+        archive = self.root / "previous.zip"
+        receipt = self.root / "previous-archive.json"
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.validate_archive_files(archive, receipt)
+        last_good, verified = artifact.verify_retained_rollback(manifest, archive, receipt)
+        self.assertEqual(last_good["source_commit"], OTHER_COMMIT)
+        self.assertEqual(verified["sha256"], artifact.sha256_file(archive))
+
+    def test_retained_rollback_refuses_ordinary_output(self):
+        with patch.dict(artifact.BUILD_SELECTION, output="web/build"):
+            manifest, _, _ = self.write_last_good()
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.verify_retained_rollback(
+                manifest, self.root / "previous.zip", self.root / "previous-archive.json")
+
+    def test_retained_rollback_checks_the_entire_pre_move_selection(self):
+        with patch.dict(artifact.BUILD_SELECTION, output="web/carbon-panel/demo-build", value="public"):
+            manifest, _, _ = self.write_last_good()
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.verify_retained_rollback(
+                manifest, self.root / "previous.zip", self.root / "previous-archive.json")
+
     def write_promotion_archive(self):
         artifact.package(self.package_args())
         return artifact.archive(argparse.Namespace(
@@ -840,6 +878,37 @@ class PublicDemoArtifactTest(unittest.TestCase):
         with self.assertRaisesRegex(artifact.ArtifactError, "receipt id disagrees"):
             artifact.verify_promotion(self.verify_args(nightly_receipt=str(live)))
 
+    def test_workflow_staging_holds_pre_move_dispatch_even_when_nightly_matches(self):
+        workflow = (ROOT / ".github/workflows/public-demo-artifact.yml").read_text(encoding="utf-8")
+        staging = workflow.split("Record the staging receipt and summary", 1)[1]
+        script = textwrap.dedent(staging.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+        for console, eligible in (("web/carbon-panel", False), ("web", True)):
+            with self.subTest(console=console), patch.dict(artifact.BUILD_SELECTION, output=console + "/demo-build"):
+                self.write_promotion_archive()
+                self.assertTrue(artifact.recheck(self.recheck_args())["eligible"])
+                stage = self.root / console / ".public-demo"
+                shutil.copytree(self.root / "artifact", stage / "artifact")
+                shutil.copy(self.root / "bundle.json", stage / artifact.ARCHIVE_RECEIPT_NAME)
+                shutil.copy(self.root / "recheck.json", stage / "recheck.json")
+                env = dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", CONSOLE_ROOT=console,
+                           GITHUB_STEP_SUMMARY="summary", GITHUB_OUTPUT="output")
+                command = [sys.executable, "-c", script]
+                if not eligible:
+                    for invalid in ({"GITHUB_EVENT_NAME": "workflow_run"}, {"CONSOLE_ROOT": ""}):
+                        failed = subprocess.run(command, cwd=stage.parent, env={**env, **invalid},
+                                                capture_output=True, text=True)
+                        self.assertNotEqual(failed.returncode, 0)
+                        self.assertIn("Unexpected pinned console layout", failed.stderr)
+                        self.assertFalse((stage.parent / "output").exists())
+                subprocess.run(command, cwd=stage.parent, env=env, check=True, stdout=subprocess.DEVNULL)
+                self.assertEqual((stage.parent / "output").read_text().strip(), f"eligible={str(eligible).lower()}")
+                receipt = artifact.read_json(stage / "staging-receipt.json")
+                self.assertIs(receipt["promotion_eligible"], eligible)
+                recheck = artifact.read_json(stage / "recheck.json")
+                self.assertIs(recheck["eligible"], eligible)
+                self.assertEqual(recheck["promotion"]["action"], "promote" if eligible else "hold")
+                self.assertEqual(receipt["promotion_reason"], recheck["reason"])
+
     def test_workflow_uses_the_demo_profile_and_stays_read_only(self):
         workflow = (ROOT / ".github" / "workflows" / "public-demo-artifact.yml").read_text(
             encoding="utf-8")
@@ -851,7 +920,10 @@ class PublicDemoArtifactTest(unittest.TestCase):
                          "actions/download-artifact@", "--expect-publication-run",
                          "needs.qualify.outputs.published == 'true'",
                          "CARBONPANEL_BUILD_PROFILE", "scripts/web-demo-build.sh",
-                         "web/carbon-panel/demo-build", "web/carbon-panel/build",
+                         "working-directory: ${{ steps.console.outputs.root }}",
+                         "console_root: ${{ steps.console.outputs.root }}",
+                         "promotion_eligible: ${{ steps.staging.outputs.eligible }}",
+                         '--site "$CONSOLE_ROOT/demo-build"', '"$CONSOLE_ROOT/build/index.html"',
                          "demo-manifest.json", "public-demo-manifest.json",
                          "scripts/public_demo_artifact.py", "--ci-run-id",
                          "--ci-sha", "--ci-event", "--ci-ref", "--ci-status",
@@ -878,6 +950,8 @@ class PublicDemoArtifactTest(unittest.TestCase):
 
         verify = workflow.split("\n  verify:\n", 1)[1]
         self.assertIn("github.workflow_sha", verify)
+        self.assertIn("CONSOLE_ROOT: ${{ needs.package.outputs.console_root }}", verify)
+        self.assertIn('--event "$GITHUB_EVENT_NAME" --console-root "$CONSOLE_ROOT"', verify)
         self.assertNotIn("github.event.workflow_run.head_sha", verify)
         self.assertNotIn("inputs.source_sha", verify)
         self.assertNotIn("persist-credentials: true", verify)

@@ -78,17 +78,13 @@ class PreflightTest(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.tearDown)
         root = self.fixture.root
-        sha, previous = fixtures.COMMIT, fixtures.OTHER_COMMIT
-        with redirect_stdout(io.StringIO()):
-            self.fixture.write_promotion_archive()
-            manifest, _, _ = self.fixture.write_last_good()
+        previous = fixtures.OTHER_COMMIT
         self.candidate, self.retained = root / "downloaded-candidate", root / "checkpoint"
         self.candidate.mkdir()
         self.retained.mkdir()
-        shutil.copytree(root / "artifact", self.candidate / "artifact")
-        shutil.copy(root / "bundle.zip", self.candidate / f"public-demo-{sha}.zip")
-        shutil.copy(root / "bundle.json", self.candidate / artifact.ARCHIVE_RECEIPT_NAME)
-        shutil.copy(self.fixture.receipt, self.candidate / "nightly-receipt.json")
+        self.package_candidate()
+        with redirect_stdout(io.StringIO()):
+            manifest, _, _ = self.fixture.write_last_good()
         shutil.copy(root / "previous.zip", self.retained / f"public-demo-{previous}.zip")
         shutil.copy(root / "previous-archive.json", self.retained / artifact.ARCHIVE_RECEIPT_NAME)
         shutil.copy(manifest, self.retained / artifact.MANIFEST_NAME)
@@ -105,9 +101,13 @@ class PreflightTest(unittest.TestCase):
         artifact.write_json(self.record, workers.promote(decision, fake.NEW_VERSION, provider, previous))
         self.output = root / "decision" / "decision.json"
 
-    def decide(self, retained=True, checkpoint_selection=None):
+    def decide(self, retained=True, checkpoint_selection=None, *, event=None, console_root=None):
         args = ["decide", "--source-commit", fixtures.COMMIT, "--candidate", str(self.candidate),
                 "--live-index", str(self.fixture.receipt), "--output", str(self.output)]
+        if event is not None:
+            args += ["--event", event]
+        if console_root is not None:
+            args += ["--console-root", console_root]
         if retained:
             args += ["--retained", str(self.retained), "--retained-source", fixtures.OTHER_COMMIT]
         if checkpoint_selection:
@@ -116,8 +116,55 @@ class PreflightTest(unittest.TestCase):
             code = preflight.main(args)
         return code, artifact.read_json(self.output)["action"]
 
+    def package_candidate(self, output="web/demo-build"):
+        # Simulate the pinned producer only; restore the trusted contract before verification.
+        with patch.dict(artifact.BUILD_SELECTION, output=output), redirect_stdout(io.StringIO()):
+            self.fixture.write_promotion_archive()
+        root = self.fixture.root
+        shutil.copytree(root / "artifact", self.candidate / "artifact", dirs_exist_ok=True)
+        shutil.copy(root / "bundle.zip", self.candidate / f"public-demo-{fixtures.COMMIT}.zip")
+        shutil.copy(root / "bundle.json", self.candidate / artifact.ARCHIVE_RECEIPT_NAME)
+        shutil.copy(self.fixture.receipt, self.candidate / "nightly-receipt.json")
+
+    def test_historical_dispatch_verifies_bytes_but_cannot_promote_matching_nightly(self):
+        self.package_candidate("web/carbon-panel/demo-build")
+        dispatch = {"event": "workflow_dispatch", "console_root": "web/carbon-panel"}
+        for retained in (True, False):
+            with self.subTest(retained=retained):
+                self.assertEqual(self.decide(retained=retained, **dispatch), (0, "hold"))
+                self.assertIn("pre-move", artifact.read_json(self.output)["reason"])
+                self.assertFalse((self.output.parent / "promotion-verification.json").exists())
+
+        for path, reason in ((next(self.candidate.glob("*.zip")), "archive hash"),
+                             (self.candidate / "artifact" / artifact.MANIFEST_NAME, "manifest disagree"),
+                             (self.candidate / "artifact/index.html", "demo build bytes changed"),
+                             (next(self.retained.glob("*.zip")), "archive hash")):
+            with self.subTest(path=path):
+                original = path.read_bytes()
+                try:
+                    path.write_bytes(original + b" ")
+                    self.assertEqual(self.decide(**dispatch), (1, "error"))
+                    self.assertIn(reason, artifact.read_json(self.output)["reason"])
+                finally:
+                    path.write_bytes(original)
+        artifact.write_json(self.candidate / "nightly-receipt.json", fixtures.version_index(fixtures.OTHER_COMMIT))
+        self.assertEqual(self.decide(**dispatch), (1, "error"))
+        self.assertIn("Nightly receipt differs", artifact.read_json(self.output)["reason"])
+
+    def test_historical_dispatch_requires_trusted_event_and_exact_pinned_layout(self):
+        self.assertEqual(self.decide(event="workflow_dispatch", console_root="web/carbon-panel"), (1, "error"))
+        self.package_candidate("web/carbon-panel/demo-build")
+        for event, root in ((None, None), (None, "web/carbon-panel"), ("workflow_dispatch", "web"),
+                            ("workflow_dispatch", ""), ("workflow_dispatch", "web/carbon-panel/"),
+                            ("workflow_run", "web/carbon-panel"), ("workflow_run", "web")):
+            with self.subTest(event=event, root=root):
+                self.assertEqual(self.decide(event=event, console_root=root), (1, "error"))
+                self.assertFalse((self.output.parent / "promotion-verification.json").exists())
+
     def test_workflow_download_layout_and_real_promotion_record(self):
-        self.assertEqual(self.decide(), (0, "promote"))
+        for event in ("workflow_dispatch", "workflow_run"):
+            with self.subTest(event=event):
+                self.assertEqual(self.decide(event=event, console_root="web"), (0, "promote"))
         checked = artifact.read_json(self.output.parent / "promotion-verification.json")
         self.assertTrue(checked["rollback"]["receipt_checked"])
         self.assertEqual(checked["last_good"]["source_commit"], fixtures.OTHER_COMMIT)
