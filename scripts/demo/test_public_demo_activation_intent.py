@@ -11,10 +11,10 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 import zipfile
 
-from . import public_demo_activation_intent as intents
-from . import public_demo_artifact as artifact
-from . import public_demo_worker_rollout as rollout
-from . import test_public_demo_worker_rollout as fixtures
+from scripts.demo import public_demo_activation_intent as intents
+from scripts.demo import public_demo_artifact as artifact
+from scripts.demo import public_demo_worker_rollout as rollout
+from scripts.demo import test_public_demo_worker_rollout as fixtures
 
 
 class ProviderIntentTest(unittest.TestCase):

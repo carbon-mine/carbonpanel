@@ -14,13 +14,13 @@ from unittest.mock import patch
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from . import public_demo_artifact as artifact
-from . import public_demo_activation_intent as intents
-from . import public_demo_preflight as preflight
-from . import public_demo_worker_rollout as rollout
-from . import test_public_demo_artifact as fixtures
-from . import test_public_demo_checkpoint as discovery_fixtures
-from . import test_public_demo_preflight as preflight_fixtures
+from scripts.demo import public_demo_artifact as artifact
+from scripts.demo import public_demo_activation_intent as intents
+from scripts.demo import public_demo_preflight as preflight
+from scripts.demo import public_demo_worker_rollout as rollout
+from scripts.demo import test_public_demo_artifact as fixtures
+from scripts.demo import test_public_demo_checkpoint as discovery_fixtures
+from scripts.demo import test_public_demo_preflight as preflight_fixtures
 
 VERSION = "12345678-1234-4234-8234-123456789abc"
 

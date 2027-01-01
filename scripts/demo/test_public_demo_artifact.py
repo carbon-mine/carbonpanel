@@ -13,7 +13,7 @@ import textwrap
 import unittest
 from unittest.mock import patch
 
-from . import public_demo_artifact as artifact
+from scripts.demo import public_demo_artifact as artifact
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40

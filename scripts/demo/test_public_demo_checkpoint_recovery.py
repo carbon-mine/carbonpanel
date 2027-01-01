@@ -10,11 +10,11 @@ from unittest.mock import patch
 import zipfile
 
 from scripts import cloudflare_workers_promotion as workers
-from . import public_demo_activation_intent as intents
-from . import public_demo_artifact as artifact
-from . import public_demo_checkpoint_recovery as recovery
+from scripts.demo import public_demo_activation_intent as intents
+from scripts.demo import public_demo_artifact as artifact
+from scripts.demo import public_demo_checkpoint_recovery as recovery
 from scripts import test_cloudflare_workers_promotion as workers_fixture
-from . import test_public_demo_artifact as fixtures
+from scripts.demo import test_public_demo_artifact as fixtures
 
 
 class CheckpointRecoveryTest(unittest.TestCase):
