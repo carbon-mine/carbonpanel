@@ -33,6 +33,9 @@ sources:
   Partition the long services race package on PRs from its compiled test inventory.
   Run the remaining race packages in parallel. Main retains the original unsharded
   race command for exact-commit publication qualification.
+- Opt-in race timing reports separate package and top-level test elapsed
+  seconds. Do not add overlapping durations or infer zero from missing events.
+  Timings do not control lane membership or publication.
 - Mirror followers that cannot write use no shared publication queue. A
   read-only `gate` job verifies `workflow_dispatch` on `main` or a successful
   publication-verification step inside the triggering attempt of an allowlisted
