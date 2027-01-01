@@ -5,10 +5,10 @@ description: Studio serves deterministic local packwiz records and refuses unsup
 status: draft
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/public-demo/studio
-  - web/carbon-panel/src/routes/modpacks
-  - web/carbon-panel/src/routes/modpacks/studio
-  - web/carbon-panel/src/lib/api/response-error.ts
+  - web/src/lib/public-demo/studio
+  - web/src/routes/modpacks
+  - web/src/routes/modpacks/studio
+  - web/src/lib/api/response-error.ts
 ---
 
 # Choice

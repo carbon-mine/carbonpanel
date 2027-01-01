@@ -8,7 +8,7 @@ test('WebSocket generation ownership and subscription options', () => {
 	// Isolate Bun's module and rune mocks from the rest of the frontend suite.
 	const fixture = resolve(
 		import.meta.dirname,
-		'../../../../../scripts/manual-review/e2e/websocket-browser/socket.test.ts'
+		'../../../../scripts/manual-review/e2e/websocket-browser/socket.test.ts'
 	);
 	const result = spawnSync(process.execPath, ['test', fixture], {
 		encoding: 'utf8',

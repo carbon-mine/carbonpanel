@@ -5,8 +5,8 @@ description: Dashboard player and RAM totals describe running servers that repor
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/routes/+page.svelte
-  - web/carbon-panel/src/lib/features/servers/dashboard-telemetry.ts
+  - web/src/routes/+page.svelte
+  - web/src/lib/features/servers/dashboard-telemetry.ts
   - scripts/manual-review/e2e/dashboard-telemetry.mjs
   - internal/metrics/collector.go
   - internal/rpc/services/server_join_observation.go

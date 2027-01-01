@@ -29,7 +29,7 @@ documentation fixes are welcome.
 | --- | --- |
 | `cmd/`, `internal/`, `pkg/` | Go backend: RPC services, Docker runtime, storage, scheduler, proxy. |
 | `proto/` | Protobuf definitions. The Go and TypeScript code is generated from them. |
-| `web/carbon-panel/` | SvelteKit console (Svelte 5, Bun, Carbon design tokens). |
+| `web/` | SvelteKit console (Svelte 5, Bun, Carbon design tokens) and Go embed package. |
 | `landing/`, `docs/` | Website and documentation sources. |
 | `knowledge/` | Agent-facing context base. |
 | `scripts/` | Build, review and verification tooling. |
@@ -47,7 +47,7 @@ to run.
 Build the embedded console before producing a binary:
 
 ```bash
-(cd web/carbon-panel && bun install --frozen-lockfile)
+(cd web && bun install --frozen-lockfile)
 bash scripts/web-build.sh
 go build -o carbon-panel ./cmd/carbon-panel
 ```

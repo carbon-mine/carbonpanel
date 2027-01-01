@@ -7,13 +7,13 @@ import {
 	fromBinary,
 	toBinary,
 	type MessageInitShape
-} from '../../../../web/carbon-panel/node_modules/@bufbuild/protobuf';
+} from '../../../../web/node_modules/@bufbuild/protobuf';
 import {
 	WSMessageType,
 	WebSocketClientMessageSchema,
 	WebSocketServerMessageSchema,
 	AuthFailMessageSchema
-} from '../../../../web/carbon-panel/src/lib/proto/carbonpanel/v1/websocket_pb';
+} from '../../../../web/src/lib/proto/carbonpanel/v1/websocket_pb';
 
 let logoutCount = 0;
 mock.module('$app/env', () => ({ browser: false }));
@@ -32,7 +32,7 @@ mock.module('$lib/stores/auth', () => ({
 // Bun does not compile Svelte runes; browser smoke exercises the compiled state.
 (globalThis as unknown as { $state: <T>(v: T) => T }).$state = (v) => v;
 const { createWebSocketClient } =
-	await import('../../../../web/carbon-panel/src/lib/stores/websocket.svelte');
+	await import('../../../../web/src/lib/stores/websocket.svelte');
 
 test('stale sockets and timers cannot change a replacement and tail survives reconnect', () => {
 	const sockets: FakeSocket[] = [];

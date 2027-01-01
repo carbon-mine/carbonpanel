@@ -51,7 +51,10 @@ frontend build are not included.
 
 ## Frontend source layout
 
-- `web/carbon-panel/src/routes/` contains SvelteKit pages, layouts, and route-local views.
+The SvelteKit package and Go embed package share `web/`. Paths below are
+relative to that directory.
+
+- `src/routes/` contains SvelteKit pages, layouts, and route-local views.
 - `src/lib/features/` keeps feature-owned views, state helpers, and their tests
   together. Settings, Files, Players, and Mods use this layout.
 - `src/lib/components/` contains shared UI, including Carbon primitives and
@@ -113,7 +116,7 @@ contexts and verify essential source inputs. These checks only create and remove
 their own temporary fixtures; they do not clean project data.
 
 Use the Go version in `go.mod` and the Bun version in CI. Install the console
-dependencies with `bun install --frozen-lockfile` from `web/carbon-panel`.
+dependencies with `bun install --frozen-lockfile` from `web`.
 
 `make deps` downloads Go modules and installs the frontend with its frozen lockfile.
 Use `make deps-update-buf` or `make deps-update-frontend` for deliberate lockfile

@@ -23,7 +23,7 @@ class ModuleBuildScopeTests(unittest.TestCase):
             ("proto/carbonpanel/v1/proxy.proto", ("status",), False),
             ("docker/Dockerfile.geyser.dockerignore", ("geyser",), True),
             ("docker/Dockerfile.status", ("status",), True),
-            ("web/carbon-panel/vite.config.ts", (), False),
+            ("web/vite.config.ts", (), False),
             ("future/unknown.txt", (), False),
             ("docker/Dockerfile.carbon-panel", (), False),
         ):

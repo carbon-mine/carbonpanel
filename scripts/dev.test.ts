@@ -144,7 +144,7 @@ test('development binds are loopback unless LAN was explicitly selected; package
 	);
 	assert.deepEqual(local[0].args, []);
 	assert.equal(local[0].cwd, root);
-	assert.equal(local[1].cwd, join(root, 'web', 'carbon-panel'));
+	assert.equal(local[1].cwd, join(root, 'web'));
 	for (const child of local) {
 		assert.equal(child.env.CARBONPANEL_SERVER_HOST, '127.0.0.1');
 		assert.equal(child.env.CARBONPANEL_PROXY_BIND_HOST, '127.0.0.1');

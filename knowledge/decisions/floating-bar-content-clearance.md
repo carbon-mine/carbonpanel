@@ -5,14 +5,14 @@ description: Form scrollports reserve the floating save/undo bar's published hei
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers/floating-bar-clearance.ts
-  - web/carbon-panel/src/lib/components/server-ui/ServerTabPanel.svelte
-  - web/carbon-panel/src/lib/components/server-settings.svelte
-  - web/carbon-panel/src/lib/components/server-routing.svelte
-  - web/carbon-panel/src/lib/components/server-configuration.svelte
-  - web/carbon-panel/src/routes/servers
-  - web/carbon-panel/src/routes/servers/scheduling-ui.contract.test.ts
-  - web/carbon-panel/src/lib/components/server-ui/ServerTabPanel.dom.test.ts
+  - web/src/lib/features/servers/floating-bar-clearance.ts
+  - web/src/lib/components/server-ui/ServerTabPanel.svelte
+  - web/src/lib/components/server-settings.svelte
+  - web/src/lib/components/server-routing.svelte
+  - web/src/lib/components/server-configuration.svelte
+  - web/src/routes/servers
+  - web/src/routes/servers/scheduling-ui.contract.test.ts
+  - web/src/lib/components/server-ui/ServerTabPanel.dom.test.ts
 sources:
   - title: Frontend change
     resource: ../workflows/frontend-change.md

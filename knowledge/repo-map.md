@@ -20,7 +20,7 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | Path | Owns |
 | --- | --- |
 | `.agents/skills` | Procedures for coding agents, one folder each, with test prompts in `evals.json`. Rules stay in the documents they link to. `AGENTS.md` lists the skills for agents that do not load this folder |
-| `cmd/carbon-panel` | Daemon entrypoint, lifecycle, embedded frontend |
+| `cmd/carbon-panel` | Daemon entrypoint and lifecycle |
 | `cmd/carbon-fault-harness` | Fault-injection harness for tests |
 | `cmd/carbon-storage` | Worldstore JSON worker and nodestorage accessor mode for remote transport |
 | `cmd/carbonpanel-mcp` | stdio MCP server binary for bounded operator workflows |
@@ -28,7 +28,7 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `internal` | Controllers and subsystems (see the architecture concepts); `internal/mcp` owns the MCP tool catalog and typed Connect clients |
 | `pkg` | Public shared packages with independent release compatibility: `download`, `files`, `logger`, `mcstatus`, `routing`, `runtimeprofile`, `strmatch`, `upload`, `utils`, plus the generated protobuf clients under `pkg/proto` |
 | `proto/carbonpanel/v1` | Connect-RPC contracts |
-| `web/carbon-panel` | SvelteKit console, standalone demo profile and marketing homepage fragments |
+| `web` | SvelteKit console, Go embed package, standalone demo profile and marketing homepage fragments |
 | `docs` | Website source, ADRs, audits, testing notes, plans, research and runbooks |
 | `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
 | `scripts/review/fixtures` | Reusable qualification fixtures, including the disposable rootless Docker rehearsal |

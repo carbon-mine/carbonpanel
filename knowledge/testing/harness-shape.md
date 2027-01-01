@@ -4,7 +4,7 @@ title: "Testing seams — Shape + Use it when"
 description: "The ignore-policy check uses a disposable Git repository and synthetic canaries."
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, internal/db, .github/workflows/ci.yml, Makefile, .gitignore, .dockerignore, scripts/test-ignore-policies.py, internal/proxy/listeners_test.go, internal/rpc/services/server_docker_privilege_test.go, internal/rpc/services/server_port_test.go, docs/testing/windows-verification.md, scripts/windows-verification-evidence.ps1, scripts/test-windows-verification-evidence.ps1, web/carbon-panel/test/dom-setup.mjs, web/carbon-panel/src/lib/components/carbon/a11y-dom.test.ts, scripts/manual-review/e2e/a11y-check.mjs]
+code_refs: [internal/docker, internal/db, .github/workflows/ci.yml, Makefile, .gitignore, .dockerignore, scripts/test-ignore-policies.py, internal/proxy/listeners_test.go, internal/rpc/services/server_docker_privilege_test.go, internal/rpc/services/server_port_test.go, docs/testing/windows-verification.md, scripts/windows-verification-evidence.ps1, scripts/test-windows-verification-evidence.ps1, web/test/dom-setup.mjs, web/src/lib/components/carbon/a11y-dom.test.ts, scripts/manual-review/e2e/a11y-check.mjs]
 sources:
   - title: Parent concept
     resource: harness.md

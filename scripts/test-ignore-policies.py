@@ -23,17 +23,17 @@ EXCLUDED = (
     # OSS-381 sentinels: sensitive/persistent files placed INSIDE the /worlds
     # source route tree must still be excluded. They guard the ordering of the
     # route re-include block above the general exclusions in .dockerignore.
-    "web/carbon-panel/src/routes/worlds/.env",
-    "web/carbon-panel/src/routes/worlds/route.db",
-    "web/carbon-panel/src/routes/worlds/[server]/[world]/token.key",
-    "web/carbon-panel/src/routes/worlds/data/worlds/level.dat",
-    "web/carbon-panel/src/routes/worlds/backups/snapshot.zip",
-    "web/carbon-panel/src/routes/worlds/tmp/stage.dat",
-    "web/carbon-panel/src/routes/worlds/tls.pem",
-    "web/carbon-panel/src/routes/worlds/client.p12",
-    "web/carbon-panel/src/routes/worlds/config.yaml",
-    "web/carbon-panel/src/routes/worlds/.mcp.json",
-    "web/carbon-panel/src/routes/worlds/node_modules/lib.js",
+    "web/src/routes/worlds/.env",
+    "web/src/routes/worlds/route.db",
+    "web/src/routes/worlds/[server]/[world]/token.key",
+    "web/src/routes/worlds/data/worlds/level.dat",
+    "web/src/routes/worlds/backups/snapshot.zip",
+    "web/src/routes/worlds/tmp/stage.dat",
+    "web/src/routes/worlds/tls.pem",
+    "web/src/routes/worlds/client.p12",
+    "web/src/routes/worlds/config.yaml",
+    "web/src/routes/worlds/.mcp.json",
+    "web/src/routes/worlds/node_modules/lib.js",
     ".env", ".env.local", "private.env", "secrets/token.key", "secrets/tls.pem",
     "secrets/client.p12", "secrets/client.pfx", "nested/.mcp.json",
     ".mcp.local.json", ".cline/mcp.json", "nested/.cline/mcp.json", ".cursor/mcp.json", "nested/.cursor/mcp.json",
@@ -42,18 +42,18 @@ EXCLUDED = (
     "panel.db-wal", "nested/cache.sqlite3", "nested/cache.sqlite3-wal", ".worktrees/other/source.go",
     "worktrees/other/source.go", "nested/.worktrees/other/source.go", "tmp/compiler.exe", "nested/node_modules/lib.js",
     "nested/.terraform/provider", "nested/.cache/local", "artifacts/build-output.bin", "local-worker.exe",
-    "web/carbon-panel/.svelte-kit/output.js", ".website-build/index.html",
+    "web/.svelte-kit/output.js", ".website-build/index.html",
     "review/runtime-capture/receipt.json",
 )
 INCLUDED = (
     ".envrc", ".mcp.json", ".env.example", "config.example.yaml",
     "internal/backupcrypt/encrypt.go", "cmd/carbon-panel/main.go",
     "cmd/carbon-storage/main.go", "proto/carbonpanel/v1/backup.proto",
-    "pkg/proto/carbonpanel/v1/backup.pb.go", "web/carbon-panel/package.json",
-    "web/carbon-panel/build/.gitkeep", "web/carbon-panel/src/routes/servers/+page.svelte",
+    "pkg/proto/carbonpanel/v1/backup.pb.go", "web/package.json",
+    "web/build/.gitkeep", "web/src/routes/servers/+page.svelte",
     # OSS-381: the /worlds source route must ship in packaged builds.
-    "web/carbon-panel/src/routes/worlds/+page.svelte",
-    "web/carbon-panel/src/routes/worlds/[server]/[world]/+page.svelte",
+    "web/src/routes/worlds/+page.svelte",
+    "web/src/routes/worlds/[server]/[world]/+page.svelte",
 )
 
 
@@ -64,9 +64,9 @@ def run(*args, **kwargs):
 def check_git_policy(directory):
     run("git", "init", "--quiet", str(directory))
     shutil.copy(ROOT / ".gitignore", directory / ".gitignore")
-    frontend = directory / "web/carbon-panel"
+    frontend = directory / "web"
     frontend.mkdir(parents=True)
-    shutil.copy(ROOT / "web/carbon-panel/.gitignore", frontend / ".gitignore")
+    shutil.copy(ROOT / "web/.gitignore", frontend / ".gitignore")
     for expected, paths in ((True, EXCLUDED), (False, INCLUDED)):
         for path in paths:
             result = subprocess.run(
@@ -118,10 +118,10 @@ def check_docker_context(directory):
     for required in ("internal/backupcrypt/encrypt.go", "cmd/carbon-storage/main.go",
                      "cmd/carbon-panel/main.go", "proto/carbonpanel/v1/backup.proto",
                      "pkg/proto/carbonpanel/v1/backup.pb.go", "config.example.yaml",
-                     "web/carbon-panel/package.json", "scripts/web-build.sh", ".env.example",
-                     "web/carbon-panel/src/routes/servers/+page.svelte",
-                     "web/carbon-panel/src/routes/worlds/+page.svelte",
-                     "web/carbon-panel/src/routes/worlds/[server]/[world]/+page.svelte"):
+                     "web/package.json", "scripts/web-build.sh", ".env.example",
+                     "web/src/routes/servers/+page.svelte",
+                     "web/src/routes/worlds/+page.svelte",
+                     "web/src/routes/worlds/[server]/[world]/+page.svelte"):
         if required not in outputs[0]:
             raise AssertionError(f"Required source missing from Docker context: {required}")
     print(f"PASS: clean and cluttered Docker contexts match ({len(outputs[0])} files)")

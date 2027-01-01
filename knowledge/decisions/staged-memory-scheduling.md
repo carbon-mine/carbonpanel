@@ -11,8 +11,8 @@ code_refs:
   - internal/scheduler/scheduler.go
   - internal/staging/apply.go
   - internal/rpc/services/server_runtime_memory_test.go
-  - web/carbon-panel/src/lib/features/servers/server-edit-intent.ts
-  - web/carbon-panel/src/lib/features/servers/server-field-scheduling.ts
+  - web/src/lib/features/servers/server-edit-intent.ts
+  - web/src/lib/features/servers/server-field-scheduling.ts
   - proto/carbonpanel/v1/server.proto
 sources:
   - title: Typed runtime patches in the one staged batch

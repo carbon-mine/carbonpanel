@@ -140,6 +140,7 @@ class PublicDemoArtifactTest(unittest.TestCase):
         self.assertEqual(result["source_commit"], COMMIT)
         self.assertEqual(manifest["build_profile"], artifact.PROFILE)
         self.assertEqual(manifest["build_selection"], artifact.BUILD_SELECTION)
+        self.assertEqual(manifest["build_selection"]["output"], "web/demo-build")
         self.assertEqual(manifest["source"]["repository"], "https://github.com/carbon-mine/carbonpanel")
         self.assertEqual(manifest["source"]["commit"], COMMIT)
         self.assertEqual(manifest["source"]["ci"], {
@@ -547,6 +548,32 @@ class PublicDemoArtifactTest(unittest.TestCase):
         receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
         return path, receipt_path, receipt
 
+    def test_pre_move_demo_output_is_valid_only_for_retained_rollback(self):
+        # Reproduce the immutable archive and receipt emitted before the move.
+        with patch.dict(artifact.BUILD_SELECTION, output="web/carbon-panel/demo-build"):
+            manifest, _, _ = self.write_last_good()
+        archive = self.root / "previous.zip"
+        receipt = self.root / "previous-archive.json"
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.validate_archive_files(archive, receipt)
+        last_good, verified = artifact.verify_retained_rollback(manifest, archive, receipt)
+        self.assertEqual(last_good["source_commit"], OTHER_COMMIT)
+        self.assertEqual(verified["sha256"], artifact.sha256_file(archive))
+
+    def test_retained_rollback_refuses_ordinary_output(self):
+        with patch.dict(artifact.BUILD_SELECTION, output="web/build"):
+            manifest, _, _ = self.write_last_good()
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.verify_retained_rollback(
+                manifest, self.root / "previous.zip", self.root / "previous-archive.json")
+
+    def test_retained_rollback_checks_the_entire_pre_move_selection(self):
+        with patch.dict(artifact.BUILD_SELECTION, output="web/carbon-panel/demo-build", value="public"):
+            manifest, _, _ = self.write_last_good()
+        with self.assertRaisesRegex(artifact.ArtifactError, "build selection"):
+            artifact.verify_retained_rollback(
+                manifest, self.root / "previous.zip", self.root / "previous-archive.json")
+
     def write_promotion_archive(self):
         artifact.package(self.package_args())
         return artifact.archive(argparse.Namespace(
@@ -851,7 +878,8 @@ class PublicDemoArtifactTest(unittest.TestCase):
                          "actions/download-artifact@", "--expect-publication-run",
                          "needs.qualify.outputs.published == 'true'",
                          "CARBONPANEL_BUILD_PROFILE", "scripts/web-demo-build.sh",
-                         "web/carbon-panel/demo-build", "web/carbon-panel/build",
+                         "working-directory: ${{ steps.console.outputs.root }}",
+                         '--site "$CONSOLE_ROOT/demo-build"', '"$CONSOLE_ROOT/build/index.html"',
                          "demo-manifest.json", "public-demo-manifest.json",
                          "scripts/public_demo_artifact.py", "--ci-run-id",
                          "--ci-sha", "--ci-event", "--ci-ref", "--ci-status",

@@ -43,7 +43,7 @@ errors still fail. See [validation](../../docs/testing/validation.md).
 # Frontend
 
 ```sh
-cd web/carbon-panel
+cd web
 bun install --frozen-lockfile
 bun run check
 bun run test
@@ -51,6 +51,8 @@ bun run lint
 ```
 
 # Production frontend build
+
+From the repository root:
 
 ```sh
 bash scripts/web-build.sh

@@ -9,9 +9,9 @@ worlds
 **/worlds
 Worlds
 **/Worlds
-!web/carbon-panel/src/routes/worlds
-!web/carbon-panel/src/routes/worlds/**/*.svelte
-!web/carbon-panel/src/routes/worlds/**/*.ts
+!web/src/routes/worlds
+!web/src/routes/worlds/**/*.svelte
+!web/src/routes/worlds/**/*.ts
 
 # Never send local state, credentials, or checkout metadata to builders.
 .git
@@ -108,7 +108,7 @@ node_modules
 **/node_modules
 .svelte-kit
 **/.svelte-kit
-web/carbon-panel/build
+web/build
 .website-build
 **/.website-build
 .cache

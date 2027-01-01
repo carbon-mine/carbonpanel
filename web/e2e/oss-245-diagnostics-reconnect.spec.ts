@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
 const live = process.env.OSS245_LIVE_BROWSER === '1';
 const runner = resolve(
 	import.meta.dirname,
-	'../../../scripts/review/oss-245-diagnostics-reconnect-check.mjs'
+	'../../scripts/review/oss-245-diagnostics-reconnect-check.mjs'
 );
 
 function runScenario(name: string) {

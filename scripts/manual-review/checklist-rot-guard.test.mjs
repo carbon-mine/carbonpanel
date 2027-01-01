@@ -57,7 +57,7 @@ test('the checklist records the head and date it was validated against', () => {
 // surface moved and the section needs a new walk. Update both deliberately.
 const SECTION_ANCHORS = [
   ['A. Shell and auth', 'scripts/manual-review/review.sh'],
-  ['B. UI fixes in PR #229', 'web/carbon-panel/src/lib/components/additional-ports-editor.svelte'],
+  ['B. UI fixes in PR #229', 'web/src/lib/components/additional-ports-editor.svelte'],
   ['C. Ownership and quarantine (PR #230)', 'internal/docker/installation.go'],
   ['D. Durable intent and recovery (PR #233)', 'internal/operation/operation.go'],
   ['F. Docs (PR #226)', 'CHANGELOG.md'],
@@ -97,7 +97,7 @@ const looksLikePath = (token) =>
 const references = new Set(
   [...codeSpans.filter(looksLikePath), ...goTestPackages, teardownScript].filter(Boolean)
 );
-const resolutionRoots = [root, join(root, 'web/carbon-panel'), join(root, 'scripts/manual-review')];
+const resolutionRoots = [root, join(root, 'web'), join(root, 'scripts/manual-review')];
 
 function resolveReference(reference) {
   const clean = reference.replace(/^\.\//, '').replace(/[.,;:]$/, '');

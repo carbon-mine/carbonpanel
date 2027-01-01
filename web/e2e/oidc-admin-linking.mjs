@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Run with the repository review browser and the production frontend build.
-// node web/carbon-panel/e2e/oidc-admin-linking.mjs
+// node web/e2e/oidc-admin-linking.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { launchReviewBrowser } from '../../../scripts/review/browser.mjs';
+import { launchReviewBrowser } from '../../scripts/review/browser.mjs';
 
 const serverPath = fileURLToPath(new URL('../test/a11y-routes/serve.mjs', import.meta.url));
 const server = spawn(process.execPath, [serverPath], { stdio: ['ignore', 'pipe', 'inherit'] });

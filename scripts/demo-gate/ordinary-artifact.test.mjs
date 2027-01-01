@@ -22,7 +22,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const FRONTEND = join(ROOT, 'web', 'carbon-panel');
+const FRONTEND = join(ROOT, 'web');
 const BUILD = join(FRONTEND, 'build');
 const DEMO_BUILD = join(FRONTEND, 'demo-build');
 const VITE_ENTRY = join(FRONTEND, 'node_modules', 'vite', 'bin', 'vite.js');
@@ -117,7 +117,7 @@ test(
 	'the ordinary build excludes every demo-only marker',
 	{
 		skip: VITE_MISSING
-			? 'web/carbon-panel/node_modules/vite is not installed; run bun install --frozen-lockfile'
+			? 'web/node_modules/vite is not installed; run bun install --frozen-lockfile'
 			: false
 	},
 	() => {

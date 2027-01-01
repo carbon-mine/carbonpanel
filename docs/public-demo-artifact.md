@@ -17,7 +17,7 @@ named `public-demo`; the foundation selects it at compile time with
 | --- | --- |
 | Build selector | `CARBONPANEL_BUILD_PROFILE=demo`, set by `scripts/web-demo-build.sh`. |
 | Build script | `scripts/web-demo-build.sh`; it clears the previous output and stamps the demo identity. |
-| Output | `web/carbon-panel/demo-build`. The ordinary `web/carbon-panel/build` is never packaged. |
+| Output | `web/demo-build`. The ordinary `web/build` is never packaged. |
 | Distribution profile | `public-demo`. |
 | Base path | Empty (`paths.base` remains `""`). The artifact is served at the root of a selected static HTTPS origin. |
 | Routing | SvelteKit `index.html` SPA fallback. The host, not the build, owns the navigation rewrite. |
@@ -25,12 +25,12 @@ named `public-demo`; the foundation selects it at compile time with
 | Host | No hostname, origin, DNS record or deployment credential is committed. |
 
 The ordinary build refuses `CARBONPANEL_BUILD_PROFILE=demo`, unsets it, and
-embeds only `web/carbon-panel/build`. The demo build writes only
-`web/carbon-panel/demo-build`. A publication tree without the demo identity
+embeds only `web/build`. The demo build writes only
+`web/demo-build`. A publication tree without the demo identity
 files described below is refused, so the two outputs cannot be confused.
 
-Only the build profile selects the demo. `web/carbon-panel/vite.config.ts` and
-`sveltekit.config.js` no longer read `CARBONPANEL_PUBLIC_DEMO`; the legacy
+Only the build profile selects the demo. `web/vite.config.ts` and
+`web/sveltekit.config.js` no longer read `CARBONPANEL_PUBLIC_DEMO`; the legacy
 selector is retired, not an alternate compile-time path. Both build scripts
 unset an inherited value, and the ordinary build additionally refuses the demo
 profile, so a stale shell variable cannot select demo aliases or demo output.
@@ -124,7 +124,7 @@ The artifact root contains:
 
 `public-demo-manifest.json` records `build_selection` exactly as
 `CARBONPANEL_BUILD_PROFILE=demo`, `scripts/web-demo-build.sh`, and
-`web/carbon-panel/demo-build`. It also records `gate_manifest` and `demo_stamp`
+`web/demo-build`. It also records `gate_manifest` and `demo_stamp`
 so a consumer can recover the build identity from the packaged root; the
 comparison must use the explicit exclusion list below.
 
@@ -383,9 +383,8 @@ python3 -m unittest scripts.test_cloudflare_workers_promotion -v
 `.github/workflows/public-demo-artifact.yml` runs after a qualified main Nightly
 publication, or on explicit main dispatch. It has read-only `contents`/`actions`
 permissions and uploads a staging package plus a separate preflight decision.
-It builds with `scripts/web-demo-build.sh`, asserts that
-`web/carbon-panel/build` stayed absent, and packages
-`web/carbon-panel/demo-build`.
+It checks that `web/build/index.html` is absent before and after running
+`scripts/web-demo-build.sh`, then packages `web/demo-build`.
 
 After packaging, the preflight re-reads the public Nightly index and checks
 candidate ancestry against the deployed rollback source. It reads the
@@ -537,7 +536,7 @@ CARBONPANEL_BUILD_PROFILE=demo CARBONPANEL_DEMO_SOURCE=<full-sha> \
 python3 scripts/public_demo_artifact.py nightly-receipt \
   --url https://carbonpanel.dev/version-index.json --output nightly.json
 python3 scripts/public_demo_artifact.py package \
-  --site web/carbon-panel/demo-build --output .public-demo/artifact \
+  --site web/demo-build --output .public-demo/artifact \
   --source-commit <full-sha> --source-ref refs/heads/main \
   --ci-workflow ci.yml --ci-run-id <run-id> --ci-sha <full-sha> \
   --ci-event push --ci-ref refs/heads/main \
@@ -567,7 +566,7 @@ output, in both `sveltekit.config.js` and `vite.config.ts`. An inherited legacy
 value is ignored: `scripts/web-build.sh` unsets it and refuses the demo profile,
 and `scripts/web-demo-build.sh` requires the demo profile and unsets the legacy
 value. There is no remaining path that compiles demo modules into the ordinary
-`web/carbon-panel/build` tree.
+`web/build` tree.
 
 ## CI identity
 

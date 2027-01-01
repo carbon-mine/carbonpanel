@@ -66,7 +66,7 @@ FORBIDDEN_ROUTES = ("/docs/versions/1.0.0/", "/docs/versions/2.0.0-preview.1/")
 PUBLIC_TIMELINE_FILES = (
     CHANGELOG_PATH,
     "docs/carbon-panel/src/content/docs/changelog.md",
-    "web/carbon-panel/src/lib/changelog.md",
+    "web/src/lib/changelog.md",
     "landing/index.html",
 )
 ROLLBACK_REFERENCE_FILES = (

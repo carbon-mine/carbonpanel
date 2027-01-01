@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - '.gitignore'
-      - 'web/carbon-panel/.gitignore'
+      - 'web/.gitignore'
       - 'scripts/test-ignore-policies.py'
       - 'scripts/dev*'
       - 'scripts/proto-generate*'
@@ -12,8 +12,8 @@ on:
       - 'buf.yaml'
       - 'buf.gen.yaml'
       - 'buf.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/bun.lock'
+      - 'web/package.json'
+      - 'web/bun.lock'
       - 'scripts/testdata/dev-process/**'
       - 'cmd/carbon-dev-supervisor/**'
       - 'scripts/windows-verification-evidence.ps1'
@@ -21,7 +21,7 @@ on:
       - 'scripts/windows-clean-profile-ci.ps1'
       - 'scripts/test-windows-clean-profile-ci.ps1'
       - 'scripts/testdata/windows-firewall-control/**'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/vite.config.ts'
       - 'Makefile'
       - '.air.toml'
       - 'docker/Dockerfile.geyser'
@@ -53,7 +53,7 @@ on:
     branches: [main]
     paths:
       - '.gitignore'
-      - 'web/carbon-panel/.gitignore'
+      - 'web/.gitignore'
       - 'scripts/test-ignore-policies.py'
       - 'Makefile'
       - '.air.toml'
@@ -63,8 +63,8 @@ on:
       - 'buf.yaml'
       - 'buf.gen.yaml'
       - 'buf.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/bun.lock'
+      - 'web/package.json'
+      - 'web/bun.lock'
       - 'scripts/testdata/dev-process/**'
       - 'cmd/carbon-dev-supervisor/**'
       - 'scripts/windows-verification-evidence.ps1'
@@ -72,7 +72,7 @@ on:
       - 'scripts/windows-clean-profile-ci.ps1'
       - 'scripts/test-windows-clean-profile-ci.ps1'
       - 'scripts/testdata/windows-firewall-control/**'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/vite.config.ts'
       - 'docker/Dockerfile.geyser'
       - 'docker/Dockerfile.status'
       - 'docker/Dockerfile.carbon-panel'
@@ -137,7 +137,7 @@ jobs:
         with:
           bun-version: '1.4.2'
       - run: bun install --frozen-lockfile
-        working-directory: web/carbon-panel
+        working-directory: web
       - run: bun scripts/proto-generate.mjs --check
   ignore-policy:
     name: Git and Docker context policy

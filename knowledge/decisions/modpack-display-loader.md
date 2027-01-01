@@ -10,8 +10,8 @@ code_refs:
   - internal/rpc/services/server.go
   - proto/carbonpanel/v1/common.proto
   - proto/carbonpanel/v1/modpack.proto
-  - web/carbon-panel/src/lib/utils/mod-loader.ts
-  - web/carbon-panel/src/routes/servers/new/+page.svelte
+  - web/src/lib/utils/mod-loader.ts
+  - web/src/routes/servers/new/+page.svelte
 sources:
   - title: Repository map
     resource: ../repo-map.md

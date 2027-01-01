@@ -136,7 +136,7 @@ The CT lane stays at `1.0.40` until a qualified replacement artifact exists.
    generated yet.
 3. **Public surfaces still show removed/old labels.** `CHANGELOG.md`,
    `docs/carbon-panel/src/content/docs/changelog.md`,
-   `web/carbon-panel/src/lib/changelog.md` and `landing/index.html` still carry
+   `web/src/lib/changelog.md` and `landing/index.html` still carry
    `1.0.38`, `3.0.0-beta.3`, `3.0.0-beta.4` and/or `2.0.15` (the landing page also
    advertises `v3.0.0-beta.4` as `softwareVersion`).
 4. **Rollback and consumer pins.** The version contract, version index, release
@@ -204,7 +204,7 @@ python scripts/historical_version_proposal.py rollback-manifest \
 
 The command refuses a tracked destination and records the exact stable identity,
 the SHA-256 hashes of the contract, version index, CT manifest and all four
-public timeline files (including `web/carbon-panel/src/lib/changelog.md`), the
+public timeline files (including `web/src/lib/changelog.md`), the
 tag peels and the restore order. It performs no ref, asset, registry or site
 action. Do not commit the manifest.
 

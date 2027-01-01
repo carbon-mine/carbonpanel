@@ -12,7 +12,7 @@ import { launchReviewBrowser } from '../../review/browser.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = path.join(here, 'player-lookup');
-const project = path.resolve(here, '../../../web/carbon-panel');
+const project = path.resolve(here, '../../../web');
 const requireFrontend = createRequire(path.join(project, 'package.json'));
 const { createServer } = await import(pathToFileURL(requireFrontend.resolve('vite')).href);
 const { svelte } = await import(pathToFileURL(requireFrontend.resolve('@sveltejs/vite-plugin-svelte')).href);

@@ -3,7 +3,7 @@
 """Package and validate host-neutral public-demo artifacts.
 
 The public demo is a separately compiled SvelteKit output written to
-``web/carbon-panel/demo-build`` by ``scripts/web-demo-build.sh``. This module
+``web/demo-build`` by ``scripts/web-demo-build.sh``. This module
 only reads that completed tree and the public Nightly receipt; it never writes a
 registry, Pages site, release, DNS record or deployment. The manifest is
 immutable with respect to the compiled files: the artifact tree hash excludes
@@ -39,8 +39,11 @@ BUILD_SELECTION = {
     "variable": "CARBONPANEL_BUILD_PROFILE",
     "value": "demo",
     "script": "scripts/web-demo-build.sh",
-    "output": "web/carbon-panel/demo-build",
+    "output": "web/demo-build",
 }
+# Retained v2 archives pin the original manifest bytes. Remove this exception
+# once no rollback checkpoint or recovery intent references a pre-move build.
+PRE_MOVE_BUILD_SELECTION = {**BUILD_SELECTION, "output": "web/carbon-panel/demo-build"}
 GATE_MANIFEST_NAME = "demo-manifest.json"
 GATE_SCHEMA = "carbon-panel-demo-gate/v2"
 # The JS gate (scripts/demo-gate/artifact.mjs) excludes exactly these identity
@@ -377,7 +380,7 @@ def manifest_source(manifest):
 
 def validate_manifest(manifest_path, artifact, *, expected_source=None,
                       expect_nightly_commit=None, expect_nightly_digest=None,
-                      require_nightly_match=False):
+                      require_nightly_match=False, retained_rollback=False):
     manifest_path = Path(manifest_path)
     artifact = Path(artifact)
     manifest = read_manifest(manifest_path)
@@ -388,7 +391,7 @@ def validate_manifest(manifest_path, artifact, *, expected_source=None,
         require(commit == expected_source, f"artifact source {commit} is not expected {expected_source}")
 
     selection = manifest.get("build_selection")
-    require(selection == BUILD_SELECTION,
+    require(selection == BUILD_SELECTION or (retained_rollback and selection == PRE_MOVE_BUILD_SELECTION),
             "build selection must be CARBONPANEL_BUILD_PROFILE=demo from scripts/web-demo-build.sh")
 
     nightly = manifest_nightly(manifest)
@@ -580,7 +583,7 @@ def validate_archive(args):
     return result
 
 
-def validate_archive_files(archive_path, receipt_path):
+def validate_archive_files(archive_path, receipt_path, *, retained_rollback=False):
     """Validate a v2 archive and return the embedded manifest evidence."""
     receipt = read_json(receipt_path)
     require(receipt.get("schema") == ARCHIVE_SCHEMA, f"archive receipt schema must be {ARCHIVE_SCHEMA}")
@@ -609,7 +612,7 @@ def validate_archive_files(archive_path, receipt_path):
                 receipt.get("artifact", {}).get("asset_sha256"),
                 "archive artifact hash disagrees with the receipt")
         validation = validate_manifest(
-            manifest_path, root, expected_source=receipt["source_commit"],
+            manifest_path, root, expected_source=receipt["source_commit"], retained_rollback=retained_rollback,
             expect_nightly_commit=manifest.get("nightly_receipt", {}).get("commit"),
             expect_nightly_digest=manifest.get("nightly_receipt", {}).get("digest"))
     return {"valid": True, "archive_sha256": sha256_file(archive_path), **validation,
@@ -708,7 +711,7 @@ def verify_retained_rollback(manifest_path, archive_path, receipt_path):
     last_good = read_last_good(manifest_path)
     require(archive_path.is_file(),
             f"retained last-good archive does not exist: {archive_path}")
-    archived = validate_archive_files(archive_path, Path(receipt_path))
+    archived = validate_archive_files(archive_path, Path(receipt_path), retained_rollback=True)
     require(archived["source_commit"] == last_good["source_commit"],
             "retained last-good archive source disagrees with the retained manifest")
     require(archived["manifest_sha256"] == last_good["manifest_sha256"],

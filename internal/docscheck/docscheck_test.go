@@ -1275,9 +1275,9 @@ func TestReferencedPathStripsIdentifiers(t *testing.T) {
 func TestResolveAlias(t *testing.T) {
 	cases := map[string]string{
 		"Services/server.go":      "internal/rpc/services/server.go",
-		"Components/foo.svelte":   "web/carbon-panel/src/lib/components/foo.svelte",
-		"routes/servers/+page.ts": "web/carbon-panel/src/routes/servers/+page.ts",
-		"lib/utils/foo.ts":        "web/carbon-panel/src/lib/utils/foo.ts",
+		"Components/foo.svelte":   "web/src/lib/components/foo.svelte",
+		"routes/servers/+page.ts": "web/src/routes/servers/+page.ts",
+		"lib/utils/foo.ts":        "web/src/lib/utils/foo.ts",
 		"internal/docker":         "internal/docker",
 	}
 	for input, want := range cases {

@@ -193,26 +193,48 @@ jobs:
         with:
           bun-version: '1.4.2'
 
+      # Dispatch can rebuild a main revision from before the console move.
+      # Use its own layout, never a fallback to a different checkout.
+      - name: Locate the console at the pinned revision
+        id: console
+        run: |
+          root=
+          for dir in web web/carbon-panel; do
+            if [ -f "$dir/package.json" ] || [ -f "$dir/bun.lock" ]; then
+              if [ -n "$root" ] || [ ! -f "$dir/package.json" ] || [ ! -f "$dir/bun.lock" ]; then
+                echo "::error::Ambiguous or incomplete console layout"
+                exit 1
+              fi
+              root=$dir
+            fi
+          done
+          if [ -z "$root" ]; then
+            echo "::error::No locked console in pinned revision"
+            exit 1
+          fi
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+
       - name: Install the locked web dependencies
-        working-directory: web/carbon-panel
+        working-directory: ${{ steps.console.outputs.root }}
         run: bun install --frozen-lockfile
 
       # The foundation selects the demo modules with CARBONPANEL_BUILD_PROFILE=demo
-      # and writes web/carbon-panel/demo-build. The ordinary build refuses that
-      # profile and embeds only web/carbon-panel/build, so a demo byte can never
+      # and writes web/demo-build. The ordinary build refuses that
+      # profile and embeds only web/build, so a demo byte can never
       # be packaged by mistake.
       - name: Build the public demo profile
         env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
           CARBONPANEL_BUILD_PROFILE: demo
           CARBONPANEL_DEMO_SOURCE: ${{ steps.pinned.outputs.sha }}
           APP_VERSION: public-demo-${{ steps.pinned.outputs.sha }}
         run: |
-          test ! -e web/carbon-panel/build/index.html
+          test ! -e "$CONSOLE_ROOT/build/index.html"
           bash scripts/web-demo-build.sh
-          test ! -e web/carbon-panel/build/index.html
-          test -f web/carbon-panel/demo-build/index.html
-          test -f web/carbon-panel/demo-build/demo-manifest.json
-          test -f web/carbon-panel/demo-build/demo.json
+          test ! -e "$CONSOLE_ROOT/build/index.html"
+          test -f "$CONSOLE_ROOT/demo-build/index.html"
+          test -f "$CONSOLE_ROOT/demo-build/demo-manifest.json"
+          test -f "$CONSOLE_ROOT/demo-build/demo.json"
 
       - name: Capture the live Nightly receipt read-only
         if: github.event_name == 'workflow_dispatch'
@@ -245,6 +267,7 @@ jobs:
 
       - name: Package the immutable manifest
         env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
           SOURCE_SHA: ${{ steps.pinned.outputs.sha }}
           CI_RUN_ID: ${{ steps.ci-identity.outputs.run_id }}
           CI_SHA: ${{ steps.ci-identity.outputs.sha }}
@@ -254,7 +277,7 @@ jobs:
           CI_CONCLUSION: ${{ steps.ci-identity.outputs.conclusion }}
         run: |
           python3 scripts/public_demo_artifact.py package \
-            --site web/carbon-panel/demo-build \
+            --site "$CONSOLE_ROOT/demo-build" \
             --output .public-demo/artifact \
             --source-commit "$SOURCE_SHA" \
             --source-ref refs/heads/main \

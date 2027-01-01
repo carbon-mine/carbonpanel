@@ -5,13 +5,13 @@ description: Server reads, lifecycle requests and status presentation share gene
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers
-  - web/carbon-panel/src/lib/stores/servers.ts
-  - web/carbon-panel/src/lib/stores/auth.ts
-  - web/carbon-panel/src/lib/api/rpc-client.ts
-  - web/carbon-panel/src/routes/+layout.svelte
-  - web/carbon-panel/src/routes/+page.svelte
-  - web/carbon-panel/src/routes/servers
+  - web/src/lib/features/servers
+  - web/src/lib/stores/servers.ts
+  - web/src/lib/stores/auth.ts
+  - web/src/lib/api/rpc-client.ts
+  - web/src/routes/+layout.svelte
+  - web/src/routes/+page.svelte
+  - web/src/routes/servers
   - scripts/manual-review/e2e/server-inventory-check.mjs
 sources:
   - title: Inventory consolidation

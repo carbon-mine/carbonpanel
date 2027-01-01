@@ -234,7 +234,7 @@ test("the driver record schema is stable for the Python verifier", () => {
 // Keep the driver on the stable attributes the login form actually renders.
 test("login selectors are stable test ids the login page exposes", async () => {
   const loginPage = await fs.readFile(
-    new URL("../web/carbon-panel/src/routes/login/+page.svelte", import.meta.url),
+    new URL("../web/src/routes/login/+page.svelte", import.meta.url),
     "utf8",
   );
   const seen = [];
@@ -266,7 +266,7 @@ test("the hosted driver opens export from the server action menu", async () => {
     "utf8",
   );
   const route = await fs.readFile(
-    new URL("../web/carbon-panel/src/routes/servers/[id]/+page.svelte", import.meta.url),
+    new URL("../web/src/routes/servers/[id]/+page.svelte", import.meta.url),
     "utf8",
   );
   assert.equal(DETAIL_SELECTORS.actionsMenu, "server-actions-menu");

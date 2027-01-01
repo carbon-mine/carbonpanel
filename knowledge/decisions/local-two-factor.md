@@ -11,7 +11,7 @@ code_refs:
   - internal/db/two_factor.go
   - internal/rpc/services/auth_two_factor.go
   - internal/rpc/services/user.go
-  - web/carbon-panel/src/lib/features/profile/two-factor-settings.svelte
+  - web/src/lib/features/profile/two-factor-settings.svelte
   - internal/auth/two_factor_test.go
   - internal/rpc/services/auth_two_factor_test.go
 sources:

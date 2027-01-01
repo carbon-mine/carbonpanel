@@ -52,13 +52,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    outputs = {f"web/carbon-panel/static/g1_{n}x{n}.png": render(n)
+    outputs = {f"web/static/g1_{n}x{n}.png": render(n)
                for n in (16, 20, 24, 32, 64, 128, 256, 512)}
     outputs.update({
-        "web/carbon-panel/static/favicon.png": render(64),
+        "web/static/favicon.png": render(64),
         "docs/carbon-panel/public/favicon.png": render(64),
         "landing/assets/favicon.png": render(32),
-        "web/carbon-panel/static/carbon_panel_logo.png": render(512),
+        "web/static/carbon_panel_logo.png": render(512),
         "docs/carbon-panel/public/carbon_panel_logo_transparent_512.png":
             render(512, light=False, background=False),
     })

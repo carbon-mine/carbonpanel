@@ -5,10 +5,10 @@ description: Component and real application-route accessibility are tested in a 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/test/dom-setup.mjs
-  - web/carbon-panel/test/a11y-fixture
-  - web/carbon-panel/test/a11y-routes/serve.mjs
-  - web/carbon-panel/src/lib/components/carbon/a11y-dom.test.ts
+  - web/test/dom-setup.mjs
+  - web/test/a11y-fixture
+  - web/test/a11y-routes/serve.mjs
+  - web/src/lib/components/carbon/a11y-dom.test.ts
   - scripts/manual-review/e2e/a11y-check.mjs
   - scripts/review/plan-modpacks-library.json
   - scripts/review/plan-modpacks-studio-library.json

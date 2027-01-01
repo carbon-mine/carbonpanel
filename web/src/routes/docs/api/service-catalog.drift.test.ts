@@ -13,10 +13,10 @@ import {
 	buildServiceCatalog,
 	CATALOG_PATH,
 	renderServiceCatalog
-} from '../../../../../../scripts/generate-docs-service-catalog.mjs';
+} from '../../../../../scripts/generate-docs-service-catalog.mjs';
 
 const matrixPath = fileURLToPath(
-	new URL('../../../../../../scripts/demo-gate/matrix.json', import.meta.url)
+	new URL('../../../../../scripts/demo-gate/matrix.json', import.meta.url)
 );
 const committedSource = readFileSync(CATALOG_PATH, 'utf8').replace(/\r\n/g, '\n');
 /** @type {{ totals: { services: number; methods: number }; services: Array<{ name: string; methods: number }> }} */

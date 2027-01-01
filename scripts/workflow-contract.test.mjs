@@ -409,8 +409,8 @@ test('generated console client changes keep Go, frontend and website checks on P
   assert.deepEqual(keys, ['    paths:'], 'unexpected website PR restrictions');
   // A later exclusion can undo a positive glob, even across comments.
   assert.doesNotMatch(paths, /^\s*-\s*['"]?!/m, 'keep website PR paths inclusion-only');
-  assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
-  assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
+  assert.match(paths, /^      - 'web\/src\/lib\/\*\*'$/m);
+  assert.ok(existsSync(join(root, 'web/src/lib/proto/carbonpanel/v1/server_pb.ts')));
 });
 
 test('server archive UI path filters cover the frontend surfaces the job builds', () => {
@@ -420,13 +420,13 @@ test('server archive UI path filters cover the frontend surfaces the job builds'
   assert.ok(filterStart >= 0 && permissions > filterStart, 'PR path filters are missing');
   const filters = source.slice(filterStart, permissions);
   const required = [
-    'web/carbon-panel/src/routes/login/**',
-    'web/carbon-panel/src/lib/components/carbon/**',
-    'web/carbon-panel/src/lib/api/rpc-client.ts',
-    'web/carbon-panel/src/lib/stores/auth.ts',
+    'web/src/routes/login/**',
+    'web/src/lib/components/carbon/**',
+    'web/src/lib/api/rpc-client.ts',
+    'web/src/lib/stores/auth.ts',
     // Login and the archive wizard import both config files at build time.
-    'web/carbon-panel/sveltekit.config.js',
-    'web/carbon-panel/vite.config.ts',
+    'web/sveltekit.config.js',
+    'web/vite.config.ts',
   ];
   for (const filter of required) {
     assert.ok(filters.includes(`      - '${filter}'\n`), `missing path filter: ${filter}`);

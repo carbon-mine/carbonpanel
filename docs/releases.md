@@ -138,7 +138,7 @@ operator behavior — against SemVer. `1.0.0` already defines that API; existing
 published versions and Go module endpoints are never renumbered, retargeted or
 unpublished. A tag identifies one source commit. Published releases and their
 assets are not overwritten. Correct a bad release with a new version.
-`web/carbon-panel/package.json` is a private workspace package, not a second
+`web/package.json` is a private workspace package, not a second
 release-version counter. The earlier `carbonpanel-v2.0.0` tag is occupied at
 `69ddb46d596aea8ed117a3dba6a1f63521572664` and stays at that commit.
 

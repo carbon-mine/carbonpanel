@@ -47,7 +47,7 @@ run one check again by itself.
 | Area | In `make verify` | Also run |
 | --- | --- | --- |
 | Go | `go vet ./...`<br>`golangci-lint run --new-from-merge-base=origin/main ./...`<br>`go test ./...` | |
-| Console, in `web/carbon-panel` | `bun install --frozen-lockfile`<br>`bun run check`<br>`bun run lint`<br>`bun run test` | `bun run build` |
+| Console, in `web` | `bun install --frozen-lockfile`<br>`bun run check`<br>`bun run lint`<br>`bun run test` | `bun run build` |
 | Protobuf | `buf lint`, or `make proto-lint` to run it in Docker | `buf breaking --against '.git#branch=origin/main'` |
 | `knowledge/` | `go run ./cmd/knowledge-lint -root .` | |
 | Documentation and skills | `go test ./internal/docscheck` | |

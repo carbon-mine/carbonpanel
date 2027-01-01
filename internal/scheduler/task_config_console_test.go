@@ -24,7 +24,7 @@ import (
 // for. The table names, for each task type, the keys among them that the
 // scheduler reads, and the Go type of each, so that a stored value the scheduler
 // cannot decode is dropped and not sent back.
-const consoleTaskConfigFile = "web/carbon-panel/src/lib/components/server-tasks-config.ts"
+const consoleTaskConfigFile = "web/src/lib/components/server-tasks-config.ts"
 
 // consoleTaskConfigs pairs each task type the editor saves a config for with
 // the struct the scheduler decodes that config into.

@@ -291,8 +291,8 @@ try {
         RunnerImage = $env:ImageOS
         RunnerImageVersion = $env:ImageVersion
     }) (Join-Path $artifacts 'run.json')
-    [void](New-Item -ItemType Directory -Path (Join-Path $repository 'web\carbon-panel\build') -Force)
-    [IO.File]::WriteAllText((Join-Path $repository 'web\carbon-panel\build\.gitkeep'), '')
+    [void](New-Item -ItemType Directory -Path (Join-Path $repository 'web\build') -Force)
+    [IO.File]::WriteAllText((Join-Path $repository 'web\build\.gitkeep'), '')
     & $goExecutable -C (Split-Path $PSScriptRoot -Parent) build -o $controlExecutable ./scripts/testdata/windows-firewall-control
     if ($LASTEXITCODE -ne 0) { throw 'Could not build the guarded positive control.' }
 

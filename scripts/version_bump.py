@@ -113,7 +113,7 @@ def verify_surfaces(root, contract, index):
         errors.append("builder must stamp website OpenAPI copies with the exact product version")
     release_workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
     if "openapi_version.py stamp" not in release_workflow or \
-            "web/carbon-panel/build/schemav1.yaml" not in release_workflow:
+            "web/build/schemav1.yaml" not in release_workflow:
         errors.append("release workflow must stamp and stage the served schema")
     release_tool = (root / "scripts/release.py").read_text(encoding="utf-8")
     if "verify_text(" not in release_tool or "frontend / \"schemav1.yaml\"" not in release_tool:

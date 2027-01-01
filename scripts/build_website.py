@@ -69,7 +69,7 @@ def build_homepage(root):
     bun = shutil.which("bun")
     if not bun:
         raise RuntimeError("Bun is required for the homepage's shared UI fragments.")
-    project = root / "web/carbon-panel"
+    project = root / "web"
     subprocess.run([bun, "install", "--frozen-lockfile"], cwd=project, check=True)
     subprocess.run([bun, "run", "build:homepage"], cwd=project, check=True)
     return root / ".website-build/landing"
@@ -127,7 +127,7 @@ def publish_design_system(root, output):
     stylesheet = (source / "site.css").read_text(encoding="utf-8")
     (destination / "site.css").write_text(
         stylesheet.replace("../../landing/assets/", "../assets/"), encoding="utf-8")
-    tokens = "web/carbon-panel/src/lib/design-system/tokens.css"
+    tokens = "web/src/lib/design-system/tokens.css"
     shutil.copy2(root / tokens, destination / "tokens.css")
     page = (source / "index.html").read_text(encoding="utf-8")
     source_link = "../../" + tokens

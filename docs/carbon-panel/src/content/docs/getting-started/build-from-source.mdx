@@ -30,11 +30,11 @@ git clone https://github.com/carbon-mine/carbonpanel.git
 cd carbonpanel
 
 # Install the pinned frontend dependencies used to format generated code
-cd web/carbon-panel && bun install --frozen-lockfile && cd ../..
+(cd web && bun install --frozen-lockfile)
 
 # Generate protobuf code (Go + TypeScript) via Docker buf, then build frontend
 make gen
-cd web/carbon-panel && bun run build && cd ../..
+(cd web && bun run build)
 
 # Build the Go binary with embedded frontend
 go build -o carbon-panel ./cmd/carbon-panel

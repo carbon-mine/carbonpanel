@@ -221,8 +221,8 @@ attribution or licence text. These are not Carbon Panel brand marks.
   keyboard-only use and reduced motion. Verify text and control contrast
   against their actual backgrounds.
 - **Application:** run `bun install --frozen-lockfile`, `bun run check`
-  and `bun run test` in `web/carbon-panel`, followed by
-  `bash scripts/web-build.sh`. Inspect the embedded build, login,
+  and `bun run test` in `web/`, followed by `bash scripts/web-build.sh`
+  from the repository root. Inspect the embedded build, login,
   initial-setup state, shell on desktop/mobile, favicon and offline rendering.
   Use synthetic/non-sensitive test data.
 - **Docs:** run `npm ci` and `npm run build` in `docs/carbon-panel`;

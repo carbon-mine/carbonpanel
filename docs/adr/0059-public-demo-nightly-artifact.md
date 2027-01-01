@@ -23,9 +23,9 @@ evidence that a demo build is currently promotable.
 
 1. The demo is a separate compile-time build selected by
    `CARBONPANEL_BUILD_PROFILE=demo` through `scripts/web-demo-build.sh`, which
-   writes `web/carbon-panel/demo-build`. Its distribution profile is named
+   writes `web/demo-build`. Its distribution profile is named
    `public-demo`. The ordinary build refuses the demo profile and embeds only
-   `web/carbon-panel/build`; packaging refuses a tree without the demo identity
+   `web/build`; packaging refuses a tree without the demo identity
    files, so the two outputs cannot be exchanged.
 2. A read-only packaging lane checks out a full 40-hex trusted-main commit,
    verifies exact-commit push CI, builds the profile with an empty base path and

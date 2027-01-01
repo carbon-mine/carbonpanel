@@ -16,8 +16,8 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "design-system" / "index.html"
 CSS = ROOT / "docs" / "design-system" / "site.css"
-EXPORTS = ROOT / "web" / "carbon-panel" / "src" / "lib" / "components" / "carbon" / "index.ts"
-TOKENS = ROOT / "web" / "carbon-panel" / "src" / "lib" / "design-system" / "tokens.css"
+EXPORTS = ROOT / "web" / "src" / "lib" / "components" / "carbon" / "index.ts"
+TOKENS = ROOT / "web" / "src" / "lib" / "design-system" / "tokens.css"
 
 
 def component_anchor(name):
@@ -76,10 +76,10 @@ class DesignSystemPageTests(unittest.TestCase):
 
     def test_tokens_link_resolves_to_the_canonical_source(self):
         page = PAGE.read_text(encoding="utf-8")
-        self.assertIn("../../web/carbon-panel/src/lib/design-system/tokens.css", page)
+        self.assertIn("../../web/src/lib/design-system/tokens.css", page)
         target = (
             PAGE.parent
-            / "../../web/carbon-panel/src/lib/design-system/tokens.css"
+            / "../../web/src/lib/design-system/tokens.css"
         ).resolve()
         self.assertTrue(target.is_file(), f"missing tokens source: {target}")
 

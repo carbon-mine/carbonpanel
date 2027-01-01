@@ -15,7 +15,7 @@ code_refs:
   - internal/rpc/handlers/packwiz.go
   - internal/rpc/services/mod_update_preview.go
   - proto/carbonpanel/v1/mod.proto
-  - web/carbon-panel/src/lib/components/server-mods.svelte
+  - web/src/lib/components/server-mods.svelte
 sources:
   - title: Provider consolidation
     resource: https://carbonpanel.atlassian.net/browse/OSS-338

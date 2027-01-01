@@ -26,7 +26,7 @@ on:
       - '.github/workflows/stable-recover.yml'
       - 'scripts/openapi_version.py'
       - 'scripts/test_openapi_version.py'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/vite.config.ts'
       - 'internal/rpc/handlers/openapi.go'
       - 'internal/rpc/handlers/openapi_parity_test.go'
       - 'internal/buildinfo/**'
@@ -188,22 +188,22 @@ jobs:
         env:
           APP_VERSION: ${{ needs.plan.outputs.semver }}
         run: |
-          cd web/carbon-panel
+          cd web
           bun install --frozen-lockfile
           bun run build
       - name: Stage the stamped schema for the embedded handler
-        run: cp .website-build/release-schema/openapi.yaml web/carbon-panel/build/schemav1.yaml
+        run: cp .website-build/release-schema/openapi.yaml web/build/schemav1.yaml
       - name: Verify UI, CLI input and OpenAPI version parity
         env:
           RELEASE_SEMVER: ${{ needs.plan.outputs.semver }}
         run: |
-          python3 scripts/openapi_version.py verify-ui web/carbon-panel/build "$RELEASE_SEMVER"
+          python3 scripts/openapi_version.py verify-ui web/build "$RELEASE_SEMVER"
           python3 scripts/openapi_version.py verify .website-build/release-schema/openapi.yaml "$RELEASE_SEMVER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-build-inputs
           path: |
-            web/carbon-panel/build
+            web/build
             .website-build/release-schema/openapi.yaml
           include-hidden-files: true
           if-no-files-found: error

@@ -2003,14 +2003,18 @@ class ReleaseTests(unittest.TestCase):
         # package() search must find that exact string for a rehearsal tag.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            frontend = root / "web/carbon-panel/build/_app"
+            frontend = root / "web/build/_app"
             frontend.mkdir(parents=True)
-            (root / "web/carbon-panel/build/index.html").write_text("<html>", encoding="utf-8")
-            (frontend / "app.js").write_text("window.APP_VERSION='0.0.0-verify.9'", encoding="utf-8")
-            value = "v0.0.0-verify.9"
-            display = release.display_version(value)
-            self.assertIn(display.encode(), (frontend / "app.js").read_bytes())
-            self.assertNotEqual(display, value)
+            (root / "web/build/index.html").write_text("<html>", encoding="utf-8")
+            args = argparse.Namespace(version="v0.0.0-verify.9", goos="linux", goarch="amd64")
+            with patch.object(release, "ROOT", root), patch.object(release, "run", return_value="a" * 40), \
+                    patch.object(release.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                with self.assertRaisesRegex(ValueError, "does not contain the release version"):
+                    release.package(args)
+                (frontend / "app.js").write_text("window.APP_VERSION='0.0.0-verify.9'", encoding="utf-8")
+                # The canonical UI version now passes; stop at the next packaging prerequisite.
+                with self.assertRaisesRegex(ValueError, "Missing stamped release OpenAPI input"):
+                    release.package(args)
 
     def test_workflow_uses_one_canonical_version_form(self):
         source = (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")

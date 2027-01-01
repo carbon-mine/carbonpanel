@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "bun run scripts/dev.ts",
     "dev:backend": "air",
-    "dev:frontend": "cd web/carbon-panel && bun run dev",
+    "dev:frontend": "cd web && bun run dev",
     "build": "make build",
-    "check": "cd web/carbon-panel && bun run check",
-    "lint": "cd web/carbon-panel && bun run lint",
-    "format": "cd web/carbon-panel && bun run format",
+    "check": "cd web && bun run check",
+    "lint": "cd web && bun run lint",
+    "format": "cd web && bun run format",
     "test": "make test",
-    "test:frontend": "cd web/carbon-panel && bun run test"
+    "test:frontend": "cd web && bun run test"
   }
 }

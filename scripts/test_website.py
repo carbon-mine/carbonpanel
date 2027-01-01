@@ -266,12 +266,12 @@ class WebsiteTests(unittest.TestCase):
             page = (design / "index.html").read_text(encoding="utf-8")
             self.assertIn('href="./tokens.css"', page)
             self.assertIn("github.com/carbon-mine/carbonpanel/blob/main/docs/design-system/README.md", page)
-            self.assertNotIn("../../web/carbon-panel/", page)
+            self.assertNotIn("../../web/", page)
             self.assertIn('property="og:image"', page)
             self.assertIn('content="https://carbonpanel.dev/assets/og-design-system.png?v=20261219"', page)
             self.assertEqual(
                 (design / "tokens.css").read_bytes(),
-                (root / "web/carbon-panel/src/lib/design-system/tokens.css").read_bytes())
+                (root / "web/src/lib/design-system/tokens.css").read_bytes())
             self.assertTrue((design / "site.css").is_file())
             self.assertTrue((design / "site.js").is_file())
             # Checkout links and font URLs must resolve within the same website,

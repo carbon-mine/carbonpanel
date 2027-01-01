@@ -197,16 +197,16 @@ echo "=== Build the exact-head candidate and controller image ==="
 if [[ "${ARCHIVE_UI:-0}" == 1 ]]; then
   stage=frontend
   echo "=== Build the exact-head production frontend ==="
-  (cd web/carbon-panel && bun install --frozen-lockfile) \
+  (cd web && bun install --frozen-lockfile) \
     > "$evidence/frontend-install.txt" 2>&1
-  (cd web/carbon-panel && APP_VERSION="$CANDIDATE_VERSION" bun run build) \
+  (cd web && APP_VERSION="$CANDIDATE_VERSION" bun run build) \
     > "$evidence/frontend-build.txt" 2>&1
-  test -f web/carbon-panel/build/index.html
-  test -f web/carbon-panel/build/version.json
-  grep -F "$CANDIDATE_VERSION" web/carbon-panel/build/version.json
+  test -f web/build/index.html
+  test -f web/build/version.json
+  grep -F "$CANDIDATE_VERSION" web/build/version.json
 else
-  mkdir -p web/carbon-panel/build
-  touch web/carbon-panel/build/.gitkeep
+  mkdir -p web/build
+  touch web/build/.gitkeep
 fi
 export CGO_ENABLED=0
 ldflags="-s -w \

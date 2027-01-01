@@ -5,7 +5,7 @@
 // browser only ever sees built assets, exactly as a packaged deployment does.
 // API responses are seeded by the Playwright journey at the network boundary.
 //
-// Run from web/carbon-panel after `bun run build`:
+// Run from web after `bun run build`:
 //   node test/a11y-routes/serve.mjs
 // Prints A11Y_ROUTES_URL=<url> once listening.
 import { createServer } from 'node:http';

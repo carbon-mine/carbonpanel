@@ -6,7 +6,7 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - docs/design-system
-  - web/carbon-panel/src/lib/components/carbon/index.ts
+  - web/src/lib/components/carbon/index.ts
   - scripts/test_design_system_page.py
 sources:
   - title: Design-system guide
@@ -17,7 +17,7 @@ review_after: 2027-05-07
 
 # Rule
 
-Every named export in `web/carbon-panel/src/lib/components/carbon/index.ts`
+Every named export in `web/src/lib/components/carbon/index.ts`
 has a section in `docs/design-system/index.html` with the anchor
 `c-<kebab-name>`, a prop table and behaviour notes. Adding, renaming or removing
 an export updates the page and `scripts/test_design_system_page.py` in the same

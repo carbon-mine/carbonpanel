@@ -5,13 +5,13 @@ description: The shared Unsaved changes bar saves only changed fields whose valu
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers/server-edit-intent.ts
-  - web/carbon-panel/src/lib/components/server-settings.svelte
-  - web/carbon-panel/src/lib/components/server-configuration.svelte
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/lib/stores/dirty-sections.svelte.ts
-  - web/carbon-panel/src/lib/components/server-settings-intent.dom.test.ts
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.a11y-dom.test.ts
+  - web/src/lib/features/servers/server-edit-intent.ts
+  - web/src/lib/components/server-settings.svelte
+  - web/src/lib/components/server-configuration.svelte
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/lib/stores/dirty-sections.svelte.ts
+  - web/src/lib/components/server-settings-intent.dom.test.ts
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.a11y-dom.test.ts
 sources:
   - title: Parent concept
     resource: server-edit-field-intent.md

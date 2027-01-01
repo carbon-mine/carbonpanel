@@ -13,7 +13,7 @@ code_refs:
   - cmd/carbon-dev-supervisor
   - scripts/testdata/dev-process
   - .air.toml
-  - web/carbon-panel/vite.config.ts
+  - web/vite.config.ts
 sources:
   - title: Development commands
     resource: ../../docs/development.md

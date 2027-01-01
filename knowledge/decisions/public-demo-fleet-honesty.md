@@ -5,10 +5,10 @@ description: The demo applies only fleet metadata, reports proxy not enabled, an
 status: draft
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/public-demo/fleet
-  - web/carbon-panel/src/lib/public-demo/proxy
-  - web/carbon-panel/src/lib/features/settings/node-settings.svelte
-  - web/carbon-panel/src/routes/servers
+  - web/src/lib/public-demo/fleet
+  - web/src/lib/public-demo/proxy
+  - web/src/lib/features/settings/node-settings.svelte
+  - web/src/routes/servers
 ---
 
 # Choice

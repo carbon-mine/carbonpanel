@@ -10,7 +10,7 @@
 version: v2
 plugins:
   - remote: buf.build/community/sudorandom-connect-openapi:v0.21.3
-    out: web/carbon-panel/static
+    out: web/static
     opt:
       - path=schemav1.yaml
 
@@ -42,7 +42,7 @@ plugins:
   # runtime has its own version constraint; validate generated code with its
   # actual installed runtime when changing either rather than assuming equality.
   - remote: buf.build/bufbuild/es:v2.15.0
-    out: web/carbon-panel/src/lib/proto
+    out: web/src/lib/proto
     opt:
       - target=ts
       - import_extension=none

@@ -4,7 +4,7 @@ title: "Map viewing — Rule (part 2)"
 description: "Managed BlueMap install and private discovery share one node eligibility"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/worldview.proto, internal/worldview, internal/bluemapdiscovery, internal/bluemapsetup, internal/rpc/services/module_bluemap.go, third_party/bluemapweb, web/carbon-panel/src/routes/worlds, web/carbon-panel/src/lib/components/worldview]
+code_refs: [proto/carbonpanel/v1/worldview.proto, internal/worldview, internal/bluemapdiscovery, internal/bluemapsetup, internal/rpc/services/module_bluemap.go, third_party/bluemapweb, web/src/routes/worlds, web/src/lib/components/worldview]
 sources:
   - title: Parent concept
     resource: world-viewing.md

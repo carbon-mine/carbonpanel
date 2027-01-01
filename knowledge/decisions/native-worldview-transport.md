@@ -4,7 +4,7 @@ title: Native map assets use scoped World View sessions
 description: Native terrain uses the existing authenticated World View session with a server-validated world binding.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/worldview/native_map.go, internal/worldview/native_end.go, internal/worldview/native_scope.go, internal/worldview/proxy.go, internal/worldview/registry.go, web/carbon-panel/src/lib/features/worldview/native-map-loader.ts]
+code_refs: [internal/worldview/native_map.go, internal/worldview/native_end.go, internal/worldview/native_scope.go, internal/worldview/proxy.go, internal/worldview/registry.go, web/src/lib/features/worldview/native-map-loader.ts]
 sources:
   - title: Native terrain format and access
     resource: ../../docs/world-terrain.md

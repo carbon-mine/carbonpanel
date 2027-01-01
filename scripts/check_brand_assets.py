@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "assets" / "branding"
-SURFACES = ("landing/assets", "web/carbon-panel/static", "docs/carbon-panel/public")
+SURFACES = ("landing/assets", "web/static", "docs/carbon-panel/public")
 NAMES = ("mark-dark.svg", "mark-light.svg", "horizontal-light.svg")
 
 
@@ -28,8 +28,8 @@ def main():
 
     for first, second in (
         ("assets/logo.svg", "assets/branding/mark-dark.svg"),
-        ("web/carbon-panel/src/lib/assets/favicon.svg", "web/carbon-panel/static/g1_22.svg"),
-        ("landing/assets/favicon.png", "web/carbon-panel/static/g1_32x32.png"),
+        ("web/src/lib/assets/favicon.svg", "web/static/g1_22.svg"),
+        ("landing/assets/favicon.png", "web/static/g1_32x32.png"),
     ):
         if (ROOT / first).read_bytes() != (ROOT / second).read_bytes():
             errors.append(first)
@@ -43,10 +43,10 @@ def main():
         ("landing/assets/og-design-system.png", (1200, 630)),
         ("assets/branding/social-preview.png", (1280, 640)),
         ("landing/assets/favicon.png", (32, 32)),
-        ("web/carbon-panel/static/g1_16x16.png", (16, 16)),
-        ("web/carbon-panel/static/g1_32x32.png", (32, 32)),
-        ("web/carbon-panel/static/g1_64x64.png", (64, 64)),
-        ("web/carbon-panel/static/g1_256x256.png", (256, 256)),
+        ("web/static/g1_16x16.png", (16, 16)),
+        ("web/static/g1_32x32.png", (32, 32)),
+        ("web/static/g1_64x64.png", (64, 64)),
+        ("web/static/g1_256x256.png", (256, 256)),
     ):
         data = (ROOT / relative).read_bytes()
         if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != dimensions:

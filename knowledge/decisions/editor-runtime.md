@@ -5,9 +5,9 @@ description: Both Monaco views share a cached lazy bootstrap while owning their 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/editor
-  - web/carbon-panel/src/lib/components/ui/code-editor.svelte
-  - web/carbon-panel/src/lib/features/files/file-editor-dialog.svelte
+  - web/src/lib/features/editor
+  - web/src/lib/components/ui/code-editor.svelte
+  - web/src/lib/features/files/file-editor-dialog.svelte
   - scripts/manual-review/e2e/editor-dialog-check.mjs
 sources:
   - title: Frontend workflow

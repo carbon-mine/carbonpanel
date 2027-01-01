@@ -4,7 +4,7 @@ name: Editor dialog browser regression
 on:
   pull_request:
     paths:
-      - 'web/carbon-panel/**'
+      - 'web/**'
       - 'scripts/manual-review/e2e/editor-dialog/**'
       - 'scripts/manual-review/e2e/editor-dialog-check.mjs'
       - 'scripts/manual-review/e2e/server-inventory-check.mjs'
@@ -18,7 +18,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'web/carbon-panel/**'
+      - 'web/**'
       - 'scripts/manual-review/e2e/editor-dialog/**'
       - 'scripts/manual-review/e2e/editor-dialog-check.mjs'
       - 'scripts/manual-review/e2e/server-inventory-check.mjs'
@@ -56,7 +56,7 @@ jobs:
         with:
           bun-version: '1.4.2'
       - name: Install frontend dependencies
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun install --frozen-lockfile
       - name: Install browser harness
         working-directory: scripts/manual-review/e2e

@@ -23,7 +23,7 @@ sources:
 # Decision
 
 - Only `CARBONPANEL_BUILD_PROFILE=demo` selects the publication build:
-  `scripts/web-demo-build.sh` writes `web/carbon-panel/demo-build` and refuses a
+  `scripts/web-demo-build.sh` writes `web/demo-build` and refuses a
   tree without `demo.json`/`demo-manifest.json`; the normal build refuses demo.
 - `demo-manifest.json` is the browser-gate identity: schema
   `carbon-panel-demo-gate/v1`, source commit, build profile and the digest over

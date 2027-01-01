@@ -294,7 +294,7 @@ Contract tests to update in this group:
 
 ### Execution notes for the implementation agent
 1. Work file-by-file; the fixes are independent per file but §2.5 pairs (#46, #47, #48, #32) must land together to avoid new inconsistencies.
-2. Run `cd web/carbon-panel && bun run check && bun run test` after each P-group; `bun run test` is the gate for the pinned strings above.
+2. Run `cd web && bun run check && bun run test` after each P-group; `bun run test` is the gate for the pinned strings above.
 3. The U+FFFD fix must be a byte-level edit (file already contains other valid UTF-8; only that one byte sequence changes).
 4. Do not rename proto-generated identifiers (`SetWhitelistEntryRequest`, `opsAndWhitelistOnly`, `whitelisted` fields) — visible copy only.
 5. After landing, re-grep for regressions: `Please |successfully|Welcome!|whitelist` (case-insensitive) should return only test files, API identifiers, and the intentionally pinned strings listed above.

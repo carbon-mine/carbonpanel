@@ -4,7 +4,7 @@ title: Player lookup profile
 description: Read-only exact account resolution, bounded skin portraits and authorized session observations.
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/player.proto, internal/playerskin, internal/rpc/services/player.go, web/carbon-panel/src/lib/features/players/PlayerLookup.svelte]
+code_refs: [proto/carbonpanel/v1/player.proto, internal/playerskin, internal/rpc/services/player.go, web/src/lib/features/players/PlayerLookup.svelte]
 sources:
   - title: Player identity and capability ADR
     resource: ../../docs/adr/0017-player-management-identity-and-capability-gates.md

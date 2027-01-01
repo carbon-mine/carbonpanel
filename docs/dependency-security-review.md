@@ -61,7 +61,7 @@ peer is `^6.0.0`. Both cases need maintainer review before attempting an update.
 - Keep `typescript` on the 6.0.x line while the ESLint parser requires
   `<6.1.0`. Kit 3.4.0 and svelte-check 4.7.8 accept 6.0.x. TypeScript 7.0.2
   fails at config load with `typescript_compiler_api_missing` (bot PRs #581,
-  #756 and #763), so the `/web/carbon-panel` bun entry in
+  #756 and #763), so the `/web` bun entry in
   `.github/dependabot.yml` ignores `typescript` `>=7.0.0`. Dependabot's version
   `ignore` also applies to security updates, so a 7.x-only security fix would be
   withheld; the weekly advisory review handles that case, while 6.x security
