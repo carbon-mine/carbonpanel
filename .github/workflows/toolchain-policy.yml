@@ -11,11 +11,13 @@ on:
       - 'scripts/check-toolchain-policy*'
       - 'scripts/race_matrix.py'
       - 'scripts/workflow-contract*'
+      - 'web/carbon-panel/src/lib/proto/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
   push:
     branches: [main]
     paths:
+      - 'web/carbon-panel/src/lib/proto/**'
       - 'toolchain-versions.json'
       - 'go.mod'
       - 'Makefile'

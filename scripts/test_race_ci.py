@@ -54,8 +54,10 @@ class RaceCITests(unittest.TestCase):
                           side_effect=[listing, "panel/internal/rpc/services\n"]) as list_cmd, \
              patch.object(subprocess, "run") as command:
             race_ci.run("packages")
-            self.assertEqual(list_cmd.call_args_list[0].args[0],
-                             ["go", "list", "-race", *race_ci.PACKAGE_PATTERNS])
+            discovery = list_cmd.call_args_list[0].args[0]
+            self.assertEqual(discovery, ["go", "list", "-race", *race_ci.PACKAGE_PATTERNS])
+            # The mocked listing must not hide a selector that drops moved RPC tests.
+            self.assertIn("./internal/rpc/...", discovery)
             command.assert_called_once_with(["go", "test", "-race", "-timeout", "35m", "-count=1",
                                              "panel/internal/rpc", "panel/internal/rpc/services/sub"], check=True)
 

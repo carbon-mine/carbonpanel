@@ -390,6 +390,29 @@ test('browser review jobs install apt deps on an Ubuntu release the Microsoft re
   }
 });
 
+test('generated console client changes keep Go, frontend and website checks on PRs', () => {
+  const ci = read('ci.yml');
+  assert.match(ci, /^  pull_request:\n(?!    )/m, 'CI must accept unfiltered PRs');
+  for (const id of ['test-backend', 'test-frontend']) {
+    const job = jobBlock(ci, id);
+    assert.ok(job, `missing CI job: ${id}`);
+    assert.doesNotMatch(job, /^    if:/m);
+  }
+  const docs = read('docs.yml');
+  const website = jobBlock(docs, 'website');
+  assert.ok(website, 'missing website job');
+  assert.match(website, /^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.verify_live_headers != true$/m,
+    'website must run on PRs');
+  const paths = docs.split(/^  pull_request:\n/m)[1]?.split(/^ {0,2}\w/m, 1)[0];
+  assert.ok(paths, 'docs.yml: missing PR trigger');
+  const keys = paths.split('\n').filter(line => /^    [^\s#]/.test(line));
+  assert.deepEqual(keys, ['    paths:'], 'unexpected website PR restrictions');
+  // A later exclusion can undo a positive glob, even across comments.
+  assert.doesNotMatch(paths, /^\s*-\s*['"]?!/m, 'keep website PR paths inclusion-only');
+  assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
+  assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
+});
+
 test('server archive UI path filters cover the frontend surfaces the job builds', () => {
   const source = read('server-archive-rehearsal.yml');
   const filterStart = source.indexOf('    paths:\n');
@@ -762,6 +785,10 @@ test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', ()
     ['ci.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
     ['build-inputs.yml', ['module-images', 'panel-image']],
   ]);
+  // Iterating only the discovered workflows would silently accept a deleted fallback.
+  for (const name of [...expected.keys(), 'ci-runner-fallback.yml']) {
+    assert.ok(workflowNames.includes(name), `missing runner workflow: ${name}`);
+  }
   const runsOn =
     "runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}";
 

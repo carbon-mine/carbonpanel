@@ -15,8 +15,8 @@ code_refs:
 sources:
   - title: Design specification
     resource: ../../DESIGN.md
-verified: { by: agent:cursor-grok, at: 2026-11-10 }
-review_after: 2027-02-10
+verified: { by: agent:codex, at: 2027-01-02 }
+review_after: 2027-04-02
 ---
 
 # Rule
@@ -33,16 +33,19 @@ without a CI check lets a rename or a leftover adapter drift silently.
 
 # How to check
 
-- `go test ./internal/docscheck` — DESIGN.md cites each seam path and each
-  path exists.
+- `go test ./internal/docscheck` — DESIGN.md must be readable, cite each
+  seam path and point to existing code. When a seam moves, update
+  `RecordedSeams`, DESIGN.md §4.5 and both knowledge concepts together.
+  [ADR 0061](../../docs/adr/0061-repository-layout.md) describes target
+  ownership, not a replacement for these live paths.
 - `go run ./cmd/knowledge-lint -root .` — this concept's `code_refs` and the
   retrieval query in `knowledge/queries.yaml` still resolve.
 - `go test ./internal/docker -run TestLocatorCallersDoNotSwallowNoClient`
 
 # Review
 
-Reviewed `2026-11-10` by `agent:cursor-grok` against DESIGN.md §4.5, the five
-ADRs, and the package paths on `origin/main`.
+Reviewed `2027-01-02` by `agent:codex` against DESIGN.md §4.5, the five
+live paths, docscheck and the locator caller test.
 
 # Read next
 

@@ -255,6 +255,22 @@ Five internal seams concentrate node-to-daemon resolution, lifecycle ownership, 
 
 ---
 
+### 4.6 Finding an operation during migration
+
+[ADR 0061](docs/adr/0061-repository-layout.md) defines the proposed layout.
+The following are current entry points, not proposed package names:
+
+- **Scheduled start:** follow `executeStartTask` in [the scheduler](internal/scheduler/scheduler.go).
+  [TestScheduledStartPreservesRoutingClaim](internal/scheduler/scheduled_lifecycle_claim_test.go)
+  checks that the start preserves the routing claim.
+- **Configuration refusal:** start at `ConfigService.UpdateServerConfig` in
+  [config.go](internal/rpc/services/config.go). See
+  [TestUpdateServerConfigImmediateRefusesUnconfirmedStop](internal/rpc/services/config_schedule_only_test.go)
+  for the case where stopping could not be confirmed.
+- **Generated contracts:** [buf.gen.yaml](buf.gen.yaml) maps protobuf inputs to
+  Go and Connect in `pkg/proto/`, TypeScript in `web/carbon-panel/src/lib/proto/`
+  and `schemav1.yaml` in both `web/carbon-panel/static/` and `docs/carbon-panel/public/`.
+
 ## 5. API & Protocol Contracts
 
 Carbon Panel standardizes on Protocol Buffers v3 and Connect-RPC. All schema files reside in `proto/carbonpanel/v1/`.
