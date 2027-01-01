@@ -56,10 +56,10 @@ def main():
                for n in (16, 20, 24, 32, 64, 128, 256, 512)}
     outputs.update({
         "web/static/favicon.png": render(64),
-        "docs/carbon-panel/public/favicon.png": render(64),
-        "landing/assets/favicon.png": render(32),
+        "website/public/favicon.png": render(64),
+        "website/marketing-public/assets/favicon.png": render(32),
         "web/static/carbon_panel_logo.png": render(512),
-        "docs/carbon-panel/public/carbon_panel_logo_transparent_512.png":
+        "website/public/carbon_panel_logo_transparent_512.png":
             render(512, light=False, background=False),
     })
     mismatches = []

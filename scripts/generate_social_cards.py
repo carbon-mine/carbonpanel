@@ -25,8 +25,8 @@ import tempfile
 from string import Template
 
 ROOT = Path(__file__).resolve().parent.parent
-FONTS = ROOT / "landing/assets/fonts"
-ASSETS = ROOT / "landing/assets"
+ASSETS = ROOT / "website/marketing-public/assets"
+FONTS = ASSETS / "fonts"
 BRAND = ROOT / "assets/branding"
 TEMPLATE = BRAND / "social-preview.html"
 
