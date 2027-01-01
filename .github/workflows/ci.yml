@@ -62,7 +62,7 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_race_ci scripts.test_check_rulesets
+      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_ci_runner_fallback scripts.test_race_ci scripts.test_check_rulesets
       - run: python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
@@ -112,10 +112,15 @@ jobs:
   # operation must make CI RED for every change, so there is no skip path.
   mcp-coverage:
     name: MCP Full Coverage & stdio Conformance
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -145,10 +150,15 @@ jobs:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
     name: Windows Compile Test
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -203,10 +213,17 @@ jobs:
 
   lint-backend:
     name: Backend Lint & Vet
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 0
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -446,7 +463,9 @@ jobs:
   test-frontend-a11y:
     if: github.event_name != 'merge_group'
     name: Frontend Accessibility Journey (Chromium)
-    runs-on: ubuntu-latest
+    # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
+    # Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:

@@ -679,3 +679,54 @@ test('pull requests run the tests of the ruleset check', () => {
   assert.doesNotMatch(tools, /^    if:/m);
   assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
 });
+
+test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
+  const expected = new Map([
+    ['ci.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
+    ['build-inputs.yml', ['module-images', 'panel-image']],
+  ]);
+  const runsOn =
+    "runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}";
+
+  for (const name of workflowNames) {
+    const source = read(name);
+    if (name === 'ci-runner-fallback.yml') {
+      assert.match(source, /runs-on: ubuntu-latest/);
+      assert.doesNotMatch(source, /blacksmith-4vcpu|useblacksmith\//i);
+      assert.match(source, /workflow_run:\n\s+workflows:\n\s+- Continuous Integration\n\s+- Developer and module build inputs\n\s+types:\n\s+- completed/);
+      assert.match(source, /permissions: \{\}/);
+      assert.match(source, /permissions:\n\s+contents: read\n\s+actions: write/);
+      assert.match(source, /github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1/);
+      assert.match(source, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+      assert.match(source, /run: python3 scripts\/ci_runner_fallback\.py/);
+      continue;
+    }
+    const allowed = expected.get(name);
+    if (!allowed) {
+      assert.doesNotMatch(source, /blacksmith/i, `${name}: unexpected Blacksmith reference`);
+      continue;
+    }
+    const jobs = source.slice(source.indexOf('\njobs:\n'));
+    const entries = [...jobs.matchAll(/^  ([a-z][a-z0-9_-]*):\n([\s\S]*?)(?=^  [a-z][a-z0-9_-]*:|$(?![\s\S]))/gm)];
+    const seen = new Set();
+    for (const [, id, block] of entries) {
+      if (!allowed.includes(id)) {
+        assert.doesNotMatch(block, /blacksmith/i, `${name}:${id}: unexpected Blacksmith reference`);
+        continue;
+      }
+      seen.add(id);
+      assert.ok(block.includes(`    ${runsOn}\n`), `${name}:${id}: must use gated Blacksmith runs-on with ubuntu-24.04 fallback`);
+      assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/checkout@[0-9a-f]{40}/);
+      assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: actions\/checkout@[0-9a-f]{40}/);
+      if (name === 'ci.yml' && id === 'lint-backend') {
+        assert.match(block, /uses: useblacksmith\/checkout@[0-9a-f]{40}(?: #.*)?\n\s+with:\n\s+fetch-depth: 0/);
+        assert.match(block, /uses: actions\/checkout@[0-9a-f]{40}(?: #.*)?\n\s+with:\n\s+fetch-depth: 0/);
+      }
+      if (name === 'build-inputs.yml') {
+        assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/setup-docker-builder@[0-9a-f]{40}/);
+        assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: docker\/setup-buildx-action@[0-9a-f]{40}/);
+      }
+    }
+    assert.deepEqual([...seen].sort(), [...allowed].sort(), `${name}: expected Blacksmith-routed jobs not all found`);
+  }
+});

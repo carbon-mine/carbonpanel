@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MPL-2.0
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: CI Runner Fallback
+
+# Runs on the default branch after CI completes so even fork PRs can safely
+# retry jobs that Blacksmith rejected before any step started (for example,
+# spend-limit / free-quota exhaustion). On attempt 2, ci.yml and
+# build-inputs.yml route those jobs directly to ubuntu-24.04.
+# Note: GitHub activates workflow_run only after this file is on main.
+on:
+  workflow_run:
+    workflows:
+      - Continuous Integration
+      - Developer and module build inputs
+    types:
+      - completed
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  fallback:
+    name: Retry Blacksmith-rejected jobs on GitHub-hosted runner
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Detect Blacksmith pre-start rejections and rerun failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: python3 scripts/ci_runner_fallback.py
