@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "assets" / "branding"
-SURFACES = ("landing/assets", "web/static", "docs/carbon-panel/public")
+SURFACES = ("website/marketing-public/assets", "web/static", "website/public")
 NAMES = ("mark-dark.svg", "mark-light.svg", "horizontal-light.svg")
 
 
@@ -29,20 +29,20 @@ def main():
     for first, second in (
         ("assets/logo.svg", "assets/branding/mark-dark.svg"),
         ("web/src/lib/assets/favicon.svg", "web/static/g1_22.svg"),
-        ("landing/assets/favicon.png", "web/static/g1_32x32.png"),
+        ("website/marketing-public/assets/favicon.png", "web/static/g1_32x32.png"),
     ):
         if (ROOT / first).read_bytes() != (ROOT / second).read_bytes():
             errors.append(first)
 
     for relative, dimensions in (
-        ("landing/assets/og.png", (1200, 630)),
-        ("landing/assets/og-docs.png", (1200, 630)),
-        ("landing/assets/og-introduction.png", (1200, 630)),
-        ("landing/assets/og-docker-compose.png", (1200, 630)),
-        ("landing/assets/og-api.png", (1200, 630)),
-        ("landing/assets/og-design-system.png", (1200, 630)),
+        ("website/marketing-public/assets/og.png", (1200, 630)),
+        ("website/marketing-public/assets/og-docs.png", (1200, 630)),
+        ("website/marketing-public/assets/og-introduction.png", (1200, 630)),
+        ("website/marketing-public/assets/og-docker-compose.png", (1200, 630)),
+        ("website/marketing-public/assets/og-api.png", (1200, 630)),
+        ("website/marketing-public/assets/og-design-system.png", (1200, 630)),
         ("assets/branding/social-preview.png", (1280, 640)),
-        ("landing/assets/favicon.png", (32, 32)),
+        ("website/marketing-public/assets/favicon.png", (32, 32)),
         ("web/static/g1_16x16.png", (16, 16)),
         ("web/static/g1_32x32.png", (32, 32)),
         ("web/static/g1_64x64.png", (64, 64)),

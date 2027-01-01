@@ -127,7 +127,7 @@
 - [Typed runtime patches in the one staged batch](staged-runtime-patch.md) — Server-owned runtime fields use a typed, next-restart-only staged item with the same batch, revision, base-value compare and recovery path as config.
 - [Uniform local login failure cost](local-login-uniform-failure.md) — Every local password login performs exactly one bcrypt comparison, against a dummy hash when the account is unknown or has no usable hash, so failures do not reveal usernames.
 - [Website and documentation publication](website-docs.md) — Publish the homepage and commit-pinned application documentation as one Pages artifact with independent presentation.
-- [Website and documentation publication — Decision](website-docs-decision.md) — The homepage and documentation share one artifact. Only the website deployment
+- [Website and documentation publication — Decision](website-docs-decision.md) — One Astro build combines current presentation with version-scoped product snapshots in a single Pages artifact.
 - [Website and documentation publication — Decision (part 2)](website-docs-decision-2.md) — reserve artwork space with viewport-relative percentage padding on that
 - [Website and documentation publication — Rationale + Verification](website-docs-rationale.md) — Independent Pages deployments overwrite one another. A single artifact preserves
 - [WebSocket connection lifetime](websocket-lifetime.md) — Socket callbacks and timers belong to one connection generation, subscriptions retain their requested tail on reconnect, and AUTH_FAIL ends in a signed-out state rather than a retry loop.

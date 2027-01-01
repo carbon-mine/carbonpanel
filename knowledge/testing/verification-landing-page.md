@@ -15,7 +15,8 @@ python3 -m unittest scripts.test_landing_page
 python3 scripts/check_brand_assets.py
 ```
 
-CI runs these checks for the standalone landing page and distributed brand assets.
+These check the homepage and distributed brand assets. For the combined Astro
+site, follow [Build and verify](../../docs/website-publishing.md#build-and-verify).
 
 # Proto
 

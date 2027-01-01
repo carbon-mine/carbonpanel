@@ -36,7 +36,8 @@ dev-docker:
 	docker compose up --build
 
 dev-docs:
-	cd docs/carbon-panel && npm run dev
+	python3 scripts/build_website.py
+	python3 -m http.server 4321 --bind 127.0.0.1 --directory .website-build/site
 	
 # Production build and run
 prod: build-frontend

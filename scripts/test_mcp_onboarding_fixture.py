@@ -29,7 +29,7 @@ from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
-GUIDE = ROOT / "docs/carbon-panel/src/content/docs/guides/mcp-server.mdx"
+GUIDE = ROOT / "website/src/content/docs/guides/mcp-server.mdx"
 MUTATING = ("Create", "Update", "Delete", "Start", "Stop", "Restart", "Recreate", "Kick", "Ban")
 
 

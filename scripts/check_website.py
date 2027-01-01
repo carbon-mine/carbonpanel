@@ -186,14 +186,13 @@ def single(parser, key, errors, relative):
     return values[0]
 
 
-def check_social(parser, page, root, content_base, asset_base, site, errors):
+def check_social(parser, page, root, content_base, base, site, errors, staging_route=None):
     relative = page.relative_to(root).as_posix()
     _, remainder = match_base(relative, [content_base])
     route = page_route(remainder)
-    expected = site.rstrip("/") + content_base + route
     stable = vc.stable_canonical_page(root, relative)
-    if stable != relative:
-        expected = site.rstrip("/") + asset_base + stable.removesuffix("index.html")
+    expected = site.rstrip("/") + base + page_route(stable)
+    asset_base = staging_route or base
 
     values = {key: single(parser, key, errors, relative) for key in REQUIRED_SOCIAL}
     if parser.canonical != expected:
@@ -219,7 +218,7 @@ def check_social(parser, page, root, content_base, asset_base, site, errors):
     if image.netloc != urlsplit(site).netloc or not image.path.startswith(asset_base):
         errors.append(f"{relative}: og:image must live under {site + asset_base}")
     else:
-        target = root / unquote(image.path[len(asset_base):])
+        target = root / unquote(image.path[len(base):])
         if not target.is_file():
             errors.append(f"{relative}: missing og:image {image.path}")
 
@@ -228,7 +227,7 @@ def check_social(parser, page, root, content_base, asset_base, site, errors):
         errors.append(f"{relative}: expected the dedicated card {card}")
 
 
-def check_sitemap(root, pages, base, site, errors, bases):
+def check_sitemap(root, pages, base, site, errors):
     sitemap_path = root / "sitemap.xml"
     if not sitemap_path.is_file():
         errors.append("sitemap.xml: missing generated sitemap")
@@ -260,8 +259,7 @@ def check_sitemap(root, pages, base, site, errors, bases):
         relative = page.relative_to(root).as_posix()
         if vc.stable_canonical_page(root, relative) != relative:
             continue
-        content_base, remainder = match_base(relative, bases)
-        expected.append(site.rstrip("/") + content_base + page_route(remainder))
+        expected.append(site.rstrip("/") + base + page_route(relative))
     if len(actual) != len(set(actual)):
         errors.append("sitemap.xml: duplicate URL entries")
     missing = sorted(set(expected) - set(actual))
@@ -436,15 +434,16 @@ def check_marker(root, index, expect=None):
     return errors
 
 
-def expected_switcher_hrefs(root, index, page, bases):
+def expected_switcher_hrefs(root, index, page, bases, base="/"):
     """Same canonical rule as VersionBanner.astro, derived from the built page."""
     relative = page.relative_to(root).as_posix()
     _, remainder = match_base(relative, bases)
     slug = page_route(remainder).strip("/")
-    return [vc.switcher_href(version, slug) for version in index.get("versions", [])]
+    return [base.rstrip("/") + vc.switcher_href(version, slug)
+            for version in index.get("versions", [])]
 
 
-def check_version_ui(root, page, index, bases, errors, marker=None):
+def check_version_ui(root, page, index, bases, errors, marker=None, base="/"):
     """Check the banner on pages rendered by the current website builder."""
     relative = page.relative_to(root).as_posix()
     if not any(relative.startswith(version["route"].lstrip("/"))
@@ -466,7 +465,7 @@ def check_version_ui(root, page, index, bases, errors, marker=None):
     scripts = ui.switcher_scripts
     script = scripts[0] if len(scripts) == 1 else {}
     source = urlsplit(script.get("src") or "")
-    if (source.scheme or source.netloc or not source.path.startswith("/")
+    if (source.scheme or source.netloc or not source.path.startswith(base)
             or source.path.startswith("//") or "\\" in source.path
             or not source.path.endswith("/version-switch.js")
             or "defer" not in script or "async" in script):
@@ -475,11 +474,11 @@ def check_version_ui(root, page, index, bases, errors, marker=None):
     if texts != ["Nightly", "Stable"]:
         errors.append(f"{relative}: selector options must be Stable and Nightly, got {texts}")
     values = [option["value"] for option in select["options"]]
-    expected = expected_switcher_hrefs(root, index, page, bases)
+    expected = expected_switcher_hrefs(root, index, page, bases, base)
     if sorted(values) != sorted(expected):
         errors.append(f"{relative}: switcher hrefs {values} are not canonical {expected}")
     for value in values:
-        if "//" in value or not value.startswith("/docs/"):
+        if "//" in value or not value.startswith(base + "docs/"):
             errors.append(f"{relative}: non-canonical switcher href {value!r}")
         for retired in vc.RETIRED_DISPLAYS:
             if retired in value:
@@ -527,6 +526,8 @@ def check_version_ui(root, page, index, bases, errors, marker=None):
 
 
 def check(root, base="/", site="https://carbonpanel.dev", expect=None):
+    if not base.startswith("/") or not base.endswith("/") or ".." in base:
+        raise ValueError("The website base must be an absolute path ending in /.")
     errors = []
     pages = list(root.rglob("*.html"))
     index_path = root / "version-index.json"
@@ -540,7 +541,8 @@ def check(root, base="/", site="https://carbonpanel.dev", expect=None):
         if staging_route and not staging_route.startswith("/docs/candidate/"):
             errors.append(f"candidate route {staging_route} is not a non-active staging path")
             staging_route = None
-    bases = [staging_route] if staging_route else bases_from_index(root, base)
+    # Version routes match paths on disk; --base prefixes public URLs only.
+    bases = [staging_route] if staging_route else bases_from_index(root, "/")
     marker_errors = check_marker(root, index, expect) if index is not None else []
     errors.extend(marker_errors)
     marker = None
@@ -553,7 +555,7 @@ def check(root, base="/", site="https://carbonpanel.dev", expect=None):
         parser = Links(not_found=page.name == "404.html")
         parser.feed(page.read_text(encoding="utf-8"))
         relative = page.relative_to(root).as_posix()
-        page_url = site + base + relative
+        page_url = site.rstrip("/") + base + relative
         if relative == "index.html":
             seen = set()
             for page_id in parser.page_ids:
@@ -569,33 +571,32 @@ def check(root, base="/", site="https://carbonpanel.dev", expect=None):
             target = urlsplit(urljoin(page_url, link))
             if target.netloc != urlsplit(site).netloc or target.scheme not in ("http", "https"):
                 continue
-            if staging_route and not target.path.startswith(staging_route):
-                continue  # canonical paths belong to the active receipt, not this candidate
-            if any(f"/docs/versions/{retired}/" in target.path for retired in ("1.0.39", "3.0.0-alpha.1")):
-                errors.append(f"{page.relative_to(root)}: retired snapshot URL {link}")
-            if target.path.startswith("/docs/versions/") and target.path != "/docs/versions/" and index is not None:
-                allowed = {v["immutable_route"] for v in index["versions"]}
-                if not any(target.path.startswith(route) for route in allowed):
-                    errors.append(f"{page.relative_to(root)}: unsupported version URL {link}")
-            if not any(target.path.startswith(b) for b in bases):
-                errors.append(f"{page.relative_to(root)}: outside website base: {link}")
+            if not target.path.startswith(base):
+                errors.append(f"{relative}: outside website base: {link}")
                 continue
-            # All routes are served below the root site base; the per-version
-            # bases only select canonical URLs, not filesystem locations.
-            path = root / unquote(target.path[len(base):])
+            route = "/" + unquote(target.path[len(base):])
+            if not staging_route and relative == "roadmap/index.html" and route.startswith("/_astro/"):
+                errors.append(f"{relative}: generated asset outside the roadmap Worker: {link}")
+            if staging_route and not route.startswith(staging_route):
+                continue  # canonical paths belong to the active receipt, not this candidate
+            if any(f"/docs/versions/{retired}/" in route for retired in ("1.0.39", "3.0.0-alpha.1")):
+                errors.append(f"{relative}: retired snapshot URL {link}")
+            if route.startswith("/docs/versions/") and route != "/docs/versions/" and index is not None:
+                allowed = {v["immutable_route"] for v in index["versions"]}
+                if not any(route.startswith(prefix) for prefix in allowed):
+                    errors.append(f"{relative}: unsupported version URL {link}")
+            path = root / route[1:]
             if path.is_dir():
                 path = path / "index.html"
             if not path.is_file():
-                errors.append(f"{page.relative_to(root)}: missing {link}")
+                errors.append(f"{relative}: missing {link}")
         if page.name != "404.html" and not parser.noindex:
-            content_base, _ = match_base(page.relative_to(root).as_posix(), bases)
-            in_staging = bool(staging_route and page.relative_to(root).as_posix().startswith(
-                staging_route.lstrip("/")))
-            check_social(parser, page, root, content_base,
-                         staging_route if in_staging else base, site, errors)
+            content_base, _ = match_base(relative, bases)
+            check_social(parser, page, root, content_base, base, site, errors,
+                         staging_route if content_base == staging_route else None)
             if index is not None:
-                check_version_ui(root, page, index, bases, errors, marker)
-    check_sitemap(root, pages, base, site, errors, bases)
+                check_version_ui(root, page, index, bases, errors, marker, base)
+    check_sitemap(root, pages, base, site, errors)
     if index is not None:
         check_channels(index, errors, expect)
         check_versions(root, index, errors, staging_route)

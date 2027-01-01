@@ -4,7 +4,7 @@ title: Public roadmap aggregate boundary
 description: Serve a reviewed static roadmap and refresh candidate totals and epic progress independently of site publication.
 status: stable
 owners: [oss-runtime]
-code_refs: [landing/roadmap, packaging/website/roadmap-worker]
+code_refs: [website/src/pages/roadmap, website/marketing-public/roadmap, packaging/website/roadmap-worker]
 sources:
   - title: Public roadmap publishing and operation
     resource: ../../docs/website-publishing.md

@@ -4,13 +4,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Copy the approved vector masters into the independently built sites."""
+"""Copy the approved vector masters into the console and website asset directories."""
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "assets" / "branding"
-SURFACES = ("landing/assets", "web/static", "docs/carbon-panel/public")
+SURFACES = ("website/marketing-public/assets", "web/static", "website/public")
 NAMES = ("mark-dark.svg", "mark-light.svg", "horizontal-light.svg")
 
 

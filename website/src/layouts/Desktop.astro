@@ -1,0 +1,24 @@
+---
+// SPDX-License-Identifier: MPL-2.0
+import Marketing from './Marketing.astro';
+
+interface Props {
+  policy: 'terms' | 'privacy';
+  title: string;
+  description: string;
+}
+
+const { policy, title, description } = Astro.props;
+---
+<Marketing variant="desktop" title={title} description={description} canonical={`https://carbonpanel.dev/desktop/${policy}/`}>
+  <link slot="head" rel="stylesheet" href="../legal.css" />
+  <header><a href="https://github.com/carbon-mine/carbon-desktop">Carbon Desktop</a></header>
+  <main>
+    <h1>{title}</h1>
+    <slot />
+  </main>
+  <footer><nav aria-label="Carbon Desktop policies">
+    <a href="../terms/" aria-current={policy === 'terms' ? 'page' : undefined}>Terms of Service</a>
+    <a href="../privacy/" aria-current={policy === 'privacy' ? 'page' : undefined}>Privacy Policy</a>
+  </nav></footer>
+</Marketing>

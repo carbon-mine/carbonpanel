@@ -26,7 +26,7 @@ SOURCE_PATH = "docs/changelog-source.json"
 NOTES_PREFIX = "docs/release-notes/"
 GENERATED_PAGE = "src/content/docs/changelog.mdx"
 PINNED_PAGE = "src/content/docs/changelog.md"
-BANNER_SOURCE = "docs/carbon-panel/src/components/VersionBanner.astro"
+BANNER_SOURCE = "website/src/components/VersionBanner.astro"
 
 
 def _stable_bytes(data):
@@ -134,10 +134,10 @@ def presentation_fingerprint(root=ROOT):
         payload["docs_backport_engine_sha256"] = _sha256(
             _stable_bytes(Path(docs_backports.__file__).read_bytes())
         )
-    yaml_example = root / "docs/carbon-panel/src/components/YamlExample.astro"
+    yaml_example = root / "website/src/components/YamlExample.astro"
     if yaml_example.is_file():
         payload["yaml_example_sha256"] = _sha256(_stable_bytes(yaml_example.read_bytes()))
-    switcher = root / "docs/carbon-panel/public/version-switch.js"
+    switcher = root / "website/public/version-switch.js"
     if switcher.is_file():
         payload["version_switch_sha256"] = _sha256(switcher.read_bytes())
     return {"fingerprint": _sha256(json.dumps(payload, sort_keys=True).encode("utf-8")),

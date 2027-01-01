@@ -180,7 +180,7 @@ space, precise at the edges of objects, and quiet wherever someone is reading
 or interacting. Its craftsmanship should come from alignment and selective
 detail, with a subtle connection to the geometry of a Minecraft world.
 
-The current [stylesheet](../../landing/assets/styles.css) draws a fixed,
+The [baseline stylesheet](https://github.com/carbon-mine/carbonpanel/blob/d9dd6d61f3901761c4fc3eb4cb09679e82ef0ec3/landing/assets/styles.css#L165-L178) draws a fixed,
 viewport-wide set of vertical hairlines with `.page-grid`. It derives their
 spacing from the container width, subtracts 64 px and divides by 12, changing
 to eight and four columns at narrower breakpoints. Section borders supply

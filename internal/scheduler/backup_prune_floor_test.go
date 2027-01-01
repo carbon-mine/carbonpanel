@@ -18,7 +18,7 @@ import (
 )
 
 // The rules the backup guide gives for the retention options
-// (docs/carbon-panel/src/content/docs/guides/backups.mdx). Each row of
+// (website/src/content/docs/guides/backups.mdx). Each row of
 // retentionRows names the one that decides it.
 const (
 	ruleKeepForever = "retention 0 keeps forever and max 0 is unlimited"

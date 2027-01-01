@@ -13,7 +13,7 @@ code_refs:
   - web/src/lib/components/pack-content-panel.svelte
 sources:
   - title: Modpack Studio deployment modes
-    resource: ../../docs/carbon-panel/src/content/docs/guides/modpack-studio.mdx
+    resource: ../../website/src/content/docs/guides/modpack-studio.mdx
   - title: Packwiz pack format
     resource: https://packwiz.infra.link/tutorials/creating/pack/
 ---

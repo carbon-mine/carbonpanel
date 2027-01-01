@@ -9,7 +9,7 @@
     {
       "slug": "getting-started/proxmox",
       "mode": "page",
-      "source_path": "docs/carbon-panel/src/content/docs/getting-started/proxmox.mdx",
+      "source_path": "website/src/content/docs/getting-started/proxmox.mdx",
       "provenance": {
         "title": "Proxmox (prepared CT or existing guest)",
         "scope": "The whole page: first-party controller install, guest boundary and --compose update guidance.",
@@ -19,7 +19,7 @@
     {
       "slug": "faq",
       "mode": "fragment",
-      "source_path": "docs/carbon-panel/src/content/docs/faq.mdx",
+      "source_path": "website/src/content/docs/faq.mdx",
       "source_summary": "Proxmox (existing guest, first-party script)",
       "target_summary": "Proxmox Helper Script",
       "provenance": {

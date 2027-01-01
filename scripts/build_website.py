@@ -23,7 +23,6 @@ from scripts import changelog_page, docs_backports, maintained_guides, openapi_v
 
 ROOT = _ROOT
 SCHEMA_CACHE = ROOT / ".website-build/schema-cache"
-SOURCE_PATHS = version_contract.SOURCE_PATHS
 SHELL_FILES = ("package.json", "package-lock.json", "tsconfig.json")
 PAGE_LABELS = {
     "": "Documentation home", "introduction": "Introduction",
@@ -78,16 +77,9 @@ def build_homepage(root):
 def export_snapshot(root, revision, destination):
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("The documentation pin must be a full commit SHA derived from a tag.")
-    present = []
-    for path in SOURCE_PATHS:
-        probe = subprocess.run(["git", "cat-file", "-e", f"{revision}:{path}"],
-                               cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if probe.returncode == 0:
-            present.append(path)
-    if not present:
-        return
+    present = version_contract.source_paths(root, revision)
     archive = subprocess.check_output(
-        ["git", "archive", "--format=tar", revision, "--", *present], cwd=root)
+        ["git", "-c", "core.autocrlf=false", "archive", "--format=tar", revision, "--", *present], cwd=root)
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:
         source.extractall(destination, filter="data")
 
@@ -126,7 +118,7 @@ def publish_design_system(root, output):
     shutil.copy2(source / "site.js", destination / "site.js")
     stylesheet = (source / "site.css").read_text(encoding="utf-8")
     (destination / "site.css").write_text(
-        stylesheet.replace("../../landing/assets/", "../assets/"), encoding="utf-8")
+        stylesheet.replace("../../website/marketing-public/assets/", "../assets/"), encoding="utf-8")
     tokens = "web/src/lib/design-system/tokens.css"
     shutil.copy2(root / tokens, destination / "tokens.css")
     page = (source / "index.html").read_text(encoding="utf-8")
@@ -135,18 +127,18 @@ def publish_design_system(root, output):
         raise ValueError("Design-system publication links no longer match the source page.")
     page = page.replace(source_link, "./tokens.css").replace(
         "./README.md", "https://github.com/carbon-mine/carbonpanel/blob/main/docs/design-system/README.md")
-    page = page.replace("../../landing/index.html", "../").replace(
-        "../../landing/assets/", "../assets/").replace(
-        "../../landing/roadmap/", "../roadmap/").replace(
-        "../carbon-panel/src/content/docs/index.mdx", "../docs/").replace(
-        "../carbon-panel/src/content/docs/getting-started/docker-compose.mdx",
+    page = page.replace('href="https://carbonpanel.dev/"', 'href="../"').replace(
+        "../../website/marketing-public/assets/", "../assets/").replace(
+        "../../website/marketing-public/roadmap/", "../roadmap/").replace(
+        "../../website/src/content/docs/index.mdx", "../docs/").replace(
+        "../../website/src/content/docs/getting-started/docker-compose.mdx",
         "../docs/getting-started/docker-compose/")
     (destination / "index.html").write_text(page, encoding="utf-8")
 
 
-def render_versions_page(index, current, site="https://carbonpanel.dev"):
+def render_versions_page(index, current, site="https://carbonpanel.dev", base="/"):
     """Generate the identity page from the contract, not from a pinned prose file."""
-    origin = site.rstrip("/")
+    origin = site.rstrip("/") + base.rstrip("/")
     parts = [
         "---",
         "title: Documentation version",
@@ -205,47 +197,129 @@ def label_for(slug):
     return PAGE_LABELS.get(slug, slug.replace("-", " ").replace("/", " / ").title())
 
 
-def render_astro_config(shell_text, pages, route):
-    """Build a sidebar containing only pages that exist at the exact commit."""
-    design_link = "../" * (route.count("/") - 1) + "design-system/"
-    top = [p for p in pages if "/" not in p]
+def version_sidebar(pages, route):
+    """Starlight slugs are site-relative; only include pages present at the pin."""
+    prefix = route.strip("/")
     groups = {}
+    items = []
     for slug in pages:
+        item = {"label": label_for(slug), "slug": f"{prefix}/{slug}".rstrip("/")}
         if "/" in slug:
-            groups.setdefault(slug.split("/", 1)[0], []).append(slug)
-    lines = ["\t\t\tsidebar: ["]
-    for slug in top:
-        lines.append(f"\t\t\t\t{{ label: {json.dumps(label_for(slug))}, slug: {json.dumps(slug)} }},")
-    for group in sorted(groups):
-        lines.append(f"\t\t\t\t{{")
-        lines.append(f"\t\t\t\t\tlabel: {json.dumps(GROUP_LABELS.get(group, group.title()))},")
-        lines.append("\t\t\t\t\titems: [")
-        for slug in sorted(groups[group]):
-            lines.append(f"\t\t\t\t\t\t{{ label: {json.dumps(label_for(slug))}, slug: {json.dumps(slug)} }},")
-        lines.append("\t\t\t\t\t],")
-        lines.append("\t\t\t\t},")
-    lines.append("\t\t\t\t// Starlight prefixes local links with its docs base; this is a sibling route.")
-    lines.append(f"\t\t\t\t{{ label: 'Design system', link: '{design_link}' }},")
-    lines.append("\t\t\t],")
-    replacement = "\n".join(lines)
-    result, count = re.subn(r"sidebar: \[[\s\S]*?\n\t\t\t\],", replacement, shell_text, count=1)
-    if count != 1:
-        raise ValueError("Cannot locate the Starlight sidebar block to scope per version.")
-    return result
+            groups.setdefault(slug.split("/", 1)[0], []).append(item)
+        else:
+            items.append(item)
+    for group, children in sorted(groups.items()):
+        items.append({"label": GROUP_LABELS.get(group, group.title()),
+                      "items": sorted(children, key=lambda child: child["slug"])})
+    items.append({"label": "Design system", "link": "design-system/"})
+    return items
+
+
+def stage_version(snapshot, source, project, route):
+    """Namespace each snapshot without changing its authored example identity."""
+    prefix = route.strip("/")
+    if not prefix or any(part in ("", ".", "..") for part in prefix.split("/")) or not re.fullmatch(
+            r"[a-zA-Z0-9._/-]+", prefix):
+        raise ValueError(f"Invalid documentation route: {route}")
+    docs = source / "src/content/docs"
+    destination = project / "src/content/docs" / prefix
+    shutil.copytree(docs, destination)
+    shutil.copytree(source / "public", project / "public" / prefix, dirs_exist_ok=True)
+    (destination / "404.md").write_text(
+        "---\ntitle: '404'\ntemplate: splash\npagefind: false\n"
+        "hero:\n  tagline: Page not found. Check the URL or try using the search bar.\n---\n",
+        encoding="utf-8")
+    for page in destination.rglob("*.mdx"):
+        original = docs / page.relative_to(destination)
+
+        def rebase(match):
+            # Relative imports have different depths in the two source layouts.
+            # Resolve them before moving; never fall back to the working tree.
+            target = (original.parent / match["path"]).resolve()
+            components = (source / "src/components").resolve()
+            if target.is_relative_to(components):
+                target = project / "src/components" / target.relative_to(components)
+            elif not match["raw"] or not target.is_relative_to(snapshot.resolve()):
+                raise ValueError(f"Unexpected pinned import in {original}: {match[0]}")
+            if not target.is_file():
+                raise ValueError(f"Missing pinned import in {original}: {match[0]}")
+            relative = Path(os.path.relpath(target, page.parent)).as_posix()
+            return match["start"] + relative + (match["raw"] or "") + match["quote"]
+
+        text = page.read_text(encoding="utf-8")
+        page.write_text(re.sub(
+            r"""(?m)^(?P<start>import [^\n]+? from (?P<quote>['"]))(?P<path>\.\.?/[^'"?\n]+)(?P<raw>\?raw)?(?P=quote)""",
+            rebase, text), encoding="utf-8")
+
+
+def prepare_roadmap(output, base):
+    """The Worker serves roadmap/ independently of the active Pages release."""
+    page = output / "roadmap/index.html"
+    text = page.read_text(encoding="utf-8")
+    # Starlight injects an optional link-prefetch module on every Astro page.
+    # Leave the authored roadmap.js in place, but don't depend on another
+    # release's hashed module. Reject unexpected generated dependencies.
+    prefix = base + "_astro/"
+    text = re.sub(r'<script type="module" src="' + re.escape(prefix)
+                  + r'page\.[\w-]+\.js"></script>', "", text)
+    if prefix in text:
+        raise ValueError("Roadmap depends on generated assets outside its Worker route")
+    page.write_text(text, encoding="utf-8")
+
+
+def build_site(project, routes, site, base, staging_route):
+    """One lock, one Astro render. Index only pages owned by each version."""
+    generated = project / "src/generated"
+    (generated / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
+    # Nightly qualification copies only the probe directory onto the prior
+    # site. Its generated scripts and styles must travel with the probe.
+    environment = {**os.environ, "WEBSITE_BASE_PATH": base, "WEBSITE_ORIGIN": site,
+                   "WEBSITE_MEDIA_BASE_PATH": staging_route or base,
+                   "WEBSITE_ASSETS_DIR": (staging_route or "/").lstrip("/") + "_astro",
+                   "ASTRO_TELEMETRY_DISABLED": "1"}
+    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+    if not npm:
+        raise RuntimeError("Node.js and npm are required to build the website.")
+    subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=project,
+                   env=environment, check=True)
+    subprocess.run([npm, "run", "astro", "--", "build"], cwd=project, env=environment, check=True)
+    dist = project / "dist"
+    pagefind = project / "node_modules/.bin" / ("pagefind.cmd" if os.name == "nt" else "pagefind")
+    # The root sitemap is generated from final canonical routes below.
+    # Starlight also advertises version-local sitemaps, like pre-move builds.
+    for sitemap in dist.glob("sitemap-*.xml"):
+        sitemap.unlink()
+    bases = sorted((item["route"] for item in routes), key=len, reverse=True)
+    for i, entry in enumerate(routes):
+        target = dist / entry["route"].strip("/")
+        error = target / "404/index.html"
+        error.replace(target / "404.html")
+        error.parent.rmdir()
+        # Stable contains the other channels on disk. Never index their pages.
+        corpus = project.parent / f"search-{i}"
+        for page in target.rglob("index.html"):
+            if match_base(page.relative_to(dist).as_posix(), bases)[0] != entry["route"]:
+                continue
+            copy = corpus / page.relative_to(target)
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(page, copy)
+        address = site.rstrip("/") + base + entry["route"].lstrip("/")
+        build_sitemap(corpus, "/", address.rstrip("/"))
+        shutil.move(corpus / "sitemap.xml", target / "sitemap-0.xml")
+        sitemap = ET.Element("sitemapindex", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+        ET.SubElement(ET.SubElement(sitemap, "sitemap"), "loc").text = address + "sitemap-0.xml"
+        ET.ElementTree(sitemap).write(target / "sitemap-index.xml", encoding="utf-8", xml_declaration=True)
+        subprocess.run([str(pagefind), "--site", str(corpus), "--output-path",
+                        str(target / "pagefind")], cwd=project, env=environment, check=True)
+    return dist
 
 
 def prepare_project(snapshot, shell, index, current, route, base, root_base, site,
                     guides, guide_revision, guide_revision_origin, root=ROOT,
                     candidate=False):
-    project = snapshot / "docs/carbon-panel"
-    for name in SHELL_FILES:
-        shutil.copy2(shell / name, project / name)
-    (project / "astro.config.mjs").write_text(
-        render_astro_config((shell / "astro.config.mjs").read_text(encoding="utf-8"),
-                            current["pages"], route), encoding="utf-8")
+    project = snapshot / version_contract.snapshot_project(root, current["commit"])
     for name in SHELL_DIRS:
         shutil.copytree(shell / name, project / name, dirs_exist_ok=True)
-    shutil.copy2(shell / "src/content.config.ts", project / "src/content.config.ts")
     # Authored content (including the docs home) comes from the exact commit.
     # versions.mdx is generated identity presentation, never copied prose.
     generated = project / "src/generated"
@@ -253,7 +327,7 @@ def prepare_project(snapshot, shell, index, current, route, base, root_base, sit
     shared = version_contract.render_index(index)
     (generated / "version-index.json").write_text(shared, encoding="utf-8")
     (project / "src/content/docs/versions.mdx").write_text(
-        render_versions_page(index, current, site), encoding="utf-8")
+        render_versions_page(index, current, site, "/" if candidate else root_base), encoding="utf-8")
     # The changelog is channel presentation generated from the SAME contract,
     # never the stale working-tree prose exported with the pinned snapshot.
     # Replace the pinned page so Starlight never sees two changelog entries.
@@ -327,7 +401,7 @@ def prepare_project(snapshot, shell, index, current, route, base, root_base, sit
     else:
         template = {"version": "v2", "plugins": [{
             "remote": "buf.build/community/sudorandom-connect-openapi:v0.21.3",
-            "out": "docs/carbon-panel/public", "opt": ["path=schemav1.yaml"]}]}
+            "out": (project.relative_to(snapshot) / "public").as_posix(), "opt": ["path=schemav1.yaml"]}]}
         subprocess.run(["buf", "generate", "--template", json.dumps(template)],
                        cwd=snapshot, check=True)
         cached.parent.mkdir(parents=True, exist_ok=True)
@@ -341,29 +415,7 @@ def prepare_project(snapshot, shell, index, current, route, base, root_base, sit
         openapi_version.stamp_text(schema, current["schema_version_label"]), encoding="utf-8")
     openapi_version.verify_text(
         generated_schema.read_text(encoding="utf-8"), current["schema_version_label"])
-    environment = {**os.environ, "DOCS_BASE_PATH": base,
-                   "WEBSITE_BASE_PATH": root_base, "WEBSITE_ORIGIN": site,
-                   "ASTRO_TELEMETRY_DISABLED": "1"}
-    npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
-    if not npm:
-        raise RuntimeError("Node.js and npm are required to build the website.")
-    subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=project,
-                   env=environment, check=True)
-    subprocess.run([npm, "run", "build"], cwd=project, env=environment, check=True)
-    return project / "dist"
-
-
-def bases_from_index(index, base):
-    """Bases used for canonical URLs, sitemap and direct URL validation."""
-    bases = {base.rstrip("/") or "/": base}
-    for version in index["versions"]:
-        route = version["route"].rstrip("/")
-        bases[route or "/"] = route + "/" if route else "/"
-    result = []
-    for value in bases.values():
-        if value not in result:
-            result.append(value)
-    return sorted(result, key=lambda item: (-len(item), item))
+    return project
 
 
 def match_base(relative, bases):
@@ -378,11 +430,10 @@ def match_base(relative, bases):
     return best, remainder
 
 
-def build_sitemap(output, base, site, lastmod=None, bases=None):
+def build_sitemap(output, base, site, lastmod=None):
     """Write a sitemap of canonical, indexable HTML pages."""
     if lastmod is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod):
         raise ValueError("The sitemap lastmod must be an ISO 8601 date.")
-    bases = bases or [base]
     namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
     ET.register_namespace("", namespace)
     sitemap = ET.Element(f"{{{namespace}}}urlset")
@@ -396,13 +447,27 @@ def build_sitemap(output, base, site, lastmod=None, bases=None):
         relative = page.relative_to(output).as_posix()
         if version_contract.stable_canonical_page(output, relative) != relative:
             continue
-        page_base, remainder = match_base(relative, bases)
-        route = remainder.removesuffix("index.html")
+        route = relative.removesuffix("index.html")
         url = ET.SubElement(sitemap, f"{{{namespace}}}url")
-        ET.SubElement(url, f"{{{namespace}}}loc").text = site.rstrip("/") + page_base + route
+        ET.SubElement(url, f"{{{namespace}}}loc").text = site.rstrip("/") + base + route
         if lastmod is not None:
             ET.SubElement(url, f"{{{namespace}}}lastmod").text = lastmod
     ET.ElementTree(sitemap).write(output / "sitemap.xml", encoding="utf-8", xml_declaration=True)
+
+
+def rebase_static_urls(output, base, site):
+    """Marketing, design and the static API iframe use production-root metadata.
+
+    Starlight pages already include the deployment base. Leave their rendered
+    URLs and the pinned examples in their content untouched.
+    """
+    prefix = site.rstrip("/") + base
+    files = [output / "robots.txt", output / "llms.txt"]
+    files.extend(page for page in output.rglob("*.html")
+                 if not page.is_relative_to(output / "docs") or page.name == "api-reference.html")
+    for page in files:
+        text = page.read_text(encoding="utf-8")
+        page.write_text(text.replace("https://carbonpanel.dev/", prefix), encoding="utf-8")
 
 
 def set_docs_canonicals(output, base, site):
@@ -460,12 +525,22 @@ def build(root, base, site, promotion=None):
     generated_root = (root / ".website-build").resolve()
     if not generated_root.is_relative_to(root.resolve()) or not output.resolve().is_relative_to(generated_root):
         raise ValueError("Build output escaped its generated directory.")
-    shell = root / "docs/carbon-panel"
-    bases = [staging_route] if candidate else bases_from_index(index, base)
+    shell = root / "website"
     with tempfile.TemporaryDirectory(prefix="carbon-website-") as temporary:
         work = Path(temporary)
-        staged = work / "site"
-        shutil.copytree(homepage, staged)
+        project = work / "website"
+        project.mkdir()
+        for name in (*SHELL_FILES, "astro.config.mjs"):
+            shutil.copy2(shell / name, project / name)
+        shutil.copytree(shell / "src", project / "src",
+                        ignore=shutil.ignore_patterns("content", "generated"))
+        generated = project / "src/generated"
+        generated.mkdir()
+        shutil.copy2(generated_root / "fragment-render/fragments.json", generated)
+        (generated / "version-index.json").write_text(
+            version_contract.render_index(index), encoding="utf-8")
+        shutil.copytree(homepage, project / "public")
+        routes = []
         targets = []
         for version in index["versions"]:
             if candidate and version["channel"] != "nightly":
@@ -480,13 +555,16 @@ def build(root, base, site, promotion=None):
             docs_backports.apply(root, snapshot, version)
             version_base = staging_route if candidate else base + route.lstrip("/")
             project_base = staging_route if candidate else base
-            dist = prepare_project(snapshot, shell, index, version, route,
-                                   version_base, project_base, site, guides,
-                                   guide_revision, guide_revision_origin, root,
-                                   candidate=candidate)
-            target = staged / route.strip("/")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(dist, target, dirs_exist_ok=True)
+            source = prepare_project(snapshot, shell, index, version, route,
+                                     version_base, project_base, site, guides,
+                                     guide_revision, guide_revision_origin, root,
+                                     candidate=candidate)
+            stage_version(snapshot, source, project, route)
+            routes.append({"route": route, "channel": version["channel"],
+                           "sidebar": version_sidebar(version["pages"], route)})
+        staged = build_site(project, routes, site, base, staging_route)
+        if not candidate:
+            prepare_roadmap(staged, base)
         publish_design_system(root, staged)
         if output.exists():
             shutil.rmtree(output)
@@ -504,7 +582,7 @@ def build(root, base, site, promotion=None):
 
         shutil.copytree(staged, output, ignore=ignore_hidden)
 
-    if (output / proof).read_bytes() != (root / "landing" / proof).read_bytes():
+    if (output / proof).read_bytes() != (shell / "marketing-public" / proof).read_bytes():
         raise ValueError("The Desktop publisher verification file changed during the build.")
 
     # One source of bytes publishes both public URLs; a missing/drifted docs
@@ -524,8 +602,10 @@ def build(root, base, site, promotion=None):
         (staging / "version-index.json").write_text(
             version_contract.render_index(index), encoding="utf-8")
     if not candidate:
+        if base != "/":
+            rebase_static_urls(output, base, site)
         set_docs_canonicals(output, base, site)
-    build_sitemap(output, staging_route if candidate else base, site, bases=bases)
+    build_sitemap(output, base, site)
     print(f"Website built at {output}; {len(index['versions'])} channels from exact pinned commits."
           + (f" Candidate probe: {staging_route}" if candidate else ""), flush=True)
     print("Channel marker: " + " ".join(

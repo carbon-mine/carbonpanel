@@ -1243,11 +1243,11 @@ def indexable_urls(event_name, before_sha="", changed_paths=()):
     if event_name not in {"push", "workflow_dispatch"} or not valid_commit(before_sha) or set(before_sha) == {"0"}:
         return []
     found = set()
-    docs_prefix = "docs/carbon-panel/src/content/docs/"
+    docs_prefix = "website/src/content/docs/"
     for path in changed_paths:
-        if path == "landing/index.html":
+        if path == "website/src/pages/index.astro":
             found.add("https://carbonpanel.dev/")
-        elif path == "landing/llms.txt":
+        elif path == "website/marketing-public/llms.txt":
             found.add("https://carbonpanel.dev/llms.txt")
         elif path.startswith("docs/design-system/"):
             found.add("https://carbonpanel.dev/design-system/")

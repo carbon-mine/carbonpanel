@@ -269,7 +269,7 @@ The following are current entry points, not proposed package names:
   for the case where stopping could not be confirmed.
 - **Generated contracts:** [buf.gen.yaml](buf.gen.yaml) maps protobuf inputs to
   Go and Connect in `pkg/proto/`, TypeScript in `web/src/lib/proto/`
-  and `schemav1.yaml` in both `web/static/` and `docs/carbon-panel/public/`.
+  and `schemav1.yaml` in both `web/static/` and `website/public/`.
 
 ## 5. API & Protocol Contracts
 

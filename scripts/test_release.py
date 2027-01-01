@@ -887,7 +887,7 @@ class ReleaseTests(unittest.TestCase):
         out = io.StringIO()
         with patch("sys.argv", ["release.py", "indexable-urls",
                                 "--event", "workflow_dispatch",
-                                "--before", "", "--paths", "landing/index.html"]), \
+                                "--before", "", "--paths", "website/src/pages/index.astro"]), \
              redirect_stdout(out):
             release.main()
         self.assertEqual(json.loads(out.getvalue()), [])
@@ -897,10 +897,20 @@ class ReleaseTests(unittest.TestCase):
         out = io.StringIO()
         with patch("sys.argv", ["release.py", "indexable-urls",
                                 "--event", "workflow_dispatch", "--before", "a" * 40,
-                                "--paths", "docs/carbon-panel/src/content/docs/index.mdx"]), \
+                                "--paths", "website/src/content/docs/index.mdx"]), \
              redirect_stdout(out):
             release.main()
         self.assertEqual(json.loads(out.getvalue()), ["https://carbonpanel.dev/docs/"])
+
+    def test_indexnow_maps_website_sources_to_public_routes(self):
+        paths = ["website/src/pages/index.astro", "website/marketing-public/llms.txt",
+                 "website/src/content/docs/guides/index.md",
+                 "website/src/content/docs/guides/mcp-server.mdx",
+                 "website/src/components/VersionBanner.astro", "docs/website-source.json"]
+        self.assertEqual(release.indexable_urls("push", "a" * 40, paths), [
+            "https://carbonpanel.dev/", "https://carbonpanel.dev/docs/guides/",
+            "https://carbonpanel.dev/docs/guides/mcp-server/", "https://carbonpanel.dev/llms.txt",
+        ])
 
     def test_cd_checkout_is_pinned_and_publication_concurrency_is_isolated(self):
         source = (release.ROOT / ".github/workflows/cd.yml").read_text(encoding="utf-8")

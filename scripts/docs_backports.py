@@ -11,7 +11,9 @@ NIGHTLY_DIRECTORY = Path("docs/nightly-backports")
 NIGHTLY_ALIASES = "aliases.json"
 TAG = re.compile(r"carbonpanel-v[0-9]+\.[0-9]+\.[0-9]+")
 COMMIT = re.compile(r"[0-9a-f]{40}")
+# Backports mirror the original Git paths of their product pin, before staging.
 CONTENT = Path("docs/carbon-panel/src/content/docs")
+CONTENT_ROOTS = (CONTENT, Path("website/src/content/docs"))
 GENERATED_PAGES = {"api.mdx", "changelog.md", "changelog.mdx", "versions.mdx"}
 
 
@@ -22,7 +24,7 @@ def _contents(directory):
             raise ValueError(f"Docs backport cannot contain symlinks: {path}")
         if not path.is_file():
             continue
-        authored_page = (relative.is_relative_to(CONTENT)
+        authored_page = (any(relative.is_relative_to(root) for root in CONTENT_ROOTS)
                          and relative.suffix in {".md", ".mdx"}
                          and relative.name not in GENERATED_PAGES)
         compose_example = (relative == Path("docker-compose.yml")

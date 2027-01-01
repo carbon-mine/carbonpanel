@@ -11,15 +11,20 @@ from urllib.parse import urlsplit
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from scripts.build_website import (
+    build_site,
     build_sitemap,
     export_snapshot,
     normalize_mdx,
     prepare_project,
+    prepare_roadmap,
     publish_design_system,
     publish_shared_index,
-    render_astro_config,
+    rebase_static_urls,
+    stage_version,
+    version_sidebar,
     scoped_links,
 )
 from scripts import changelog_page, docs_backports
@@ -78,7 +83,7 @@ class WebsiteTests(unittest.TestCase):
             self.assertIn("docker-compose.yml", presentation["stable_docs_backports"][stable_tag])
 
     def test_current_install_examples_use_carbon_mine_registries(self):
-        docs = vc.ROOT / "docs/carbon-panel/src/content/docs"
+        docs = vc.ROOT / "website/src/content/docs"
         compose = (vc.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
         self.assertIn("image: carbonmine/carbon-panel:stable", compose)
         for path in (docs / "getting-started/docker-compose.mdx",
@@ -147,6 +152,7 @@ class WebsiteTests(unittest.TestCase):
                 return subprocess.check_output(["git", *args], cwd=root).decode().strip()
             git("init", "--quiet")
             for name in ("docs/carbon-panel/src/content/docs/intro.md",
+                         "docs/carbon-panel/public/favicon.png",
                          "config.example.yaml", "docker-compose.yml", "buf.yaml", "buf.lock",
                          "proto/example.proto", "oidc/example/config.yml"):
                 file = root / name
@@ -233,16 +239,15 @@ class WebsiteTests(unittest.TestCase):
 
     def test_sidebar_only_contains_pages_at_the_exact_commit(self):
         root = Path(__file__).resolve().parent.parent
-        shell = (root / "docs/carbon-panel/astro.config.mjs").read_text(encoding="utf-8")
-        config = render_astro_config(
-            shell, ["", "introduction", "getting-started/docker-compose"], "/docs/")
-        self.assertIn('slug: "introduction"', config)
-        self.assertIn('slug: "getting-started/docker-compose"', config)
-        self.assertNotIn("modpack-studio", config)
-        self.assertIn("link: '../design-system/'", config)
-        nested = render_astro_config(
-            shell, ["", "introduction"], "/docs/versions/1.0.39/")
-        self.assertIn("link: '../../../design-system/'", nested)
+        sidebar = version_sidebar(["", "introduction", "getting-started/docker-compose"], "/docs/")
+        self.assertEqual(sidebar[0]["slug"], "docs")
+        self.assertEqual(sidebar[1]["slug"], "docs/introduction")
+        self.assertEqual(sidebar[2]["items"][0]["slug"], "docs/getting-started/docker-compose")
+        self.assertNotIn("modpack-studio", str(sidebar))
+        self.assertEqual(sidebar[-1]["link"], "design-system/")
+        nested = version_sidebar(["", "introduction"], "/docs/versions/1.0.39/")
+        self.assertEqual(nested[1]["slug"], "docs/versions/1.0.39/introduction")
+        self.assertEqual(nested[-1], sidebar[-1])
 
 
     def test_design_system_source_links_labels_and_fragments(self):
@@ -279,13 +284,13 @@ class WebsiteTests(unittest.TestCase):
             for href in ('../', '../docs/', '../docs/getting-started/docker-compose/'):
                 self.assertIn(f'href="{href}"', page)
             self.assertIn('src="../assets/brand-horizontal-light.svg"', page)
-            self.assertNotIn('../../landing/', page)
+            self.assertNotIn('../../website/', page)
             self.assertNotIn('../carbon-panel/src/', page)
             css = (design / "site.css").read_text(encoding="utf-8")
             self.assertIn('../assets/fonts/inter-latin-wght-normal.woff2', css)
-            self.assertNotIn('../../landing/', css)
+            self.assertNotIn('../../website/', css)
             links = Links()
-            links.feed((root / "landing/index.html").read_text(encoding="utf-8"))
+            links.feed((root / "website/src/pages/index.astro").read_text(encoding="utf-8"))
             self.assertIn("./design-system/", links.urls)
 
     def test_not_found_ignores_only_its_synthetic_canonical(self):
@@ -313,9 +318,61 @@ class WebsiteTests(unittest.TestCase):
             self.assertNotIn("embed.html", sitemap)
             self.assertEqual(sitemap.count("<lastmod>2026-11-13</lastmod>"), 2)
 
+    def test_subpath_publication_checks_prefixed_urls_against_unprefixed_files(self):
+        origin = "https://carbonpanel.dev"
+        base = "/portal/"
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            publish_design_system(vc.ROOT, output)
+            for name in ("index.html", "docs/index.html", "docs/getting-started/docker-compose/index.html"):
+                page = output / name
+                page.parent.mkdir(parents=True, exist_ok=True)
+                page.write_text('<meta name="robots" content="noindex">', encoding="utf-8")
+            for name in ("assets/favicon.png", "assets/brand-horizontal-light.svg",
+                         "assets/og-design-system.png", "roadmap/status-pie.css"):
+                asset = output / name
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.touch()
+            for name in ("llms.txt", "robots.txt"):
+                (output / name).write_text(origin + "/sitemap.xml", encoding="utf-8")
+            rebase_static_urls(output, base, origin)
+            for name in ("llms.txt", "robots.txt"):
+                self.assertEqual((output / name).read_text(encoding="utf-8"),
+                                 origin + "/portal/sitemap.xml", name)
+            build_sitemap(output, base, origin)
+            sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("<loc>https://carbonpanel.dev/portal/design-system/</loc>", sitemap)
+            check(output, base)
+            # The combined artifact has the module, but an independent
+            # roadmap Worker mounted over a previous Pages release does not.
+            module = output / "_astro/page.new.js"
+            module.parent.mkdir()
+            module.touch()
+            roadmap = output / "roadmap/index.html"
+            hidden = '<meta name="robots" content="noindex">'
+            roadmap.write_text(hidden + '<script src="/portal/_astro/page.new.js"></script>',
+                               encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "outside the roadmap Worker"):
+                check(output, base)
+            roadmap.write_text(hidden, encoding="utf-8")
+            check(output, base)
+            page = output / "design-system/index.html"
+            original = page.read_text(encoding="utf-8")
+            for old, new, error in (
+                ("/portal/design-system/", "/design-system/", "canonical"),
+                ("/portal/assets/", "/assets/", "og:image must live under"),
+                ("../docs/", "/docs/", "outside website base"),
+                ("../docs/", "/portal/docs/versions/1.0.39/", "retired snapshot URL"),
+                ("../docs/", "/portal/docs/missing/", "missing /portal/docs/missing/"),
+            ):
+                with self.subTest(new=new):
+                    page.write_text(original.replace(old, new), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, error):
+                        check(output, base)
+
     def test_banner_dropdown_and_pinned_links_fail_closed(self):
         root = Path(__file__).resolve().parent.parent
-        template = root / "docs/carbon-panel/src/components/VersionBanner.astro"
+        template = root / "website/src/components/VersionBanner.astro"
         self.assertNotIn("onchange=", template.read_text(encoding="utf-8"))
         contract, catalog = vc.load(root)
         index = vc.version_index(contract, catalog, root)
@@ -370,6 +427,28 @@ class WebsiteTests(unittest.TestCase):
             stable_page = pages["stable"]
             stable_sha = index["channels"]["stable"]["commit"]
             original = stable_page.read_text(encoding="utf-8")
+            # An immutable page still switches to the corresponding channel paths.
+            immutable = next(v["immutable_route"] for v in index["versions"] if v["default"])
+            api = site / immutable.strip("/") / "api/index.html"
+            api.parent.mkdir(parents=True)
+            prefixed = original.replace('value="/docs/"', 'value="/portal/docs/api/"').replace(
+                'value="/docs/nightly/"', 'value="/portal/docs/nightly/api/"').replace(
+                '/docs/version-switch.js', f'/portal{immutable}version-switch.js')
+            for base, html, expected in (
+                ("/portal/", prefixed, None),
+                ("/", prefixed, "not canonical"),
+                ("/portal/", prefixed.replace('value="/portal/', 'value="/'), "not canonical"),
+                ("/portal/", prefixed.replace('src="/portal/', 'src="/'), "external deferred"),
+            ):
+                with self.subTest(base=base, expected=expected):
+                    api.write_text(html, encoding="utf-8")
+                    errors = []
+                    check_version_ui(site, api, index, bases, errors, marker, base=base)
+                    if expected:
+                        self.assertTrue(any(expected in item for item in errors), errors)
+                    else:
+                        self.assertEqual(errors, [])
+
             legacy = original.replace(switcher_script, "").replace(
                 ' disabled>', ' onchange="location.assign(this.value)">',
             )
@@ -480,6 +559,75 @@ class WebsiteTests(unittest.TestCase):
 class PrepareProjectStagingTests(unittest.TestCase):
     """Candidate staging is explicit build state, never a base-path guess."""
 
+    def test_standalone_roadmap_has_no_generated_pages_dependency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            page = output / "roadmap/index.html"
+            page.parent.mkdir()
+            authored = '<script src="./roadmap.js" defer></script>'
+            for base in ("/", "/portal/"):
+                generated = f'<script type="module" src="{base}_astro/page.abc123.js"></script>'
+                page.write_text(authored + generated, encoding="utf-8")
+                prepare_roadmap(output, base)
+                self.assertEqual(page.read_text(encoding="utf-8"), authored)
+                page.write_text(generated.replace("page.", "required."), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Worker route"):
+                    prepare_roadmap(output, base)
+
+    def test_one_render_scopes_sitemaps_and_search_to_each_edition(self):
+        routes = [{"route": "/docs/"}, {"route": "/docs/nightly/"},
+                  {"route": "/docs/versions/1.0.40/"}]
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary) / "website"
+            (project / "src/generated").mkdir(parents=True)
+            origin = "https://carbonpanel.dev"
+            for entry in routes:
+                target = project / "dist" / entry["route"].strip("/")
+                for slug in ("", "guide", "404"):
+                    (target / slug).mkdir(parents=True)
+                    (target / slug / "index.html").write_text(entry["route"], encoding="utf-8")
+            with patch("shutil.which", return_value="npm"), patch("subprocess.run") as run:
+                output = build_site(project, routes, origin, "/", None)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(commands[1], ["npm", "run", "astro", "--", "build"])
+            self.assertEqual(sum(cmd[-1] == "build" for cmd in commands), 1)
+            self.assertEqual(len(commands), 2 + len(routes))
+            for entry, command in zip(routes, commands[2:]):
+                route = entry["route"]
+                target = output / route.strip("/")
+                self.assertEqual((target / "404.html").read_text(encoding="utf-8"), route)
+                self.assertEqual(Path(command[-1]), target / "pagefind")
+                corpus = Path(command[command.index("--site") + 1])
+                self.assertEqual(sorted(p.relative_to(corpus).as_posix()
+                                        for p in corpus.rglob("*.html")),
+                                 ["guide/index.html", "index.html"])
+                index = ET.parse(target / "sitemap-index.xml")
+                self.assertEqual(index.findtext(".//{*}loc"), origin + route + "sitemap-0.xml")
+                urls = ET.parse(target / "sitemap-0.xml").findall(".//{*}loc")
+                self.assertCountEqual([loc.text for loc in urls],
+                                      [origin + route, origin + route + "guide/"])
+
+    def test_original_example_paths_survive_one_namespaced_build(self):
+        with tempfile.TemporaryDirectory() as work:
+            project = Path(work) / "website"
+            for layout, route, depth in [("docs/carbon-panel", "/docs/", 5),
+                                          ("website", "/docs/nightly/", 4)]:
+                snapshot = Path(work) / layout.replace("/", "-")
+                source = snapshot / layout
+                docs = source / "src/content/docs"
+                docs.mkdir(parents=True)
+                (source / "public").mkdir()
+                example = snapshot / "config.example.yaml"
+                example.write_text(layout, encoding="utf-8")
+                (docs / "example.mdx").write_text(
+                    f"import yaml from '{'../' * depth}config.example.yaml?raw';", encoding="utf-8")
+                stage_version(snapshot, source, project, route)
+                output = project / "src/content/docs" / route.strip("/") / "example.mdx"
+                path = output.read_text(encoding="utf-8").split("'")[1].split("?")[0]
+                self.assertEqual((output.parent / path).resolve(), example)
+                with self.assertRaisesRegex(ValueError, "Invalid documentation route"):
+                    stage_version(snapshot, source, project, "/../unsafe/")
+
     def test_same_custom_base_scopes_only_when_candidate_is_flagged(self):
         root = Path(__file__).resolve().parent.parent
         contract, catalog = vc.load(root)
@@ -492,14 +640,14 @@ class PrepareProjectStagingTests(unittest.TestCase):
         for candidate in (False, True):
             with self.subTest(candidate=candidate), tempfile.TemporaryDirectory() as temporary:
                 snapshot = Path(temporary) / "snapshot"
-                head = subprocess.check_output(
-                    ["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-                export_snapshot(root, head, snapshot)
-                prepare_project(snapshot, root / "docs/carbon-panel", index, current,
+                export_snapshot(root, current["commit"], snapshot)
+                project = prepare_project(snapshot, root / "website", index, current,
                                 custom, custom, custom, "https://carbonpanel.dev",
                                 guides, revision, origin, root, candidate=candidate)
-                page = (snapshot / "docs/carbon-panel"
-                        / changelog_page.GENERATED_PAGE).read_text(encoding="utf-8")
+                page = (project / changelog_page.GENERATED_PAGE).read_text(encoding="utf-8")
+                versions = (project / "src/content/docs/versions.mdx").read_text(encoding="utf-8")
+                prefix = "" if candidate else custom.rstrip("/")
+                self.assertIn(f"](https://carbonpanel.dev{prefix}/docs/)", versions)
                 if candidate:
                     self.assertIn("https://carbonpanel.dev/docs/changelog/", page)
                     self.assertNotIn(custom + "docs/changelog/", page)
@@ -594,7 +742,7 @@ class ChannelChangelogTests(unittest.TestCase):
 
     def test_banner_shows_actual_release_and_matching_page_options(self):
         banner = (Path(__file__).resolve().parent.parent
-                  / "docs/carbon-panel/src/components/VersionBanner.astro").read_text(encoding="utf-8")
+                  / "website/src/components/VersionBanner.astro").read_text(encoding="utf-8")
         self.assertIn("const tabLabel = current.tag || current.display;", banner)
         self.assertIn("current.version", banner)
         self.assertIn("rolling ", banner)

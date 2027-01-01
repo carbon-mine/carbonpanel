@@ -44,7 +44,7 @@ when a fixed-size raster image is required.
   `python scripts/generate_brand_icons.py` using Pillow 12.3.0. Run the same
   command with `--check` to compare the outputs without writing files.
   `python scripts/sync_brand_assets.py` copies the vector masters to the
-  independently built surfaces. `python scripts/check_brand_assets.py` checks
+  console and website. `python scripts/check_brand_assets.py` checks
   those copies and key image dimensions using only the Python standard library.
 - Preserve the source and review a regenerated export at the intended size
   and on its intended background before replacing a product asset.
@@ -58,14 +58,13 @@ copies of the approved artwork; update those copies when the master changes.
 HTML source beside it using the website's terrain, fonts and approved lockup.
 See [README artwork](../readme/README.md) for regeneration. The older
 `assets/banner.svg` remains available at its existing path. The current shared
-website card is `landing/assets/og.png`; `social-preview.png` is its repository
+website card is `website/marketing-public/assets/og.png`; `social-preview.png` is its repository
 variant. Both use `social-preview.html` through the generator below. The
 terrain's provenance is recorded in [homepage artwork](../../docs/homepage-artwork.md).
-`social-preview.vectorcraft` and `landing/assets/og.svg` preserve the earlier
+`social-preview.vectorcraft` and `website/marketing-public/assets/og.svg` preserve the earlier
 vector design; they are not the current PNG's editable source.
 
-`landing/assets/og.png` is the shared card: the homepage, the documentation home
-when no dedicated card exists, and every docs page without its own card use its
+The homepage and docs pages without a dedicated card use the shared card's
 versioned URL in their Open Graph and Twitter metadata. Advance the query
 version when replacing the artwork.
 

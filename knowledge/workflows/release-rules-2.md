@@ -23,8 +23,8 @@ sources:
   publication uses a fixed channel-wide non-cancelling group (`cd-publish-edge`
   / `pages-deploy`) with no SHA, so publishes of different commits serialize on
   the moving alias and routine builds cannot cancel an in-flight write. An
-  operator checkbox is never CI evidence. IndexNow notification is deferred
-  because URLs come from a push diff while deployment is dispatch-only. A scoped
+  operator checkbox is never CI evidence. IndexNow submits changed URLs after a
+  successful deployment with a verified previous Pages revision. A scoped
   publish-boundary opt-in needs release-auditor review before held merges.
 - Human-readable `build-YYYY-MM-DD-HHMMSS` aliases are immutable additions at
   exact existing digests, not releases or channels, and carry no SHA fragment.

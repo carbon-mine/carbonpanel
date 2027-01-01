@@ -9,7 +9,7 @@ sources:
   - title: Parent concept
     resource: runtime.md
   - title: Server troubleshooting
-    resource: ../../docs/carbon-panel/src/content/docs/troubleshooting.md
+    resource: ../../website/src/content/docs/troubleshooting.md
 ---
 # How to check
 

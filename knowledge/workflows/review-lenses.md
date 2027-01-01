@@ -10,6 +10,7 @@ code_refs:
   - cmd
   - pkg
   - web
+  - website
   - docs
   - knowledge
   - scripts

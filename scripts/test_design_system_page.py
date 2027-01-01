@@ -197,7 +197,7 @@ class DesignSystemPageTests(unittest.TestCase):
         image = urlsplit(metadata["og:image"])
         self.assertEqual(image.netloc, "carbonpanel.dev")
         self.assertTrue(image.query, "A replaced preview needs a cache version")
-        target = PAGE.parent / ".." / ".." / "landing" / image.path.removeprefix("/")
+        target = PAGE.parent / ".." / ".." / "website/marketing-public" / image.path.removeprefix("/")
         self.assertTrue(target.resolve().is_file(), f"missing card: {target}")
 
 

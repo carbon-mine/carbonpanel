@@ -2,8 +2,9 @@
 
 # Website and pinned documentation
 
-The Pages deployment contains the homepage at `/`, documentation at `/docs/`
-and the shared design system at `/design-system/`. Explicit site-only deploys,
+The Pages deployment serves the homepage at `/`, the roadmap at `/roadmap/`,
+Desktop policies under `/desktop/`, documentation at `/docs/` and the shared
+design system at `/design-system/`. Explicit site-only deploys,
 automatic docs-only deploys, channel promotions and recovery all use the
 non-cancelling `pages-deploy` queue. Each publisher qualifies the live source
 under the shared lock before replacing the canonical site.
@@ -50,13 +51,29 @@ revision must equal its commit, and the published index must equal the source
 contract. A tag-ID, peel, digest, marker or channel disagreement aborts before
 packaging.
 
-The builder exports the authored guides and all imported Compose, configuration,
-OIDC and protobuf sources from each exact pinned commit into a temporary
-directory. It generates every API schema using Buf 1.50.0 and the pinned
-OpenAPI plugin. The current branch supplies only the website presentation
-(theme, navigation, components); authored content including the docs home comes
-from the pinned commit and the identity page is generated from the contract.
-No build reads application examples from a floating branch.
+### Presentation and snapshot inputs
+
+`website/` is the Astro project. Edit marketing routes in `website/src/pages/`,
+shared layouts in `website/src/layouts/` and site-wide static files in
+`website/marketing-public/`. For example, `website/marketing-public/assets/og.png`
+ships at `/assets/og.png`. Author Starlight guides in `website/src/content/docs/`.
+Files in `website/public/` belong to the docs routes, not the site root.
+
+The builder takes presentation from the current checkout. For each pin it
+exports the guides, public docs assets, imported examples and protobuf sources
+from that commit's own layout. Older commits use `docs/carbon-panel/` instead
+of `website/`. A missing, partial or ambiguous content/public layout stops the
+build. Check that the full commit and its source tree are available locally.
+Keep the original paths in matching `docs/stable-backports/<tag>/` and
+`docs/nightly-backports/<commit>/` overlays. A backport replaces existing
+snapshot files; it does not move the pin. Never fill a gap in a snapshot with
+an example or schema from the presentation checkout. The current `website/public/`
+directory overlays matching presentation files such as `version-switch.js`;
+the builder generates each schema from that channel’s pinned protobuf sources.
+
+The builder generates the API schema from the pinned protobuf sources using
+Buf 1.50.0 and the pinned OpenAPI plugin. The identity page and changelog are
+generated, and the maintained guides below have their own source policy.
 
 ### Maintained operational guides
 
@@ -149,9 +166,12 @@ has that slug, and otherwise lands on that channel's home; all hrefs are
 canonical, with no double slashes or appended version prefixes. The `Pinned to
 <short>` link uses `${repository}/commit/<FULL_SHA>` on every route. The same
 index drives direct URL validation, search scoping, sitemap/canonical URLs and
-Pages metadata. Each channel is a separate Starlight build with its own base,
-so asset URLs, search indices and canonical URLs stay isolated. A missing page
-falls back to the 404 page under that channel's base.
+Pages metadata. The builder stages each snapshot under its route prefix and
+runs Astro once for the marketing pages and all Starlight routes. Pagefind
+indexes each edition separately. Check asset URLs, search scope and the
+rendered `404.html` under each prefix. Where a
+Nightly or immutable page has a Stable counterpart, its canonical URL points
+to Stable. See [Website discoverability](website-discoverability.md).
 
 The same index is published byte-identically at two public URLs: the site root
 `/version-index.json` and the documented documentation URL
@@ -164,8 +184,8 @@ Older snapshots may use HTML license comments and sidebar slugs that the
 current MDX/Starlight tooling no longer accepts. The builder applies a narrow
 presentation-only compatibility rewrite: SPDX HTML comments become MDX comments,
 the sidebar is generated from the slugs that actually exist at that commit, and
-the design-system link depth follows the version route. Authored prose, examples
-and pinned public assets still come from the exact peeled commit.
+the design-system link depth follows the version route. These rewrites do not
+change the selected product commit or the scope of reviewed overlays.
 
 ## Promotion marker
 
@@ -200,9 +220,12 @@ in the [documentation backlog plan](plans/website-documentation-backlog.md).
 
 ## Build and verify
 
-Requirements: Git with the pinned commit available, Python 3.12+, Node.js 24.22.1,
-Bun 1.4.2, npm and Buf 1.50.0. Network access is needed for locked packages and the
-versioned Buf generator. No application, Docker daemon or database is required.
+Requirements: Git with the pinned commits and Stable tag available, Python 3.12+,
+Node.js 24.22.1, Bun 1.4.2, npm and Buf 1.50.0. Network access is needed for
+locked packages and the versioned Buf generator. No application, Docker daemon
+or database is required. Run the commands from the repository root in Bash.
+For a standalone dependency check, use `npm ci --prefix website` for Astro
+and `(cd web && bun install --frozen-lockfile)` for the console fragments.
 
 ```sh
 python3 -m unittest scripts.test_website scripts.test_version_contract scripts.test_maintained_guides scripts.test_landing_page scripts.test_design_system_page
@@ -236,7 +259,7 @@ then reconcile registries/GitHub. There is no cross-provider atomic transaction;
 a failed step is retried from the verified artifact, never by moving a published
 tag or overwriting a release. See [release operations](releases.md).
 
-Pages publication is an explicit `workflow_dispatch` of
+Manual site-only publication is an explicit `workflow_dispatch` of
 `.github/workflows/landing.yml` with `deploy=true` on the trusted
 `refs/heads/main` ref. The dispatched commit is the exact main HEAD at trigger
 time; `verify-main-ci` refuses it unless that SHA is an ancestor of `main` and
@@ -251,8 +274,8 @@ failed publication, not a cache delay to be assumed away; retry the dispatch
 only after re-verifying the exact-commit artifact, and never retag, overwrite
 an immutable route or mutate a registry to reconcile a Pages failure.
 
-Generated output stays in ignored `.website-build/site/`. The builder excludes
-landing QA pages. The link check validates local page and asset paths, including
+The finished site is in ignored `.website-build/site/`.
+The link check validates local page and asset paths, including
 the API iframe, schema and design-system assets, under the deployment base.
 The design-system page and tokens come from the current branch, independently
 of the application documentation pin. Its source remains usable from a checkout.
@@ -260,42 +283,23 @@ Its website header, breadcrumb, local fonts and return links connect it to the
 homepage and docs. The builder rebases checkout-relative asset and navigation
 links for publication, including installations under a subpath. The homepage
 introduces it in the design section; docs also link to it in the sidebar.
-The builder writes `sitemap.xml` at the artifact root on every deployment,
-including every published HTML route except the synthetic 404 page and a
-deployment-date `lastmod` value. Pages with a `noindex` robots directive are
-utility pages, are excluded from the sitemap, and may not compete with canonical
-documentation. `check_website.py` rejects missing, malformed or incomplete sitemap
-output.
+The builder writes `sitemap.xml` at the artifact root. It excludes 404 pages,
+`noindex` pages and duplicate docs that point to a Stable canonical URL.
+`check_website.py` rejects missing, malformed or incomplete sitemap output.
 
 For a local preview rooted at the server's root:
 
 ```sh
 python3 scripts/build_website.py --base /
 python3 scripts/check_website.py --base /
-python3 -m http.server 18765 --directory .website-build/site
+python3 -m http.server 4321 --bind 127.0.0.1 --directory .website-build/site
 ```
 
-Open `http://localhost:18765/` and `http://localhost:18765/docs/`.
-Use the default base when preparing a Pages artifact. Test search in a built
-preview; Starlight's production search index is generated at build time.
-
-The docs project's normal development server previews working-tree content and
-labels its banner accordingly. It reads a copy of the version index that a clean
-checkout does not have. From the repository root, in Bash, install the packages
-and make the copy before starting it:
-
-```sh
-(cd docs/carbon-panel && npm ci)
-mkdir -p docs/carbon-panel/src/generated
-cp docs/version-index.json docs/carbon-panel/src/generated/
-make dev-docs
-```
-
-Without Make, run `npm run dev` in `docs/carbon-panel` instead of the last line.
-Open `http://localhost:4321/docs/`. Without the copy, pages return a 500. If the
-server was already running, restart it after copying. Git does not ignore
-`src/generated/`, so do not commit it. Use the combined build to verify the
-publication pin and generated API schema.
+Alternatively, `make dev-docs` builds and serves the combined site. Open
+`http://127.0.0.1:4321/`, then check `/docs/`, `/docs/nightly/` and the Stable
+mirror. Test search in the built preview. Rebuild after edits: this is a static
+preview of the selected snapshots, not a live view of uncommitted guide edits.
+There is no need to copy the version index or run a separate docs server.
 
 ## Interactive homepage fragments
 
@@ -338,25 +342,19 @@ hydrates the server example immediately and other examples near the viewport.
 Without JavaScript, the real UI stays visible and disabled. The installed
 panel keeps its original network, loading and authorization wrappers.
 
-For a fast homepage-only preview (without rebuilding the pinned docs):
+The console owns these fragments because they import its Svelte components
+and scheduling model. To check fragment compilation separately, run
+`(cd web && bun install --frozen-lockfile && bun run build:homepage)`.
+The build stages static assets in `.website-build/landing/` and prerendered
+markup and asset URLs in `.website-build/fragment-render/fragments.json`.
+Neither is a standalone site. Use the [combined preview](#build-and-verify)
+to inspect the homepage. Commit the sources, not the generated outputs.
 
-```sh
-cd web
-bun install --frozen-lockfile
-bun run build:homepage
-cd ..
-python3 -m http.server 18766 --bind 127.0.0.1 --directory .website-build/landing
-```
-
-Documentation links require the combined website preview. Generated bundles
-and the UI revision/fixture manifest stay under `.website-build/`; commit the
-sources, not those outputs. The homepage build appends cache keys derived from
-the built stylesheet and script bytes, so identical inputs keep identical URLs
-and a change invalidates only the asset that changed. The key helper requires
-exactly one clean reference per asset and rejects any manual query (`?v=`,
-`?version=`, or otherwise) on the same path, even when a clean reference also
-exists, and it rejects duplicated manual references. Do not hand-maintain
-`?v=` queries for those files in `landing/index.html`. Keep component changes
+The homepage build derives cache keys from the built stylesheet and script
+bytes, so identical inputs keep identical URLs and a change invalidates only
+the asset that changed. `website/src/pages/index.astro` must reference each
+asset once through `fragments.assets`; a manual query or duplicate reference
+fails the fragment build. Keep component changes
 in the website CI path filters. The marketing site self-hosts IBM Plex; the
 fragments retain the panel's current Inter and JetBrains Mono font roles. Font
 licences are included alongside the vendored files. See
@@ -376,12 +374,12 @@ text feedback.
 
 Every published page declares the full Open Graph and Twitter set: type, site
 name, title, description, URL, a versioned absolute 1200 by 630 PNG and its alt
-text. The homepage, the documentation home and any page without a dedicated
-card share `landing/assets/og.png`.
+text. The homepage and pages without a dedicated card share
+`website/marketing-public/assets/og.png`.
 
 The documentation home, introduction, Docker Compose, API reference and the
-design system have dedicated cards in `landing/assets/og-*.png`. Regenerate
-them with `python3 scripts/generate_social_cards.py`; the script renders
+design system have dedicated cards in `website/marketing-public/assets/og-*.png`.
+Regenerate them with `python3 scripts/generate_social_cards.py`; the script renders
 `assets/branding/social-preview.html` with the website's approved terrain,
 logo and vendored IBM Plex fonts. It needs a Chromium-family browser, or use
 `--html-only --html-dir .website-build/social-cards` to prepare standalone HTML
@@ -406,8 +404,8 @@ card. Keep preview titles, descriptions and alt text free of em dashes.
    behaviour, search scope, API reference, canonical/sitemap URLs, missing-page
    fallback and a link back to the homepage. A v-prefixed source-only version
    must not offer a download CTA.
-4. Merge the reviewed change. The one combined Pages artifact deploys only via
-   the separately gated dispatch; validation builds never replace the homepage.
+4. Merge the reviewed change. Validation builds do not publish. Follow the
+   applicable publication gate for the combined Pages artifact.
 
 Neither publishing a docs pin nor publishing the website creates an application
 release. Pinned documentation must not claim live runtime acceptance that has
@@ -501,10 +499,11 @@ routes and homepage anchor targets before Pages deployment.
 
 ## Public roadmap
 
-`landing/roadmap/` supplies the reviewed epic roadmap. The regular Pages build
-assembles and checks it alongside the homepage and versioned docs. The roadmap
-Worker can serve the same checked assets independently. The homepage navigation
-and footer link to it. The public page
+`website/src/pages/roadmap/index.astro` supplies the reviewed epic roadmap.
+Its scripts and styles live in `website/marketing-public/roadmap/`. The regular
+Pages build assembles and checks it alongside the homepage and versioned docs.
+The roadmap Worker can serve the same checked assets independently. The
+homepage navigation and footer link to the roadmap. The public page
 uses the dashboard snapshot for an epic status pie, monthly completions, and
 status groups. The Jira dashboard stays private.
 

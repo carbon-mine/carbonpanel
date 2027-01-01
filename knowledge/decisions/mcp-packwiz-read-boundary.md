@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/mcp/family_packwiz_read_tools.go, internal/mcp/family_packwiz_read_tools_test.go]
 sources:
   - title: MCP server guide
-    resource: ../../docs/carbon-panel/src/content/docs/guides/mcp-server.mdx
+    resource: ../../website/src/content/docs/guides/mcp-server.mdx
   - title: MCP catalogue coverage
     resource: https://carbonpanel.atlassian.net/browse/OSS-370
 ---

@@ -14,7 +14,7 @@ sources:
   - title: Server operations runbook
     resource: ../../docs/runbook-server-operations.md
   - title: Troubleshooting
-    resource: ../../docs/carbon-panel/src/content/docs/troubleshooting.md
+    resource: ../../website/src/content/docs/troubleshooting.md
   - title: Docker failure semantics
     resource: ../../docs/research/docker-failure-semantics-and-recovery.md
 ---

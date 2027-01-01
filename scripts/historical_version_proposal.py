@@ -65,9 +65,9 @@ FORBIDDEN_TAGS = ("v1.0.0", "carbonpanel-v1.0.0",
 FORBIDDEN_ROUTES = ("/docs/versions/1.0.0/", "/docs/versions/2.0.0-preview.1/")
 PUBLIC_TIMELINE_FILES = (
     CHANGELOG_PATH,
-    "docs/carbon-panel/src/content/docs/changelog.md",
+    "website/src/content/docs/changelog.md",
     "web/src/lib/changelog.md",
-    "landing/index.html",
+    "website/src/pages/index.astro",
 )
 ROLLBACK_REFERENCE_FILES = (
     ".github/workflows/upgrade-rehearsal.yml",

@@ -48,7 +48,7 @@ class MaintainedGuidesTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         snapshot = Path(temporary.name)
         export_snapshot(target, commit, snapshot)
-        project = snapshot / "docs/carbon-panel"
+        project = snapshot / vc.snapshot_project(target, commit)
         docs = project / "src/content/docs"
         public = project / "public"
         before = digest_map(project)
@@ -93,7 +93,7 @@ class MaintainedGuidesTests(unittest.TestCase):
                     self.assertIn(mg.GUIDE_SOURCE_LABEL, proxmox)
                     self.assertIn(
                         f"{self.declaration['repository']}/blob/{self.revision}/"
-                        "docs/carbon-panel/src/content/docs/getting-started/proxmox.mdx",
+                        "website/src/content/docs/getting-started/proxmox.mdx",
                         proxmox)
                     self.assertIn(version["route"] + "getting-started/docker-compose/", proxmox)
                     # The retired third-party command is gone from the rendered page.
@@ -145,7 +145,7 @@ class MaintainedGuidesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             snapshot = Path(temporary)
             export_snapshot(ROOT, self.revision, snapshot)
-            project = snapshot / "docs/carbon-panel"
+            project = snapshot / "website"
             docs = project / "src/content/docs"
             before = digest_map(project)
             baseline_faq = (docs / "faq.mdx").read_text(encoding="utf-8")
@@ -168,6 +168,27 @@ class MaintainedGuidesTests(unittest.TestCase):
             self.assertNotIn(OLD_COMMAND,
                              (docs / "getting-started/proxmox.mdx").read_text(encoding="utf-8"))
 
+    def test_trusted_declaration_follows_the_exact_guide_source_not_the_product_pin(self):
+        original = copy.deepcopy(self.declaration)
+        for revision, project in ((self.revision, "website"),
+                                  (self.index["versions"][0]["commit"], "docs/carbon-panel")):
+            with self.subTest(project=project):
+                mapped = mg.declaration_for_revision(self.declaration, ROOT, revision)
+                expected = copy.deepcopy(original)
+                for guide in expected["guides"]:
+                    guide["source_path"] = f"{project}/src/content/docs/{guide['slug']}.mdx"
+                self.assertEqual(mapped, expected)
+                mg.validate(mapped, ROOT, revision)
+                self.assertEqual(self.declaration, original)
+        invalid = copy.deepcopy(original)
+        invalid["guides"][0]["source_path"] = "untrusted/src/content/docs/faq.mdx"
+        with self.assertRaisesRegex(ValueError, "outside the allowlisted"):
+            mg.declaration_for_revision(invalid, ROOT, self.revision)
+        invalid["guides"][0]["source_path"] = (
+            "docs/carbon-panel/src/content/docs/getting-started/proxmox.mdx")
+        with self.assertRaisesRegex(ValueError, "one docs layout"):
+            mg.declaration_for_revision(invalid, ROOT, self.revision)
+
     def test_second_committed_source_version_refreshes_without_manifest_edit(self):
         manifest_before = (ROOT / "docs/maintained-guides.json").read_bytes()
         declaration = copy.deepcopy(self.declaration)
@@ -175,7 +196,7 @@ class MaintainedGuidesTests(unittest.TestCase):
             repo = Path(temporary)
             git(repo, "init", "--quiet")
             git(repo, "config", "core.autocrlf", "false")
-            source_dir = repo / "docs/carbon-panel/src/content/docs"
+            source_dir = repo / "website/src/content/docs"
             (source_dir / "getting-started").mkdir(parents=True)
             proxmox = source_dir / "getting-started/proxmox.mdx"
             faq = source_dir / "faq.mdx"

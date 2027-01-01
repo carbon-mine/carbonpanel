@@ -20,6 +20,7 @@ edit at all.
 Nothing here mutates the tracked docs source, the product pin, the channel
 marker or any generated identity file.
 """
+import copy
 import hashlib
 import json
 import re
@@ -31,8 +32,10 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts import version_contract
+
 DECLARATION_PATH = _ROOT / "docs/maintained-guides.json"
-DOCS_PREFIX = "docs/carbon-panel/src/content/docs/"
+DOCS_PREFIXES = tuple(f"{project}/src/content/docs/" for project in version_contract.SNAPSHOT_PROJECTS)
 DOCS_SUFFIXES = (".mdx", ".md")
 MODES = ("page", "fragment")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
@@ -87,6 +90,18 @@ def derive_revision(root=_ROOT):
     return head_revision(root), "git HEAD"
 
 
+def declaration_for_revision(declaration, root, revision):
+    """Keep trusted guide selectors, but attest paths as they existed at the source commit."""
+    validate(declaration)
+    project = version_contract.snapshot_project(root, revision)
+    mapped = copy.deepcopy(declaration)
+    for guide in mapped["guides"]:
+        path = guide["source_path"]
+        prefix = next(prefix for prefix in DOCS_PREFIXES if path.startswith(prefix))
+        guide["source_path"] = f"{project}/src/content/docs/{path.removeprefix(prefix)}"
+    return mapped
+
+
 def validate(declaration, root=_ROOT, revision=None, pinned_pages=None):
     """Validate the declaration's structure and, when given, exact Git state."""
     problems = []
@@ -118,6 +133,7 @@ def validate(declaration, root=_ROOT, revision=None, pinned_pages=None):
 
     slugs = set()
     source_paths = set()
+    source_prefixes = set()
     for index, guide in enumerate(guides):
         label = f"guides[{index}]"
         if not isinstance(guide, dict):
@@ -135,7 +151,7 @@ def validate(declaration, root=_ROOT, revision=None, pinned_pages=None):
             problems.append(f"{label}.mode must be one of {', '.join(MODES)}")
 
         path = guide.get("source_path")
-        if not isinstance(path, str) or not path.startswith(DOCS_PREFIX) \
+        if not isinstance(path, str) or not path.startswith(DOCS_PREFIXES) \
                 or not path.endswith(DOCS_SUFFIXES) or "\\" in path \
                 or any(part in ("", ".", "..") for part in path.split("/")):
             problems.append(f"{label}.source_path is outside the allowlisted docs content tree")
@@ -143,6 +159,7 @@ def validate(declaration, root=_ROOT, revision=None, pinned_pages=None):
             problems.append(f"duplicate maintained source path {path!r}")
         else:
             source_paths.add(path)
+            source_prefixes.add(next(prefix for prefix in DOCS_PREFIXES if path.startswith(prefix)))
 
         provenance = guide.get("provenance")
         if not isinstance(provenance, dict) or not all(
@@ -156,6 +173,9 @@ def validate(declaration, root=_ROOT, revision=None, pinned_pages=None):
                     problems.append(f"{label}.{key} must be a single safe <summary> label")
             if guide.get("source_summary") == guide.get("target_summary"):
                 problems.append(f"{label} fragment summaries must differ")
+
+    if len(source_prefixes) > 1:
+        problems.append("maintained guide source paths must use one docs layout")
 
     if revision is not None:
         if not SHA.fullmatch(str(revision)):

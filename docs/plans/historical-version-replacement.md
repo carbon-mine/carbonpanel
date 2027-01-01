@@ -134,11 +134,11 @@ The CT lane stays at `1.0.40` until a qualified replacement artifact exists.
 2. **No attested `1.0.40` changelog body.** `docs/changelog-source.json` only
    attests `carbonpanel-v2.0.1`, so a truthful `1.0.0` changelog section cannot be
    generated yet.
-3. **Public surfaces still show removed/old labels.** `CHANGELOG.md`,
-   `docs/carbon-panel/src/content/docs/changelog.md`,
-   `web/src/lib/changelog.md` and `landing/index.html` still carry
-   `1.0.38`, `3.0.0-beta.3`, `3.0.0-beta.4` and/or `2.0.15` (the landing page also
-   advertises `v3.0.0-beta.4` as `softwareVersion`).
+3. **Public timeline labels.** At the audited revision, the changelogs and
+   homepage included removed labels (`1.0.38`, `3.0.0-beta.3`, `3.0.0-beta.4`
+   and/or `2.0.15`), including `v3.0.0-beta.4` as the homepage `softwareVersion`.
+   Recheck `CHANGELOG.md`, `website/src/content/docs/changelog.md`,
+   `web/src/lib/changelog.md` and `website/src/pages/index.astro` on the target revision.
 4. **Rollback and consumer pins.** The version contract, version index, release
    tooling, upgrade rehearsal and CT manifest pin `1.0.40`. They cannot be moved
    independently.

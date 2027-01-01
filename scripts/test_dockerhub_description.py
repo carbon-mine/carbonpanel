@@ -136,7 +136,8 @@ class DockerHubDescriptionTests(unittest.TestCase):
             self.assertIn("https://carbonpanel.dev/docs/", body)
             self.assertIn("https://carbonpanel.dev/docs/nightly/", body)
             self.assertIn("https://github.com/carbon-mine/carbonpanel/releases", body)
-            self.assertIn("https://github.com/carbon-mine/carbonpanel/blob/main/docs/carbon-panel/src/content/docs/guides/mcp-server.mdx", body)
+            self.assertIn("[MCP guide](https://github.com/carbon-mine/carbonpanel/blob/main/"
+                          "website/src/content/docs/guides/mcp-server.mdx)", body)
             self.assertIn("https://hub.docker.com/r/carbonmine/carbon-panel", body)
             self.assertIn("https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases.md", body)
             self.assertIn("## Release channels", body)

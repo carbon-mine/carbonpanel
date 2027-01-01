@@ -4,7 +4,7 @@ title: Website and documentation publication
 description: Publish the homepage and commit-pinned application documentation as one Pages artifact with independent presentation.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows/landing.yml, .github/workflows/docs.yml, docs/website-source.json, docs/maintained-guides.json, docs/version-index.json, docs/adr/0045-version-contract-and-multi-version-docs.md, docs/adr/0050-maintained-operational-guides.md, scripts/version_contract.py, scripts/maintained_guides.py, scripts/test_maintained_guides.py, scripts/version_bump.py, scripts/openapi_version.py, scripts/test_openapi_version.py, scripts/browser_version_check.py, scripts/test_version_contract.py, internal/rpc/handlers/openapi.go, docs/carbon-panel, docs/design-system, docs/carbon-panel/src/components/SocialHead.astro, landing/assets, web/src/lib/design-system/tokens.css, scripts/build_website.py, scripts/check_website.py, scripts/generate_social_cards.py, web/homepage-fragments]
+code_refs: [.github/workflows/landing.yml, .github/workflows/docs.yml, docs/website-source.json, docs/maintained-guides.json, docs/version-index.json, docs/adr/0045-version-contract-and-multi-version-docs.md, docs/adr/0050-maintained-operational-guides.md, scripts/version_contract.py, scripts/maintained_guides.py, scripts/test_maintained_guides.py, scripts/version_bump.py, scripts/openapi_version.py, scripts/test_openapi_version.py, scripts/browser_version_check.py, scripts/test_version_contract.py, internal/rpc/handlers/openapi.go, website, docs/design-system, website/src/components/SocialHead.astro, website/marketing-public/assets, web/src/lib/design-system/tokens.css, scripts/build_website.py, scripts/check_website.py, scripts/generate_social_cards.py, web/homepage-fragments]
 sources:
   - title: Website publishing
     resource: ../../docs/website-publishing.md
@@ -12,7 +12,7 @@ sources:
 
 # Parts
 
-- [Website and documentation publication — Decision](website-docs-decision.md) — The homepage and documentation share one artifact. Only the website deployment
+- [Website and documentation publication — Decision](website-docs-decision.md) — One Astro build combines current presentation with version-scoped product snapshots in a single Pages artifact.
 - [Homepage entry paths and channel-neutral metadata — Decision](homepage-entry-paths.md) — Two hero entry paths, subordinate sample controls, no version claim.
 - [Website and documentation publication — Decision (part 2)](website-docs-decision-2.md) — reserve artwork space with viewport-relative percentage padding on that
 - [Website and documentation publication — Rationale + Verification](website-docs-rationale.md) — Independent Pages deployments overwrite one another. A single artifact preserves

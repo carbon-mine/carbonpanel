@@ -6,8 +6,11 @@ import re
 import subprocess
 
 
-PRESENTATION_FILES = {"landing/index.html", "landing/assets/styles.css"}
-GUIDES = "docs/carbon-panel/src/content/docs/"
+PRESENTATION_FILES = {
+    "website/src/pages/index.astro",
+    "website/marketing-public/assets/styles.css",
+}
+GUIDES = "website/src/content/docs/"
 
 
 def git(*args):
