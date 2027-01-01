@@ -1,6 +1,15 @@
 # SPDX-License-Identifier: MPL-2.0
 # Read by the actionlint job in .github/workflows/toolchain-policy.yml.
 # See "Checking the workflow files" in docs/development.md.
+self-hosted-runner:
+  # Blacksmith runner labels used by the workflows.
+  labels:
+    - blacksmith-4vcpu-ubuntu-2404
+    - blacksmith-4vcpu-ubuntu-2404-arm
+    - blacksmith-4vcpu-ubuntu-2604
+    - blacksmith-4vcpu-windows-2025
+    - blacksmith-6vcpu-macos-15
+
 paths:
   .github/workflows/*.{yml,yaml}:
     ignore:

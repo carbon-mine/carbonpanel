@@ -336,8 +336,8 @@ test('backend lint gate compares against a git base instead of the PR diff API',
 });
 
 // Slice one job body so a test cannot match a key from a sibling job (for
-// example a non-browser job on the same workflow that legitimately stays on
-// ubuntu-latest).
+// example a non-browser job on the same workflow that legitimately runs on
+// a newer Ubuntu).
 function jobBlock(source, id) {
   const lines = source.split('\n');
   const jobsIndex = lines.indexOf('jobs:');
@@ -380,12 +380,12 @@ test('browser review jobs install apt deps on an Ubuntu release the Microsoft re
     assert.ok(block, `${workflow}: job ${job} is missing`);
     if (workflow === 'review-ownership.yml') {
       // The matrix still crosses OSes; only its Ubuntu leg is pinned.
-      assert.match(block, /^        os: \[ubuntu-24\.04, windows-latest\]$/m);
+      assert.match(block, /^        os: \[blacksmith-4vcpu-ubuntu-2404, blacksmith-4vcpu-windows-2025\]$/m);
       assert.match(block, /^    runs-on: \$\{\{ matrix\.os \}\}$/m);
     } else {
-      assert.match(block, /^    runs-on: ubuntu-24\.04$/m);
+      assert.match(block, /^    runs-on: blacksmith-4vcpu-ubuntu-2404$/m);
     }
-    assert.doesNotMatch(block, /runs-on: ubuntu-latest/);
+    assert.doesNotMatch(block, /^\s*(runs-on|os):.*(ubuntu-latest|ubuntu-2604)/m);
     assert.match(block, install);
   }
 });
@@ -455,7 +455,7 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
     "!cancelled() && (github.event_name != 'pull_request' || " +
       "needs.module-scope.result != 'success' || needs.module-scope.outputs.skip_launcher != 'true')"
   );
-  assert.match(launcher, /^        os: \[ubuntu-latest, windows-latest\]$/m);
+  assert.match(launcher, /^        os: \[blacksmith-4vcpu-ubuntu-2604, blacksmith-4vcpu-windows-2025\]$/m);
   for (const job of ['generated-proto', 'ignore-policy', 'panel-image']) {
     assert.doesNotMatch(jobSection(source, job), /^    (if|needs):/m);
   }
