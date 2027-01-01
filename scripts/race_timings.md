@@ -1,8 +1,54 @@
 # Opt-in race splits
 
-The PR matrix still runs `packages`, `services-1` and `services-2`. Main uses
-`full`. None of these commands reads the snapshot. For an experiment, run from
-the repository root on identical revisions and Go build environments:
+The baseline PR matrix runs `packages`, `services-1` and `services-2`. Main
+uses `full`. None of these commands reads the snapshot. Run experiments from
+the repository root on identical revisions and Go build environments.
+
+## Packages experiment
+
+Compare the original `packages` lane with two or three `packages-N` lanes.
+Use a fresh report path per invocation. For example, on the first runner of
+three, with up to two child commands at a time:
+
+```sh
+python scripts/race_ci.py packages-1 --count 3 --parallel 2 --timings /tmp/packages-1.json
+```
+
+Use `--count 2` or `--count 3` and run each one-based index once. Use
+`--parallel 1` for serial execution or `--parallel 2` for bounded concurrency,
+keeping both settings consistent across a trial. In both cases run the same
+`services-1` and `services-2` commands separately. The limit is on commands
+within a runner, not Go's internal parallelism. Both split binaries must build
+and pass inventory checks before the scheduler, rpc and whole-package commands
+run. A failed child fails the lane after its siblings finish.
+
+Only exact scheduler, rpc and services paths are removed from `go list -race`.
+Remaining packages, including new descendants, are assigned longest first to
+the lightest lane, breaking ties by full path and lane number. `PACKAGE_MS` in
+`race_ci.py` contains medians of `packages[path].seconds` in milliseconds for
+these 12 packages from the same three OSS-590 attempts as the snapshot below.
+Missing paths use the median of the matched weights, or equal weights if none
+match. Package walls are not sums of individual tests.
+
+The report retains `lane`, `revision` (`GITHUB_SHA` or `"unknown"`), `status`,
+`lane_seconds` and `packages[path]` with `status`, `seconds` and `tests[name]`.
+For `packages-N` it adds integer `count` and `parallel`, `compiled_inventory`
+(including benchmarks) and `selected` maps keyed by full import path, and
+`commands.scheduler`, `commands.rpc` and `commands.whole`. Each command records
+its `packages`, `status`, execution `wall_seconds` and `peak_rss_kib`, plus
+`compile_seconds` and `compile_peak_rss_kib` for a standalone build. Aggregate
+`compile_seconds` and unmeasured values are `"unknown"`. On Linux with GNU
+`/usr/bin/time`, RSS is its `%M` per invocation, **not** combined runner memory.
+Do not sum overlapping times or peaks. Discovery and listing contribute to
+`lane_seconds`; collect queue, setup and cache observations separately.
+
+Compare passing reports with the unpartitioned packages report at the same
+revision: require identical inventories across indices, each runnable split
+name once, each whole path once and the same top-level `(path, name)` set with
+terminal passes or skips. Services retain their original report shape. Treat
+coverage differences, failures or inconclusive paired timings as no-go.
+
+## Individual splits
 
 ```sh
 set -e

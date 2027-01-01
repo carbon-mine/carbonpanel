@@ -23,6 +23,11 @@ sources:
   Partition each delegated package's compiled inventory, verify selected
   passes or skips, and exclude only exact delegated paths from whole-package
   execution. Keep all indices on the same revision, build environment and count.
+- The packages experiment balances whole paths separately from the scheduler
+  and rpc test splits. Keep services on their original halves. Require each
+  assigned package's terminal result and propagate every child failure, even
+  with bounded concurrency. Compare the union against baseline events; command
+  times and per-process peak RSS are not additive runner costs.
 
 Keep the [PR and publication policy](ci-scope-and-publication-queues.md)
 unchanged until paired hosted runs prove coverage and timing improvements.

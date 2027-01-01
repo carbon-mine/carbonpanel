@@ -8,6 +8,8 @@ opt-in split commands and timing snapshot.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from decimal import Decimal
 import json
 import os
@@ -15,6 +17,7 @@ from pathlib import Path
 import re
 from statistics import median
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -29,6 +32,24 @@ PACKAGE_PATTERNS = (
     "./internal/s3/", "./internal/snapshot/", "./internal/module/",
 )
 TEST_FLAGS = ("-race", "-timeout", "35m", "-count=1")
+GNU_TIME = "/usr/bin/time" if sys.platform == "linux" and os.access("/usr/bin/time", os.X_OK) else None
+
+# OSS-590 median whole-package elapsed milliseconds, not sums of test events.
+# These hints neither select packages nor match descendants by prefix.
+PACKAGE_MS = {
+    "github.com/athNdev/carbon-panel/internal/activity": 1355,
+    "github.com/athNdev/carbon-panel/internal/auth": 404180,
+    "github.com/athNdev/carbon-panel/internal/db": 384259,
+    "github.com/athNdev/carbon-panel/internal/docker": 173897,
+    "github.com/athNdev/carbon-panel/internal/metrics": 45011,
+    "github.com/athNdev/carbon-panel/internal/module": 293138,
+    "github.com/athNdev/carbon-panel/internal/proxy": 89404,
+    "github.com/athNdev/carbon-panel/internal/reconciler": 8206,
+    "github.com/athNdev/carbon-panel/internal/rpc/handlers": 213750,
+    "github.com/athNdev/carbon-panel/internal/s3": 2382,
+    "github.com/athNdev/carbon-panel/internal/snapshot": 94573,
+    "github.com/athNdev/carbon-panel/internal/ws": 49662,
+}
 
 
 def runnable_tests(inventory):
@@ -50,14 +71,17 @@ def service_shards(inventory):
 
 def weighted_shards(inventory, weights, count):
     """Assign longest tests first; the lightest lane's first index wins ties."""
-    names = runnable_tests(inventory)
+    return balanced_shards(runnable_tests(inventory), weights, count)
+
+
+def balanced_shards(names, weights, count):
     if not 2 <= count <= len(names):
-        raise ValueError("Need at least two shards and one runnable test per shard")
+        raise ValueError("Need at least two shards and one item per shard")
     if not isinstance(weights, dict):
-        raise ValueError("Expected a map of test seconds")
+        raise ValueError("Expected a map of durations")
     known = [weights[name] for name in names if name in weights]
     if any(type(value) not in (int, float, Decimal) or not 0 <= value < float("inf") for value in known):
-        raise ValueError("Expected finite non-negative test seconds")
+        raise ValueError("Expected finite non-negative durations")
     fallback = median(known) if known else 1
     lanes = [[] for _ in range(count)]
     loads = [0] * count
@@ -67,8 +91,8 @@ def weighted_shards(inventory, weights, count):
         lane = i if i < count else loads.index(min(loads))
         lanes[lane].append(name)
         loads[lane] += weights.get(name, fallback)
-    if not all(lanes) or sorted(name for lane in lanes for name in lane) != names:
-        raise ValueError("Inconsistent race test partition")
+    if not all(lanes) or sorted(name for lane in lanes for name in lane) != sorted(set(names)):
+        raise ValueError("Inconsistent race partition")
     return lanes
 
 
@@ -100,10 +124,12 @@ def record_event(packages, event):
     name = event.get("Test", "")
     if action not in ("run", "pass", "fail", "skip") or "/" in name:
         return
+    if event.get("Package") not in packages:
+        raise ValueError(f"Unexpected package event: {event.get('Package')}")
     package = packages[event["Package"]]
     result = package["tests"].setdefault(name, pending()) if name else package
     if action != "run":
-        if name and result["status"] != "unknown":
+        if result["status"] != "unknown":
             raise ValueError(f"Duplicate terminal event for {event['Package']}.{name}")
         result.update(status=action, seconds=event.get("Elapsed", "unknown"))
 
@@ -117,23 +143,28 @@ def observe(command, report, packages, *, cwd=None, selected=()):
     # ordinary go test, without retaining raw logs in the timing artifact.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as diagnostics, \
          subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
-        for line in process.stdout:
-            event = json.loads(line)
-            if event.get("Action") in ("output", "build-output"):
-                diagnostics.write(event.get("Output", ""))
-            record_event(results, event)
-        if process.wait():
+        try:
+            for line in process.stdout:
+                event = json.loads(line)
+                if event.get("Action") in ("output", "build-output"):
+                    diagnostics.write(event.get("Output", ""))
+                record_event(results, event)
+            if process.wait():
+                raise subprocess.CalledProcessError(process.returncode, command)
+            for package, result in results.items():
+                if result["status"] not in ("pass", "skip"):
+                    raise ValueError(f"{package}: missing package pass or skip")
+                tests = result["tests"]
+                missing = [name for name, test in tests.items() if test["status"] not in ("pass", "skip")]
+                unexpected = tests.keys() - set(selected) if selected else set()
+                if missing or unexpected:
+                    raise ValueError(f"{package}: {len(missing)} missing terminal passes or skips, "
+                                     f"{len(unexpected)} unexpected tests")
+        except Exception:
             diagnostics.seek(0)
             for line in diagnostics:
                 print(line, end="")
-            raise subprocess.CalledProcessError(process.returncode, command)
-    if selected:
-        tests = results[packages[0]]["tests"]
-        missing = [name for name in selected if tests[name]["status"] not in ("pass", "skip")]
-        unexpected = tests.keys() - set(selected)
-        if missing or unexpected:
-            raise ValueError(f"{packages[0]}: {len(missing)} missing terminal passes or skips, "
-                             f"{len(unexpected)} unexpected tests")
+            raise
 
 
 def run(lane, timings=None, **options):
@@ -152,7 +183,7 @@ def run(lane, timings=None, **options):
             print(json.dumps(report, indent=2, sort_keys=True), file=output)
 
 
-def run_lane(lane, report, *, delegated=(), target=None, index=None, count=None):
+def run_lane(lane, report, *, delegated=(), target=None, index=None, count=None, parallel=None):
     if lane == "full" and report is None:
         subprocess.run(["go", "test", *TEST_FLAGS, *PACKAGE_PATTERNS], check=True)
     elif lane in ("packages", "split-packages", "full"):
@@ -167,6 +198,8 @@ def run_lane(lane, report, *, delegated=(), target=None, index=None, count=None)
         else:
             targets = PACKAGE_PATTERNS if lane == "full" else packages
             observe(["go", "test", "-json", *TEST_FLAGS, *targets], report, packages)
+    elif lane in ("packages-1", "packages-2", "packages-3"):
+        run_package_trial(lane, report, count, parallel)
     elif lane == "split":
         if count < 2 or not 1 <= index <= count:
             raise ValueError("Invalid split lane index or count")
@@ -178,37 +211,126 @@ def run_lane(lane, report, *, delegated=(), target=None, index=None, count=None)
         raise ValueError(f"Unknown race lane: {lane}")
 
 
+@contextmanager
+def measured(command, details, *, compile_only=False):
+    """Time one process, keeping GNU time's stderr separate from Go's JSON."""
+    seconds = "compile_seconds" if compile_only else "wall_seconds"
+    peak = "compile_peak_rss_kib" if compile_only else "peak_rss_kib"
+    with tempfile.TemporaryDirectory(prefix="carbonpanel-rss-") as tmp:
+        rss = Path(tmp) / "peak"
+        if peak in details and GNU_TIME:
+            command = [GNU_TIME, "-f", "%M", "-o", str(rss), *command]
+        started = time.monotonic()
+        try:
+            yield command
+        finally:
+            details[seconds] = time.monotonic() - started
+            if rss.is_file():
+                # A failed command can also produce a non-zero status line.
+                for line in rss.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.isdecimal():
+                        details[peak] = int(line)
+
+
+def prepare_binary(tmp, lane, details, target, index, count, package):
+    directory = SPLIT_PACKAGES[target]
+    binary = Path(tmp) / f"{target}.test"
+    build = ["go", "test", "-race", "-c", "-o", str(binary), directory]
+    with measured(build, details, compile_only=True) as command:
+        subprocess.run(command, check=True)
+    # go test normally runs the binary with the package directory as cwd.
+    inventory = subprocess.check_output([binary, "-test.list", "."], cwd=directory, text=True)
+    if count is None:
+        tests = service_shards(inventory)[index - 1]
+    else:
+        # Exact decimal sums keep equal loads tied regardless of addition order.
+        weights = json.loads(SNAPSHOT.read_text(encoding="utf-8"), parse_float=Decimal, parse_int=Decimal)
+        tests = weighted_shards(inventory, weights.get(package, {}), count)[index - 1]
+    details["compiled_inventory"] = sorted(inventory.splitlines())
+    details["selected"] = tests
+    pattern = "^(" + "|".join(map(re.escape, tests)) + ")$"
+    print(f"Race lane {lane}: {len(tests)} top-level tests", flush=True)
+    return [binary, "-test.run", pattern, "-test.timeout", "35m", "-test.count=1", "-test.paniconexit0"]
+
+
+def test_events(package, command):
+    return ["go", "tool", "test2json", "-t", "-p", package, *command, "-test.v=test2json"]
+
+
 def run_binary(lane, report, target, index, count=None, package=None):
     directory = SPLIT_PACKAGES[target]
+    details = report if report is not None else {}
+    details["lane"] = lane
     with tempfile.TemporaryDirectory(prefix="carbonpanel-race-") as tmp:
-        binary = Path(tmp) / f"{target}.test"
-        started = time.monotonic()
-        subprocess.run(["go", "test", "-race", "-c", "-o", str(binary), directory], check=True)
-        if report is not None:
-            report["lane"] = lane
-            report["compile_seconds"] = time.monotonic() - started
-        # go test normally runs the binary with the package directory as cwd.
-        inventory = subprocess.check_output([binary, "-test.list", "."], cwd=directory, text=True)
-        if count is None:
-            tests = service_shards(inventory)[index - 1]
-        else:
-            # Exact decimal sums keep equal loads tied regardless of addition order.
-            weights = json.loads(SNAPSHOT.read_text(encoding="utf-8"), parse_float=Decimal, parse_int=Decimal)
-            tests = weighted_shards(inventory, weights.get(package, {}), count)[index - 1]
-        pattern = "^(" + "|".join(map(re.escape, tests)) + ")$"
-        print(f"Race lane {lane}: {len(tests)} top-level tests", flush=True)
-        command = [binary, "-test.run", pattern, "-test.timeout", "35m", "-test.count=1",
-                   "-test.paniconexit0"]
+        command = prepare_binary(tmp, lane, details, target, index, count, package)
         if count is None and report is None:
             subprocess.run(command, cwd=directory, check=True)
             return
         if package is None:
             package, = list_packages(directory)
+        observe(test_events(package, command), details, [package], cwd=directory, selected=details["selected"])
+
+
+def run_phase(pool, targets, task):
+    # Do not let one failed child mask the others or outlive the temporary binaries.
+    futures = {target: pool.submit(task, target) for target in targets}
+    failures = []
+    for target, future in futures.items():
+        try:
+            future.result()
+        except Exception as error:
+            print(f"{target}: {error}", file=sys.stderr)
+            failures.append(error)
+    if failures:
+        raise failures[0]
+
+
+def run_package_trial(lane, report, count, parallel):
+    index = int(lane[-1])
+    if count not in (2, 3) or not 1 <= index <= count or parallel not in (1, 2):
+        raise ValueError("Invalid packages lane index, count or parallelism")
+    if report is not None:
+        report.update(count=count, parallel=parallel)
+    packages = list_packages(*PACKAGE_PATTERNS)
+    scheduler, rpc, services = delegated_packages(packages, ("scheduler", "rpc", "services"))
+    whole = set(packages) - {scheduler, rpc, services}
+    subsets = balanced_shards(whole, PACKAGE_MS, count)
+    split = {"scheduler": scheduler, "rpc": rpc}
+    assigned = {"scheduler": [scheduler], "rpc": [rpc], "whole": subsets[index - 1]}
+    details = {target: {"packages": paths, "status": "unknown", "wall_seconds": "unknown",
+                        "compile_seconds": "unknown", "peak_rss_kib": "unknown",
+                        "compile_peak_rss_kib": "unknown"} for target, paths in assigned.items()}
+    results = {target: {} for target in assigned}
+    commands = {"whole": ["go", "test", "-json", *TEST_FLAGS, *assigned["whole"]]}
+
+    def prepare(target):
+        child = details[target]
+        child["status"] = "fail"
+        command = prepare_binary(tmp, f"{lane}/{target}", child, target, index, count, split[target])
+        commands[target] = test_events(split[target], command)
+        child["status"] = "unknown"
+
+    def execute(target):
+        child = details[target]
+        child["status"] = "fail"
+        with measured(commands[target], child) as command:
+            observe(command, results[target], assigned[target], cwd=SPLIT_PACKAGES.get(target),
+                    selected=child.get("selected", ()))
+        child["status"] = "pass"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="carbonpanel-race-") as tmp, \
+             ThreadPoolExecutor(max_workers=parallel) as pool:
+            run_phase(pool, split, prepare)
+            run_phase(pool, assigned, execute)
+    finally:
         if report is not None:
-            report["compiled_inventory"] = sorted(inventory.splitlines())
-            report["selected"] = tests
-        observe(["go", "tool", "test2json", "-t", "-p", package, *command, "-test.v=test2json"],
-                report if report is not None else {}, [package], cwd=directory, selected=tests)
+            report["commands"] = details
+            for key in ("compiled_inventory", "selected"):
+                report[key] = {path: details[target].pop(key) for target, path in split.items()
+                               if key in details[target]}
+            for result in results.values():
+                report["packages"].update(result.get("packages", {}))
 
 
 def main():
@@ -219,6 +341,10 @@ def main():
     lanes = parser.add_subparsers(dest="lane", required=True)
     for lane in ("full", "packages", "services-1", "services-2"):
         lanes.add_parser(lane, parents=[common])
+    for index in (1, 2, 3):
+        trial = lanes.add_parser(f"packages-{index}", parents=[common], help="run one packages experiment lane")
+        trial.add_argument("--count", type=int, choices=(2, 3), required=True)
+        trial.add_argument("--parallel", type=int, choices=(1, 2), required=True)
     remainder = lanes.add_parser("split-packages", parents=[common],
                                  help="run all packages except the named delegated packages")
     remainder.add_argument("delegated", nargs="+", choices=SPLIT_PACKAGES)
