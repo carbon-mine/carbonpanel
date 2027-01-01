@@ -7,7 +7,10 @@ owners: [oss-runtime]
 code_refs:
   - .github/actionlint.yaml
   - .github/workflows/ci.yml
+  - .github/workflows/ci-runner-fallback.yml
   - .github/workflows/build-inputs.yml
+  - scripts/ci_runner_fallback.py
+  - scripts/test_ci_runner_fallback.py
   - scripts/workflow-contract.test.mjs
 sources:
   - title: Blacksmith runner tags
@@ -18,34 +21,31 @@ sources:
 
 # Decision
 
-- Route only performance-sensitive, unprivileged CI jobs to
-  `blacksmith-4vcpu-ubuntu-2404`:
-  - `.github/workflows/ci.yml`: `test-backend`, `test-race`, `test-frontend`,
-    `test-frontend-a11y`.
-  - `.github/workflows/build-inputs.yml`: `module-images`, `panel-image`.
-- Gate every migrated job with
+- Route only heavy, unprivileged CI jobs to `blacksmith-4vcpu-ubuntu-2404`:
+  `test-backend`, `test-race`, `test-frontend`, `test-frontend-a11y` in
+  `ci.yml`, and `module-images`, `panel-image` in `build-inputs.yml`.
+- Gate each with
   `runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}`.
-  - Unset or non-`true` `BLACKSMITH_ENABLED` fails closed to `ubuntu-24.04`.
-  - Workflow reruns (`github.run_attempt != '1'`) always route to `ubuntu-24.04`
-    because GitHub Actions has no native `runs-on` quota fallback.
-- Match the Ubuntu 24.04 base on both primary and fallback runners so
-  Playwright's Microsoft apt repository works consistently (`ubuntu-latest`
-  Ubuntu 26.04 returns HTTP 403).
+  Unset/non-`true` `BLACKSMITH_ENABLED` fails closed to `ubuntu-24.04`, and
+  reruns (`run_attempt != '1'`) always fall back (`continue-on-error` cannot
+  catch pre-start billing rejections).
+- `ci-runner-fallback.yml` (`workflow_run`, active once on `main`) runs on
+  `ubuntu-latest` after attempt 1 fails, calls `scripts/ci_runner_fallback.py`,
+  and calls `rerun-failed-jobs` only when a job failed before start
+  (`runner_id` 0/null, empty `steps`) with a `blacksmith-*` label or spend-limit
+  annotation. Attempt 2 routes those failed jobs to `ubuntu-24.04`.
+- Match Ubuntu 24.04 across primary and fallback runners for Playwright's
+  Microsoft apt repo (`ubuntu-latest` Ubuntu 26.04 returns HTTP 403).
 - Gate `useblacksmith/checkout` and `useblacksmith/setup-docker-builder` on
-  `startsWith(runner.name, 'blacksmith-')` with mutually exclusive
-  `actions/checkout` and `docker/setup-buildx-action` fallback steps so
-  GitHub-hosted runs do not execute third-party Blacksmith actions.
-- Keep linting, formatting, lightweight checks, documentation, scheduled jobs,
-  release automation, privileged publishing, and disposable-runner
-  qualification workflows (`panel-restore-qualification.yml`,
-  `server-archive-rehearsal.yml`, `node-vm-arm64-acceptance.yml`) on
-  GitHub-hosted runners.
+  `startsWith(runner.name, 'blacksmith-')` with `actions/checkout` and
+  `docker/setup-buildx-action` fallback steps.
+- Keep lint, lightweight checks, docs, scheduled, release, publishing, and
+  disposable-runner qualification workflows on GitHub-hosted runners.
 
 # Operations
 
-- Configure Blacksmith spend limits at `$0` with "Block new jobs" to prevent
-  overages, and enable Sticky Disk branch protection so pull requests hydrate
-  read-only caches.
+- Configure spend limits at `$0` ("Block new jobs") and Sticky Disk branch
+  protection so pull requests hydrate read-only caches.
 
 # Read next
 

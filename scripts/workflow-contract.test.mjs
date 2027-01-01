@@ -690,6 +690,17 @@ test('only selected performance-sensitive CI jobs route to Blacksmith with GitHu
 
   for (const name of workflowNames) {
     const source = read(name);
+    if (name === 'ci-runner-fallback.yml') {
+      assert.match(source, /runs-on: ubuntu-latest/);
+      assert.doesNotMatch(source, /blacksmith-4vcpu|useblacksmith\//i);
+      assert.match(source, /workflow_run:\n\s+workflows:\n\s+- Continuous Integration\n\s+- Developer and module build inputs\n\s+types:\n\s+- completed/);
+      assert.match(source, /permissions: \{\}/);
+      assert.match(source, /permissions:\n\s+contents: read\n\s+actions: write/);
+      assert.match(source, /github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1/);
+      assert.match(source, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
+      assert.match(source, /run: python3 scripts\/ci_runner_fallback\.py/);
+      continue;
+    }
     const allowed = expected.get(name);
     if (!allowed) {
       assert.doesNotMatch(source, /blacksmith/i, `${name}: unexpected Blacksmith reference`);
