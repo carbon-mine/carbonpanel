@@ -57,8 +57,10 @@ that alter data, deploy services or publish artifacts.
 
 The implementation packages are [ci](ci/), [website](website/),
 [releases](releases/), [mcp](mcp/), [node](node/) and [demo](demo/).
-Use `python3 -m scripts.<family>.<module>` for internal Python commands, not
-the nested file path. Use the supported flat launchers for file execution.
+Prefer `python3 -m scripts.<family>.<module>` for internal Python commands.
+Use a nested file path only when its workflow or runbook explicitly does so.
+For instance, use the flat launchers or dotted modules for the website builder
+and Arm64 acceptance driver; their nested files require package imports.
 Import implementations rather than the compatibility launchers. For example,
 use `from scripts.releases import release`. The [CI scope](ci/ci_scope.py),
 [module selector](ci/module_build_scope.py), [race driver](ci/race_ci.py) and
