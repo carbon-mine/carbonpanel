@@ -112,6 +112,8 @@ class RaceTimingTests(unittest.TestCase):
 
     def test_packages_failure_retains_partial_timings_and_unknowns(self):
         self.events(
+            {"Action": "build-output", "Output": "compiler diagnostic\n"},
+            {"Action": "output", "Package": "panel/a", "Output": "race diagnostic\n"},
             {"Action": "run", "Package": "panel/a", "Test": "TestInterrupted"},
             {"Action": "fail", "Package": "panel/a", "Test": "TestFail", "Elapsed": 1.5},
             {"Action": "fail", "Package": "panel/a"},
@@ -119,8 +121,11 @@ class RaceTimingTests(unittest.TestCase):
         self.process.wait.return_value = self.process.returncode = 2
         listing = "panel/a\npanel/services\npanel/services/sub\n"
         with patch.object(subprocess, "check_output", side_effect=[listing, "panel/services\n"]), \
+             patch("sys.stdout", new_callable=io.StringIO) as console, \
              self.assertRaises(subprocess.CalledProcessError) as failure:
             race_ci.run("packages", self.path)
+        self.assertEqual(console.getvalue(), "compiler diagnostic\nrace diagnostic\n")
+        self.assertNotIn("diagnostic", self.path.read_text(encoding="utf-8"))
         self.assertEqual(failure.exception.returncode, 2)
         self.assertEqual(failure.exception.cmd, ["go", "test", "-json", *race_ci.TEST_FLAGS,
                                                 "panel/a", "panel/services/sub"])

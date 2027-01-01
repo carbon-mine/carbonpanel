@@ -61,10 +61,19 @@ def observe(command, report, packages, *, cwd=None, selected=()):
         package: {**pending(), "tests": {name: pending() for name in selected}}
         for package in packages
     }
-    with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
+    # JSON mode implies verbose output. Replay diagnostics on failure, like
+    # ordinary go test, without retaining raw logs in the timing artifact.
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as diagnostics, \
+         subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
         for line in process.stdout:
-            record_event(results, json.loads(line))
+            event = json.loads(line)
+            if event.get("Action") in ("output", "build-output"):
+                diagnostics.write(event.get("Output", ""))
+            record_event(results, event)
         if process.wait():
+            diagnostics.seek(0)
+            for line in diagnostics:
+                print(line, end="")
             raise subprocess.CalledProcessError(process.returncode, command)
     if selected:
         tests = results[packages[0]]["tests"]
