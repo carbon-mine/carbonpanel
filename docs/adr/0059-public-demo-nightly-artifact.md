@@ -35,7 +35,9 @@ evidence that a demo build is currently promotable.
 3. The build stamps `demo.json` (profile, source revision, version) and
    `demo-manifest.json` (gate schema, source commit, build profile and asset
    digest). Packaging verifies both against the pinned source and recomputes the
-   gate digest over sorted `path NUL bytes NUL` records. The publication manifest
+   [v2 gate digest](../../scripts/demo-gate/artifact.mjs) over the schema line
+   followed by path-sorted JSON lines of `[path, byte length, SHA-256 hex]`,
+   excluding both manifests. The publication manifest
    is immutable with respect to compiled bytes: its `asset_sha256` covers a
    path-sorted list of every file except the manifest, including each file hash
    and size. A deterministic ZIP sidecar pins the archive, manifest and artifact
