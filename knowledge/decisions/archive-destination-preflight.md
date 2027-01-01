@@ -11,7 +11,7 @@ code_refs:
   - web/src/routes/servers/new/+page.svelte
 sources:
   - title: Server portability archive format
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
 ---
 
 # Decision

@@ -500,7 +500,7 @@ rather than reinvent.
 - `(cd web && bun install --frozen-lockfile && bun run check && bun run test)`
 - `python -m unittest scripts.test_design_system_page` (and `scripts.test_landing_page` after the
   fragment rebuild)
-- [Build and preview the combined site](../website-publishing.md#build-and-verify) after any
+- [Build and preview the combined site](../deployment/website-publishing.md#build-and-verify) after any
   fragment/token change; check that the homepage renders the updated fragments with the
   `:host`-rewritten tokens
 - `bash scripts/web-build.sh` for the production frontend build

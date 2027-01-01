@@ -48,4 +48,4 @@ the fixture before native unprivileged import. Record the guest configuration,
 UID/GID mapping, cgroup limits and effective confinement, then verify both
 packaged executables and persistence across two boots. Record enrollment and a
 workload on the private nested daemon as separate observations after checking
-the runtime prerequisites. [Mode documentation](../../../docs/node-lxc-mode.md#disposable-proxmox-qualification)
+the runtime prerequisites. [Mode documentation](../../../docs/deployment/node-lxc-mode.md#disposable-proxmox-qualification)

@@ -9,7 +9,7 @@ code_refs:
   - .github/workflows/qualify-panel-systemd.yml
 sources:
   - title: Release bundle operator instructions
-    resource: ../../docs/release-bundle.md
+    resource: ../../docs/releases/release-bundle.md
 ---
 
 Dispatch **Qualify packaged Panel under systemd** with the Carbon Panel Release

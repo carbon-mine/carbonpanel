@@ -12,7 +12,7 @@ code_refs:
   - web/src/routes/servers/new/+page.svelte
 sources:
   - title: Feature completeness matrix
-    resource: ../../docs/plans/oss-feature-completeness-matrix.md
+    resource: ../../docs/testing/oss-feature-completeness-matrix.md
 ---
 
 # Decision

@@ -11,7 +11,7 @@ code_refs:
   - scripts/qualify-archive-ui-hosted.mjs
 sources:
   - title: Server portability archive format
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
 ---
 
 Run the `Server archive acceptance rehearsal` workflow at the exact candidate

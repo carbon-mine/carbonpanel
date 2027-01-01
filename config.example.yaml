@@ -46,7 +46,7 @@ database:
   # Restore: stop the panel, then run
   #   carbon-panel -config config.yaml -restore-panel-backup <snapshot-file>
   # The restore verifies the snapshot and purges stale WAL sidecars; the previous
-  # database is kept as <db>.pre-restore. See docs/runbook-panel-db-restore.md.
+  # database is kept as <db>.pre-restore. See docs/operations/runbook-panel-db-restore.md.
   # There is no automatic restore. This is not Litestream.
   panel_backup: daily
   panel_backup_keep: 7

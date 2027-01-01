@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 
 from scripts import check_acceptance_matrix as freshness
 
-MATRIX = ROOT / "docs" / "plans" / "oss-406-acceptance-matrix.md"
+MATRIX = Path("docs") / "testing" / "oss-406-acceptance-matrix.md"
 SCRIPT = Path(__file__).with_name("check_acceptance_matrix.py")
 
 
@@ -24,7 +24,7 @@ def write_fixture(root, rows, backlog=""):
     (root / "scripts").mkdir(parents=True)
     (root / "scripts" / "present.py").write_text("first\nsecond\n", encoding="utf-8")
     (root / "BUDGET.md").write_text("budget\n", encoding="utf-8")
-    matrix = root / "docs" / "plans" / "oss-406-acceptance-matrix.md"
+    matrix = root / MATRIX
     matrix.parent.mkdir(parents=True)
     matrix.write_text(
         "# Fixture matrix\n\n"
@@ -60,6 +60,16 @@ class LiveMatrixTests(unittest.TestCase):
 
 
 class FixtureTests(unittest.TestCase):
+    def test_default_matrix_missing_then_restored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checked, problems = freshness.lint(root)
+            self.assertEqual(checked, 0)
+            self.assertEqual(problems, [f"{MATRIX}: matrix file not found"])
+
+            write_fixture(root, "| 1 | Fixture | `scripts/present.py` | none | Partial |")
+            self.assertEqual(freshness.lint(root), (1, []))
+
     def test_missing_path_fails_with_actionable_message(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

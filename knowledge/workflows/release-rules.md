@@ -20,7 +20,7 @@ sources:
   Git tag, displayed SemVer, immutable image tag and archive filename are
   separate fields; product tags are never parsed as Go versions. Plain `v*` and
   `mod-*` tags stay in their historical domains. The 84-tag classification with
-  domain and provenance is in `docs/release-history.md` and
+  domain and provenance is in `docs/releases/release-history.md` and
   `docs/release-history.json`; `v1.0.40` is the only verified historical stable
   and the current 1.0 rollback line (not a permanent ban on 1.0.x maintenance).
   The planned `carbonpanel-v1.0.40` alias is historical-only and refused as a

@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [website/src/pages/roadmap, website/marketing-public/roadmap, packaging/website/roadmap-worker]
 sources:
   - title: Public roadmap publishing and operation
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 
 The normal Pages build validates approved roadmap copy. The dedicated Worker

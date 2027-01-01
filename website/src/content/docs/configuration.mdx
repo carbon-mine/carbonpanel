@@ -60,7 +60,7 @@ Add the override to your existing list of environment values. In bridge mode, al
 | Setting | When to change it |
 | --- | --- |
 | `server.trust_proxy`, `server.allowed_origins`, `server.require_ws_origin` | Trust forwarded host headers only behind a reverse proxy you control. Add explicit browser origins when needed. Keep the Origin header optional for CLI and native clients. |
-| `database.panel_backup` | The daily job writes a checked, crash-consistent SQLite snapshot under `storage.data_dir/backups`. Use `off` to disable it. Follow the [database restore runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/runbook-panel-db-restore.md) to restore a snapshot with the panel stopped. |
+| `database.panel_backup` | The daily job writes a checked, crash-consistent SQLite snapshot under `storage.data_dir/backups`. Use `off` to disable it. Follow the [database restore runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/operations/runbook-panel-db-restore.md) to restore a snapshot with the panel stopped. |
 | `docker.sync_interval`, `docker.labels` | The state-sync interval is in seconds. Supply labels as a key-value map in YAML or a JSON object in the environment variable. |
 | `docker.reconcile_purge_orphans`, `docker.require_pinned_digests` | Enable orphan removal only if you want this installation to delete its untracked containers at startup. Enable digest enforcement if every Minecraft image should be pinned. |
 | `storage.container_writable_mb`, `storage.world_quota_mb` | The first limits the writable container layer. The second blocks server start or creation at the measured world size threshold. Values are in MiB. Set either value to `0` to disable its limit. World files remain on their bind mount. |

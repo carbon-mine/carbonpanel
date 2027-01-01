@@ -4,7 +4,7 @@ title: "Unprivileged LXC node artifact lane — Qualification and boot evidence"
 description: "Fail-closed boot qualification and runtime evidence boundaries for the LXC artifact lane."
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-lxc, packaging/node-lxc/node_lxc_artifact.py, packaging/node-lxc/qualification/QUALIFICATION.md, packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, packaging/node-lxc/tests/test_node_lxc.py, docs/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
+code_refs: [packaging/node-lxc, packaging/node-lxc/node_lxc_artifact.py, packaging/node-lxc/qualification/QUALIFICATION.md, packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, packaging/node-lxc/tests/test_node_lxc.py, docs/deployment/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
 sources:
   - title: Parent concept
     resource: node-lxc-artifact.md
@@ -20,4 +20,4 @@ sources:
 - Live qualification requires a separately authorized disposable Proxmox
   fixture and observed unprivileged import, boot and reboot, effective
   confinement, shared enrollment and nested runtime evidence. See
-  [Disposable Proxmox qualification](../../docs/node-lxc-mode.md#disposable-proxmox-qualification).
+  [Disposable Proxmox qualification](../../docs/deployment/node-lxc-mode.md#disposable-proxmox-qualification).

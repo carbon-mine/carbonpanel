@@ -137,10 +137,10 @@ conflicts on every append.
 
 ## Retrieval smoke test
 
-`knowledge/queries.yaml` fixes ten questions and their expected concept. The
-linter scores each question against IDs, titles, descriptions and bodies and
-fails if the expected concept is not in the top three. Add a query when a new
-subsystem becomes load-bearing.
+`knowledge/queries.yaml` pairs each question with its expected concept. The
+linter scores IDs, titles, descriptions, bodies and `code_refs` and fails if the
+expected concept is not in the top three. Add a query when a new subsystem
+becomes load-bearing.
 
 ## MCP protocol smoke test
 
@@ -183,7 +183,7 @@ user configuration with an absolute path.
 
 `node scripts/mcp-smoke.mjs` proves read, write, edit, commit, merge and
 conflict resolution against the pinned servers over real stdio in disposable
-temporary directories. [The capability matrix](../docs/knowledge-mcp-capability-matrix.md)
+temporary directories. [The capability matrix](../docs/development/knowledge-mcp-capability-matrix.md)
 records the exact tool calls and the remaining external step: Zed's CLI has no
 headless MCP mode, so "works in Zed" still requires interactive verification
 with the project context servers trusted. Do not substitute the stdio proof

@@ -11,7 +11,7 @@ sources:
   - title: Channel promotion decision
     resource: ../../docs/adr/0052-channel-promotion-gates.md
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
 ---
 
 # Decision

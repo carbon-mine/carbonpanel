@@ -11,9 +11,9 @@ sources:
   - title: Console restore and delete confirmation prompts (source assertions)
     resource: ../../web/src/lib/utils/a11y-audit.test.ts
   - title: Panel database restore runbook
-    resource: ../../docs/runbook-panel-db-restore.md
+    resource: ../../docs/operations/runbook-panel-db-restore.md
   - title: Deployment modes
-    resource: ../../docs/deployment-modes.md
+    resource: ../../docs/deployment/deployment-modes.md
 verified: { by: agent:opencode-world-library, at: 2026-11-18 }
 review_after: 2027-01-23
 ---

@@ -30,7 +30,7 @@ copies before promoting them; a failed rollback or interruption retains recovery
 blocks a fresh apply and never lets publication overwrite its own manifest. Only a
 successful rollback or finalized publication cleans that directory; staging and
 direct commit also refuse targets inside it, including case and separator
-aliases. See [storage recovery](../../docs/storage-streaming.md).
+aliases. See [storage recovery](../../docs/operations/storage-streaming.md).
 
 Publishing a due batch is journaled and first takes the server's exclusive data-path publication claim.
 A next-restart commit from start, restart or scheduled restart/deep-sleep holds that claim for its whole

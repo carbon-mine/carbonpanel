@@ -19,7 +19,7 @@ cluster.
 - Proto lint: `make proto-lint`.
 - Merge gate checks that run locally, in one command: `make verify-fast`, or
   `make verify` with the tests. See
-  [checking a change locally](docs/development.md#checking-a-change-locally).
+  [checking a change locally](docs/development/README.md#checking-a-change-locally).
 
 Run the narrowest relevant checks while iterating, then run the checks for every
 affected surface before merging. Add regression coverage for fixed bugs at the
@@ -31,7 +31,7 @@ promised rendered output, and require applicable checks to pass on that head.
 Record head, commands, results and receipt in the PR. Name fixture-only limits
 plainly; isolate unrelated failures. Claim live acceptance only from the
 intended channel, and move Jira to Done after that evidence exists. See
-[Merging to main](docs/development.md#merging-to-main) for the merge queue.
+[Merging to main](docs/development/README.md#merging-to-main) for the merge queue.
 
 **Review.** Before asking for a merge, answer the questions in
 [REVIEW.md](REVIEW.md) and the area file it names for your paths, and have a

@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/operation, internal/activity, internal/db, internal/rpc/services/operation.go, internal/rpc/services/activity.go, internal/rpc/services/support.go, internal/rpc/services/server.go, web/src/lib/components/server-operations.svelte, web/src/lib/components/server-activity.svelte]
 sources:
   - title: Server operations runbook
-    resource: ../../docs/runbook-server-operations.md
+    resource: ../../docs/operations/runbook-server-operations.md
 ---
 
 # Parts

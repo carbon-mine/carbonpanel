@@ -225,7 +225,7 @@ attribution or licence text. These are not Carbon Panel brand marks.
   from the repository root. Inspect the embedded build, login,
   initial-setup state, shell on desktop/mobile, favicon and offline rendering.
   Use synthetic/non-sensitive test data.
-- **Docs:** [build and verify the combined site](../website-publishing.md#build-and-verify);
+- **Docs:** [build and verify the combined site](../deployment/website-publishing.md#build-and-verify);
   inspect splash and favicon in both themes and verify links and image paths.
 - **Repository:** re-run the focused old-brand inventory, inspect referenced
   raster images, check SVG/PNG dimensions and transparency, and check that

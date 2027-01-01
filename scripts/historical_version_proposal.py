@@ -73,7 +73,7 @@ ROLLBACK_REFERENCE_FILES = (
     ".github/workflows/upgrade-rehearsal.yml",
     ".github/workflows/qualify-panel-systemd.yml",
     ".github/workflows/cd.yml",
-    "docs/releases.md",
+    "docs/releases/README.md",
     CONTRACT_PATH,
     INDEX_PATH,
     CT_MANIFEST_PATH,

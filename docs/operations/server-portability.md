@@ -223,7 +223,7 @@ editor limit. The runner checks entry types and sizes through mount metadata and
 leaves file ownership and contents alone. The UI job verifies both imports
 stopped with their saved bytes on the engine and leaves boot/join continuity to
 the RPC job; it does not start them. See
-[ADR 0057](adr/0057-disposable-server-archive-acceptance.md).
+[ADR 0057](../adr/0057-disposable-server-archive-acceptance.md).
 
 The browser driver records the exact head, browser binary, phase plan, download
 hashes and preflight status, rendered preview facts and screenshots at

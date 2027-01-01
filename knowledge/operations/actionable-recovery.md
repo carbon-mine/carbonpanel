@@ -9,10 +9,10 @@ code_refs:
   - internal/rpc/services/support.go
   - internal/health
   - internal/operation
-  - docs/runbook-server-operations.md
+  - docs/operations/runbook-server-operations.md
 sources:
   - title: Server operations runbook
-    resource: ../../docs/runbook-server-operations.md
+    resource: ../../docs/operations/runbook-server-operations.md
   - title: Troubleshooting
     resource: ../../website/src/content/docs/troubleshooting.md
   - title: Docker failure semantics

@@ -15,7 +15,7 @@ code_refs:
   - web/src/routes/servers
 sources:
   - title: Server portability
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
   - title: Archive destination preflight decision
     resource: ../decisions/archive-destination-preflight.md
 ---

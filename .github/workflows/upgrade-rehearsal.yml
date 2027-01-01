@@ -28,8 +28,8 @@ on:
       - 'internal/config/**'
       - 'cmd/carbon-panel/**'
       - 'config.example.yaml'
-      - 'docs/releases.md'
-      - 'docs/release-history.md'
+      - 'docs/releases/README.md'
+      - 'docs/releases/release-history.md'
       - 'go.mod'
       - 'go.sum'
   workflow_dispatch:

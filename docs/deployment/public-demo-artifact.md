@@ -7,7 +7,7 @@ write a registry alias, create a GitHub release, use a deployment credential, or
 assume a DNS name or public path.
 
 The decision and its consequences are in
-[ADR 0059](adr/0059-public-demo-nightly-artifact.md). The distribution profile is
+[ADR 0059](../adr/0059-public-demo-nightly-artifact.md). The distribution profile is
 named `public-demo`; the foundation selects it at compile time with
 `CARBONPANEL_BUILD_PROFILE=demo` through `scripts/web-demo-build.sh`.
 

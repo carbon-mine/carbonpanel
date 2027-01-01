@@ -30,6 +30,8 @@
   expect: architecture/module-system
 - query: Are privileged host-extension module templates auto-enabled?
   expect: architecture/module-system
+- query: Where are operations runbooks, acceptance matrices and publication data kept?
+  expect: repo-map
 - query: Where are backup and restore procedures described?
   expect: operations/backup-restore
 - query: Why does deep sleep still use the local Docker client?

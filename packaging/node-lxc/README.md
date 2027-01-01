@@ -21,7 +21,7 @@ An unprivileged LXC guest shares the host kernel with every other container
 and needs nested user namespaces, cgroup-v2 delegation and `/dev` nesting for a
 rootless captive Docker daemon. That is a materially different isolation and
 host-prerequisite story from the dedicated VM lane, so the mode is documented
-separately in [docs/node-lxc-mode.md](../../docs/node-lxc-mode.md). The
+separately in [docs/deployment/node-lxc-mode.md](../../docs/deployment/node-lxc-mode.md). The
 decision is recorded in
 [ADR 0036](../../docs/adr/0036-node-lxc-template.md).
 
@@ -88,7 +88,7 @@ Operators qualify runtime prerequisites, set up the private daemon and enroll
 using the existing managed node workflow after boot. The archive adds no
 enrollment credential, enabled service or nested Docker installation.
 ARM64 native templates and publication are outside this artifact path.
-[Managed node installer](../../docs/node-installer.md)
+[Managed node installer](../../docs/deployment/node-installer.md)
 
 ## Verification gates
 

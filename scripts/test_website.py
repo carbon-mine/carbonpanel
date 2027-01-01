@@ -77,7 +77,10 @@ class WebsiteTests(unittest.TestCase):
             docs_backports.apply(vc.ROOT, snapshot, {"channel": "stable", "tag": stable_tag})
             self.assertIn("image: carbonmine/carbon-panel:2.2.1", compose.read_text(encoding="utf-8"))
             guide = snapshot / docs_backports.CONTENT / "getting-started/docker-compose.mdx"
-            self.assertIn("## Choose a network mode", guide.read_text(encoding="utf-8"))
+            text = guide.read_text(encoding="utf-8")
+            self.assertIn("## Choose a network mode", text)
+            self.assertIn(f"/blob/{stable_commit}/docs/releases.md#container-channels",
+                          scoped_links(text, "/docs/", stable_commit))
             self.assertEqual(api.read_bytes(), original_api)
             presentation = changelog_page.presentation_fingerprint()["inputs"]
             self.assertIn("docker-compose.yml", presentation["stable_docs_backports"][stable_tag])
@@ -708,7 +711,8 @@ class ChannelChangelogTests(unittest.TestCase):
         stable = index["versions"][0]
         stable["tag"], stable["display"] = "carbonpanel-v2.0.1", "2.0.1"
         page = changelog_page.render(index, stable, self.declaration, self.notes)
-        self.assertIn("upgrade-notes-from-v1040", page)
+        self.assertIn("Tag-specific upgrade notes: [upgrade-notes-from-v1040]"
+                      f"({index['repository']}/blob/carbonpanel-v2.0.1/docs/releases.md#upgrade-notes-from-v1040)", page)
         self.assertIn("/releases/tag/carbonpanel-v2.0.1", page)
         self.assertIn("## Downloads", page)
         self.assertIn("atharvnaphade/carbonpanel:2.0.1", page)
@@ -844,7 +848,7 @@ class ChannelChangelogTests(unittest.TestCase):
         self.assertIn("python3 scripts/changelog_browser_check.py", docs_ci)
         self.assertIn("bunx playwright install --with-deps chromium", docs_ci)
         self.assertIn("scripts/manual-review/e2e/changelog-switcher-dom.mjs", docs_ci)
-        published = (root / "docs/website-publishing.md").read_text(encoding="utf-8")
+        published = (root / "docs/deployment/website-publishing.md").read_text(encoding="utf-8")
         self.assertIn("python3 scripts/changelog_browser_check.py", published)
 
     def test_builder_generates_and_excludes_changelog_from_rebasing(self):

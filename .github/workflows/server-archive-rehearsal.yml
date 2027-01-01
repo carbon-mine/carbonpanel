@@ -68,7 +68,7 @@ on:
       - 'config.example.yaml'
       - 'go.mod'
       - 'go.sum'
-      - 'docs/server-portability.md'
+      - 'docs/operations/server-portability.md'
       - 'docs/adr/0057-disposable-server-archive-acceptance.md'
       - 'knowledge/testing/server-archive-rehearsal.md'
 

@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/worldterrain, internal/worldlib/chunk_surface.go, internal/worldlib/nbt.go, internal/worldview/native_map.go]
 sources:
   - title: Terrain formats, limits and verification
-    resource: ../../docs/world-terrain.md
+    resource: ../../docs/operations/world-terrain.md
   - title: World View behavior
     resource: ../architecture/world-viewing.md
   - title: Native Java renderer

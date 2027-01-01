@@ -18,7 +18,7 @@ sources:
   overlapping edits. Lifecycle operations record it and the accepted daemon ID.
 - The first successful observation pins the daemon ID across host and TLS edits.
   A mismatch drops the client. Cold pinned remote clients check identity under the
-  caller's context before network setup or use. See [operator recovery](../../docs/deployment-modes.md#legacy-remote-docker-daemon-identity).
+  caller's context before network setup or use. See [operator recovery](../../docs/deployment/deployment-modes.md#legacy-remote-docker-daemon-identity).
 - `ReplaceNodeDaemon` requires scoped node update permission. Only a disabled,
   unused legacy remote TCP node may accept a different empty engine after Info rechecks both IDs and the node version.
   The pin, generation and actor audit commit together before client eviction.

@@ -13,7 +13,7 @@ sources:
   - title: GitHub REST API for repository rulesets
     resource: https://docs.github.com/en/rest/repos/rules
   - title: Ruleset files in the development guide
-    resource: ../../docs/development.md
+    resource: ../../docs/development/README.md
 ---
 
 # Decision

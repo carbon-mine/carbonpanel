@@ -11,7 +11,7 @@ sources:
   - title: Parent concept
     resource: channel-promotion-recovery.md
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
 ---
 
 # Decision

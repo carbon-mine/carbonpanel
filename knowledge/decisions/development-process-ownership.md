@@ -11,7 +11,7 @@ code_refs:
   - scripts/testdata/dev-process
 sources:
   - title: Development commands
-    resource: ../../docs/development.md
+    resource: ../../docs/development/README.md
 ---
 
 # Choice

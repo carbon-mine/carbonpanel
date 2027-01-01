@@ -9,7 +9,7 @@ code_refs:
   - scripts/test-update-carbonpaneldev.ps1
 sources:
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
   - title: Bounded trusted-main nightly publication
     resource: ../../docs/adr/0041-bounded-trusted-main-nightly.md
 ---

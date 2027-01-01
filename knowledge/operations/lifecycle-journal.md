@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/operation, internal/activity, internal/db/server_operation.go, cmd/carbon-panel/operations.go, internal/db/portlease.go, internal/rpc/services/support.go]
 sources:
   - title: Server operation runbook
-    resource: ../../docs/runbook-server-operations.md
+    resource: ../../docs/operations/runbook-server-operations.md
 ---
 
 # Parts

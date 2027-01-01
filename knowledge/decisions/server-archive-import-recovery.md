@@ -10,7 +10,7 @@ code_refs:
   - internal/rpc/services/server.go
 sources:
   - title: Server portability archive format
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
   - title: Server portability archive
     resource: ../architecture/server-portability.md
 ---

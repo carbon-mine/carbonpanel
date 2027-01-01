@@ -15,7 +15,7 @@ on:
       - 'web/src/routes/servers/**'
       - 'web/src/routes/modpacks/studio/**'
       - 'docs/website-source.json'
-      - 'docs/website-publishing.md'
+      - 'docs/deployment/website-publishing.md'
       - 'packaging/website/**'
       - 'docs/maintained-guides.json'
       - 'docs/changelog-source.json'

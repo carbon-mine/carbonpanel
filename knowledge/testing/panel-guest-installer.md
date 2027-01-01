@@ -9,7 +9,7 @@ sources:
   - title: Proxmox existing-guest installer and update instructions
     resource: ../../website/src/content/docs/getting-started/proxmox.mdx
   - title: Controller database snapshot and rollback runbook
-    resource: ../../docs/runbook-panel-db-restore.md
+    resource: ../../docs/operations/runbook-panel-db-restore.md
 ---
 
 Run the installer from the exact candidate checkout with immutable image

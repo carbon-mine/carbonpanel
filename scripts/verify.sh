@@ -8,7 +8,7 @@
 # Runs the Merge Queue Gate checks that work on a contributor's machine. Every
 # step runs even after one fails; a failed step prints its name and its output.
 # Keep this compatible with Bash 3.2 (macOS) and Git Bash (Windows).
-# Usage: scripts/verify.sh [fast|full]. See docs/development.md.
+# Usage: scripts/verify.sh [fast|full]. See docs/development/README.md.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2

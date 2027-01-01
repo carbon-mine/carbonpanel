@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [.github/workflows/dockerhub-description.yml, .github/workflows/cd.yml, .github/workflows/release.yml, docs/dockerhub-description.json, docs/version-index.json, scripts/dockerhub_description.py, scripts/test_dockerhub_description.py, scripts/test_dockerhub_publication_guard.py]
 sources:
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
 ---
 
 `.github/workflows/dockerhub-description.yml` owns the Docker Hub

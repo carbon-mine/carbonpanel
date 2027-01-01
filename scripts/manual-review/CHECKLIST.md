@@ -50,7 +50,7 @@ _Section E was removed 2026-12-10. It listed five historical reports (MINE-294 t
 | # | Steps | Expected |
 | --- | --- | --- |
 | F1 | Open Changelog and compare with `CHANGELOG.md` | Content matches; links resolve |
-| F2 | Skim `docs/plans/oss-live-acceptance-matrix.md` | Status claims match what you just observed |
+| F2 | Skim `docs/testing/oss-live-acceptance-matrix.md` | Status claims match what you just observed |
 
 ## G. Windows firewall (outside the harness)
 

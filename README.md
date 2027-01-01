@@ -204,7 +204,7 @@ and [database snapshots, upgrades and rollback](https://carbonpanel.dev/docs/get
 Other install paths include [prebuilt binaries](https://carbonpanel.dev/docs/getting-started/prebuilt-binaries/),
 [Proxmox](https://carbonpanel.dev/docs/getting-started/proxmox/), and
 [building from source](https://carbonpanel.dev/docs/getting-started/build-from-source/).
-See [release downloads](docs/releases.md) for release tags and checksums.
+See [release downloads](docs/releases/README.md) for release tags and checksums.
 
 ## AI assistant integration (MCP)
 
@@ -271,9 +271,9 @@ official Carbon Panel MCP image.
 | Check what the docs describe | [Documentation version](https://carbonpanel.dev/docs/versions/)                                                  |
 
 Operator references in this repository include
-[server operations](docs/runbook-server-operations.md),
-[idle-mode setup](docs/runbook-sleep-baseline.md), and
-[panel database recovery](docs/runbook-panel-db-restore.md).
+[server operations](docs/operations/runbook-server-operations.md),
+[idle-mode setup](docs/operations/runbook-sleep-baseline.md), and
+[panel database recovery](docs/operations/runbook-panel-db-restore.md).
 
 For help or a bug report, include the application commit/version, relevant
 configuration and redacted logs in an
@@ -308,7 +308,7 @@ The development frontend runs at <http://localhost:5174> and proxies API/RPC
 requests to the backend at <http://localhost:8080>.
 The default development profile binds to loopback. Use `bun run dev --lan` for
 intentional LAN exposure, and Ctrl+C to stop only that session's process trees.
-See [development commands](docs/development.md) for tool selection and shutdown.
+See [development commands](docs/development/README.md) for tool selection and shutdown.
 
 </details>
 

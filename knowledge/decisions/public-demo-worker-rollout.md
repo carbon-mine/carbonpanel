@@ -7,9 +7,9 @@ owners: [oss-runtime]
 code_refs: [.github/workflows/public-demo-checkpoint-recovery.yml, scripts/public_demo_checkpoint_recovery.py, .github/workflows/public-demo-worker-rollout.yml, .github/workflows/public-demo-serialized-activation.yml, scripts/public_demo_requalification.py, scripts/public_demo_worker_rollout.py, scripts/public_demo_activation_intent.py, scripts/public_demo_pending_checkpoint.py, scripts/test_public_demo_worker_rollout.py, scripts/test_public_demo_activation_intent.py]
 sources:
   - title: Interrupted activation recovery
-    resource: ../../docs/public-demo-activation-recovery.md
+    resource: ../../docs/deployment/public-demo-activation-recovery.md
   - title: Public demo artifact and rollout
-    resource: ../../docs/public-demo-artifact.md
+    resource: ../../docs/deployment/public-demo-artifact.md
   - title: Public demo Nightly artifact ADR
     resource: ../../docs/adr/0059-public-demo-nightly-artifact.md
 ---

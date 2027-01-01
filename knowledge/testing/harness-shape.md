@@ -42,7 +42,7 @@ CI runs the suite, the race detector, and a Windows compile pass that builds
 every package without executing the Windows binaries.
 
 `internal/docscheck` is part of the suite. It resolves every code path cited by
-`docs/plans/oss-feature-completeness-matrix.md` and fails when a cited path no
+`docs/testing/oss-feature-completeness-matrix.md` and fails when a cited path no
 longer exists, when a feature id repeats, or when a row's status is not one the
 legend defines. It also requires DESIGN.md §4.5 to cite the five architecture
 seam packages (`locator.go`, `transition.go`, `idle.go`, `plan.go`,

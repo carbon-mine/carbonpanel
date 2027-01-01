@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [scripts/dockerhub_tag_cleanup.py, scripts/test_dockerhub_tag_cleanup.py]
 sources:
   - title: Container channels
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
   - title: Parent concept
     resource: release.md
 ---
@@ -38,7 +38,7 @@ sources:
 - A release note must describe shipped behavior, not planned behavior.
 - Buf CLI 1.50.0 is the default in Make, container and publication workflows;
   generator plugin versions are pinned separately in `buf.gen.yaml`. The
-  [development guide](../../docs/development.md) describes explicit overrides
+  [development guide](../../docs/development/README.md) describes explicit overrides
   and the staged generation check.
 - `toolchain-versions.json` records tested Go, Bun and Buf defaults. Update its
   checked consumers together and run the policy gate, staged generation check
@@ -50,7 +50,7 @@ sources:
   shared with any preserved tag: blocked-by-digest-share exits non-zero.
 - Stable promotion moves `stable` and `latest` together. Prereleases keep their
   exact version. Qualified main CD stages by digest and moves `nightly`.
-  The [release guide](../../docs/releases.md#container-channels) defines the tags.
+  The [release guide](../../docs/releases/README.md#container-channels) defines the tags.
 - CD serialization belongs to its gated publishing job, never the outer workflow.
   Skipped PR and failed-CI events must not cancel an active publish. Image commit
   tags and revision labels identify the tested checkout, not a later branch tip.

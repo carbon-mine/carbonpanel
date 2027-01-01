@@ -31,13 +31,12 @@ def registry_writes(command):
 
 
 def patch_gh_release_view():
-    """Let `gh release view` report an existing draft without breaking
-    subprocess.check_output (which internally calls subprocess.run)."""
+    """Simulate an absent draft without calling gh or interfering with Git."""
     original = release.subprocess.run
 
     def fake(*args, **kwargs):
-        if args and args[0] == "gh" and len(args) > 1 and args[1] == "release":
-            return type("Result", (), {"returncode": 0})()
+        if args and args[0][:3] == ["gh", "release", "view"]:
+            return subprocess.CompletedProcess(args[0], 1)
         return original(*args, **kwargs)
 
     return patch.object(release.subprocess, "run", side_effect=fake)
@@ -788,7 +787,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("name: Build and validate the combined website", landing)
         self.assertIn("name: Assemble and verify both architectures locally", 
                       (release.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
-        docs = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        docs = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("product merges stay held", docs)
 
     def test_pages_write_permissions_are_deploy_job_only(self):
@@ -807,7 +806,7 @@ class ReleaseTests(unittest.TestCase):
         landing = (release.ROOT / ".github/workflows/landing.yml").read_text(encoding="utf-8")
         self.assertIn("needs: [build, deploy]", landing)
         self.assertIn("needs.build.outputs.previous_deployment", landing)
-        docs = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        docs = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("IndexNow compares the previous deployed Pages commit", docs)
 
     def test_staged_tag_scope_is_documented_honestly(self):
@@ -815,7 +814,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("tags can point at old", source)
         self.assertIn("tags: ['carbonpanel-v*']", source)
         self.assertIn("never the dispatch revision input alone", source)
-        docs = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        docs = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("old commits", docs)
 
     def test_cd_edge_behavior_is_preserved(self):
@@ -831,7 +830,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release.DOCKER_HUB_IMAGE, "atharvnaphade/carbonpanel")
         self.assertEqual(release.github_image("v3.0.0", "AthNDev/CarbonPanel"),
                          "ghcr.io/athndev/carbonpanel:3.0.0")
-        docs = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        docs = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("atharvnaphade/carbonpanel", docs)
         self.assertIn("ghcr.io/athndev/carbonpanel", docs)
 
@@ -1513,7 +1512,7 @@ class ReleaseTests(unittest.TestCase):
                 triggers = doc.get("on") or doc.get(True)
                 self.assertNotIn("schedule", triggers)
         self.assertIn("NIGHTLY_SCHEDULE_PUBLISH",
-                      (release.ROOT / "docs/releases.md").read_text(encoding="utf-8"))
+                      (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8"))
 
     def test_edge_and_nightly_survive_both_publication_orders_on_sha_reuse(self):
         commit, digest = "c" * 40, "sha256:" + "d" * 64
@@ -1797,7 +1796,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("tags: ['v*']", source)
 
     def test_upgrade_notes_cover_all_three_breaking_changes(self):
-        for path in ("docs/releases.md", "docs/release-history.md"):
+        for path in ("docs/releases/README.md", "docs/releases/release-history.md"):
             doc = (release.ROOT / path).read_text(encoding="utf-8")
             with self.subTest(path=path):
                 self.assertIn("UPGRADE NOTES", doc)
@@ -1806,7 +1805,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertIn("trusted_proxy_cidrs", doc)
                 self.assertIn("admin", doc)
                 self.assertIn("2.0.0", doc)
-        self.assertIn("carbonpanel-v2.0.0", (release.ROOT / "docs/releases.md").read_text(encoding="utf-8"))
+        self.assertIn("carbonpanel-v2.0.0", (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8"))
 
 
     def test_publication_ref_gate_requires_trusted_main_ref_and_exact_ci(self):
@@ -1927,7 +1926,7 @@ class ReleaseTests(unittest.TestCase):
             output, _ = make_publish_fixture(directory, git_tag="carbonpanel-v1.0.1", semver="1.0.1")
             notes, generated = [], []
             with patch.object(release, "guard_publishing"), \
-                 patch.object(release, "run", return_value=""), \
+                 patch.object(release, "run", side_effect=["docs/releases.md\ndocs/release-history.md", "# Releases and versioning", ""]), \
                  patch_gh_release_view(), \
                  patch.object(release, "github", side_effect=publish_github_reply(
                      notes, generated, output=output,
@@ -1939,31 +1938,69 @@ class ReleaseTests(unittest.TestCase):
                      if call.args[:2] == ("release", "edit") and "--draft=false" in call.args]
             self.assertTrue(edits)
             self.assertIn("--latest=false", edits[-1].args)
+            self.assertIn("/blob/carbonpanel-v1.0.1/docs/releases.md)", notes[0])
 
     def test_first_major_release_notes_use_verified_previous_tag_and_migration_guide(self):
         with tempfile.TemporaryDirectory() as directory:
-            output, _ = make_publish_fixture(directory)
+            tag = "carbonpanel-v2.3.0"
+            output, _ = make_publish_fixture(directory, git_tag=tag, semver="2.3.0")
             notes, generated = [], []
+            paths = "docs/releases/README.md\ndocs/releases/release-history.md"
             with patch.object(release, "verify_live_stable"), \
                  patch.object(release, "guard_publishing"), \
-                 patch.object(release, "run", return_value=""), \
+                 patch.object(release, "run", side_effect=[paths, ""]) as git, \
                  patch_gh_release_view(), \
                  patch.object(release, "github", side_effect=publish_github_reply(
                      notes, generated, output=output, published=(("v1.0.40",),))) as github, \
                  redirect_stdout(io.StringIO()):
-                release.publish(argparse.Namespace(
-                    version="carbonpanel-v2.0.0", commit="a" * 40, output=str(output)))
+                release.publish(argparse.Namespace(version=tag, commit="a" * 40, output=str(output)))
             self.assertTrue(generated)
             self.assertTrue(any("previous_tag_name=v1.0.40" in arg for arg in generated[0]))
             self.assertTrue(notes)  # notes-file captured at draft creation
             body = notes[0]
-            for expected in ("docs/releases.md#upgrade-notes-from-v1040", "role_mapping",
+            for expected in (f"/blob/{tag}/docs/releases/README.md)",
+                             f"/blob/{tag}/docs/releases/README.md#upgrade-notes-from-v1040",
+                             f"/blob/{tag}/docs/releases/release-history.md#upgrade-notes--read-before-upgrading-from-v1040",
+                             "role_mapping",
                              "no implicit first-user admin", "trusted_proxy_cidrs",
                              "Backup/restore drill"):
                 self.assertIn(expected, body)
+            self.assertIn("a" * 40, git.call_args_list[0].args)
             edits = [call for call in github.call_args_list
                      if call.args[:2] == ("release", "edit") and "--draft=false" in call.args]
             self.assertIn("--latest=true", edits[-1].args)
+
+    def test_only_a_navigation_stub_can_accompany_current_release_guides(self):
+        current = ("docs/releases/README.md", "docs/releases/release-history.md")
+        paths = "\n".join((*current, "docs/releases.md"))
+        stub = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        with patch.object(release, "run", side_effect=[paths, stub]) as git:
+            self.assertEqual(release.release_doc_paths("a" * 40), current)
+            git.assert_any_call("git", "ls-tree", "-r", "--name-only", "a" * 40, "--",
+                                *current, "docs/releases.md", "docs/release-history.md")
+            git.assert_called_with("git", "show", "a" * 40 + ":docs/releases.md")
+        legacy = "docs/releases.md\ndocs/release-history.md"
+        for incomplete in (stub, "", "# Release guide moved"):
+            with self.subTest(guide=incomplete), patch.object(
+                    release, "run", side_effect=[legacy, incomplete]):
+                with self.assertRaisesRegex(ValueError, "release documentation"):
+                    release.release_doc_paths("a" * 40)
+        full = (release.ROOT / current[0]).read_text(encoding="utf-8")
+        for duplicate in (full, stub + full):
+            with patch.object(release, "run", side_effect=[paths, duplicate]):
+                with self.assertRaisesRegex(ValueError, "ambiguous"):
+                    release.release_doc_paths("a" * 40)
+
+    def test_incomplete_release_docs_refuse_before_creating_a_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output, _ = make_publish_fixture(directory)
+            with patch.object(release, "guard_publishing"), \
+                 patch.object(release, "run", return_value="docs/releases/README.md\ndocs/release-history.md"), \
+                 patch.object(release, "github", side_effect=AssertionError("unexpected GitHub call")) as github, \
+                 self.assertRaisesRegex(ValueError, "release documentation"):
+                release.publish(argparse.Namespace(
+                    version="carbonpanel-v2.0.0", commit="a" * 40, output=str(output)))
+            github.assert_not_called()
 
     def test_publish_requires_explicit_and_matching_manifest_identity_fields(self):
         cases = (
@@ -2055,7 +2092,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertRegex(source, r"(?m)^  cancel-in-progress: false$")
         self.assertNotIn("cancel-in-progress: true", source)
         self.assertRegex(source, r"(?m)^  queue: max$")
-        ops = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        ops = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("up to 100 waiting jobs or runs", ops)
         self.assertIn("Inspect the existing run before retrying", ops)
         # (d) no job-level group may release the lock between phases. All jobs,
@@ -3335,7 +3372,7 @@ class ChannelTransactionTests(unittest.TestCase):
     def test_no_mutable_nightly_state_is_committed_to_main(self):
         # The revision lives in the built marker and the receipt, not a tracked
         # main file; the transaction decision writes no repository path.
-        ops = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        ops = (release.ROOT / "docs/releases/README.md").read_text(encoding="utf-8")
         self.assertIn("Nightly revision belongs in the published", ops)
         with patch.object(release, "subprocess"), patch("builtins.open",
                                                         side_effect=AssertionError("file write")):

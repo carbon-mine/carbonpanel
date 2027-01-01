@@ -43,7 +43,7 @@ already had a hand-written guard against exactly this
   `EnsureDataRoot` creates a missing server directory using the same open
   storage root that passed the identity check. The operator places the
   marker on the verified export, as described in the
-  [server lifecycle runbook](../runbook-server-operations.md#verify-a-remote-shared-storage-mount).
+  [server lifecycle runbook](../operations/runbook-server-operations.md#verify-a-remote-shared-storage-mount).
 - `NodePath` provides the node-side view for the compute plane: Docker bind
   sources under a server data root map to the node-side storage root, so
   containers on that node bind its own layout.

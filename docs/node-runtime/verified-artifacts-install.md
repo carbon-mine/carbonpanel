@@ -3,7 +3,7 @@
 Managed-node artifacts use an independent version domain. The publication
 workflow is currently in rehearsal. Its builders produce plans or fixtures,
 and there are no qualified runtime downloads. The VM and unprivileged LXC
-paths are previews. The [portable Linux installer](../node-installer.md)
+paths are previews. The [portable Linux installer](../deployment/node-installer.md)
 describes the guest-side tooling and its verification status.
 
 ## Version and ownership
@@ -46,8 +46,8 @@ generates the integrity records and checks them before any write.
 | Mode | Status | Isolation |
 | --- | --- | --- |
 | [QCOW2 for Proxmox VE, KVM and libvirt](../../packaging/node-vm/README.md) | Preview | A dedicated VM has its own kernel, disk, network and node identity. |
-| [Unprivileged LXC for Proxmox VE](../node-lxc-mode.md) | Preview | The container shares the host kernel and requires verified nested-runtime capabilities. |
-| [Portable Linux installer](../node-installer.md) | Guest-side tooling for supported Linux guests, including when no qualified disk image is available | Inherits the isolation of the VM or host chosen by the operator. |
+| [Unprivileged LXC for Proxmox VE](../deployment/node-lxc-mode.md) | Preview | The container shares the host kernel and requires verified nested-runtime capabilities. |
+| [Portable Linux installer](../deployment/node-installer.md) | Guest-side tooling for supported Linux guests, including when no qualified disk image is available | Inherits the isolation of the VM or host chosen by the operator. |
 
 See the [format evidence table](home-hypervisor-formats.md) for direct disk
 images and per-hypervisor coverage.
