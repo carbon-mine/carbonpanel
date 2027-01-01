@@ -80,7 +80,7 @@ concurrency:
 jobs:
   plan:
     name: Validate release version and source
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     outputs:
       version: ${{ steps.plan.outputs.version }}
       internal_version: ${{ steps.plan.outputs.internal_version }}
@@ -97,12 +97,12 @@ jobs:
       publication_reason: ${{ steps.plan.outputs.publication_reason }}
       artifact_run: ${{ steps.stage_source.outputs.run || github.run_id }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ inputs.revision || github.ref }}
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         if: inputs.publish
         with:
           ref: ${{ github.sha }}
@@ -157,9 +157,9 @@ jobs:
     name: Build versioned UI and API schema
     needs: plan
     if: needs.plan.outputs.publish != 'true' || needs.plan.outputs.channel != 'stable'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
@@ -213,14 +213,15 @@ jobs:
     name: Verify native multi-platform source image build
     needs: plan
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
+      - uses: useblacksmith/build-push-action@v2 # v7.4.0
         with:
           context: .
           file: docker/Dockerfile.carbon-panel
@@ -230,7 +231,6 @@ jobs:
             APP_VERSION=${{ needs.plan.outputs.semver }}
             APP_COMMIT=${{ needs.plan.outputs.commit }}
             BUILD_DATE=${{ needs.plan.outputs.date }}
-          cache-from: type=gha,scope=source-image
 
   binaries:
     name: Release archive (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -239,11 +239,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {goos: linux, goarch: amd64, runner: ubuntu-24.04}
-          - {goos: linux, goarch: arm64, runner: ubuntu-24.04-arm}
-          - {goos: darwin, goarch: amd64, runner: macos-15-intel}
-          - {goos: darwin, goarch: arm64, runner: macos-15}
-          - {goos: windows, goarch: amd64, runner: windows-2025}
+          - {goos: linux, goarch: amd64, runner: blacksmith-4vcpu-ubuntu-2404}
+          - {goos: linux, goarch: arm64, runner: blacksmith-4vcpu-ubuntu-2404-arm}
+          - {goos: darwin, goarch: amd64, runner: blacksmith-6vcpu-macos-15}
+          - {goos: darwin, goarch: arm64, runner: blacksmith-6vcpu-macos-15}
+          - {goos: windows, goarch: amd64, runner: blacksmith-4vcpu-windows-2025}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -303,14 +303,14 @@ jobs:
   image:
     name: Stage verified downloads and OCI image inputs
     needs: [plan, frontend, binaries]
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: read
       actions: read
     outputs:
       distribution_digest: ${{ steps.distribution.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
@@ -328,9 +328,10 @@ jobs:
           RELEASE_VERSION: ${{ needs.plan.outputs.version }}
           RELEASE_COMMIT: ${{ needs.plan.outputs.commit }}
         run: python3 scripts/release.py collect --version "$RELEASE_VERSION" --commit "$RELEASE_COMMIT" --source dist/downloads --output dist/release
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
       - name: Assemble and verify both architectures locally (no registry write)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: useblacksmith/build-push-action@v2 # v7.4.0
         with:
           context: dist/image
           file: docker/Dockerfile.release
@@ -347,7 +348,6 @@ jobs:
             org.opencontainers.image.licenses=MPL-2.0
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: APP_VERSION=${{ needs.plan.outputs.semver }}
-          cache-from: type=gha,scope=release-image
       - name: Verify the exact local OCI candidate (build evidence only)
         id: local_oci
         env:
@@ -408,14 +408,14 @@ jobs:
     name: Render the staged Stable release and qualify both channels
     needs: [plan, image]
     if: needs.plan.outputs.publish != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: read
     env:
       CARBONPANEL_STABLE_REVISION: ${{ needs.plan.outputs.commit }}
       CARBONPANEL_STABLE_DIGEST: ${{ needs.image.outputs.distribution_digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -476,7 +476,7 @@ jobs:
       always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.publish == 'true' &&
       ((needs.plan.outputs.channel == 'stable' && needs.plan.outputs.artifact_run == inputs.staged_run) ||
        (needs.plan.outputs.channel != 'stable' && needs.image.result == 'success'))
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # The workflow-level publish lock covers this phase; no per-job group.
     permissions:
       contents: read
@@ -491,7 +491,7 @@ jobs:
       digest: ${{ steps.resolved.outputs.digest }}
       verified: ${{ steps.verify.outputs.verified }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -501,7 +501,8 @@ jobs:
           run-id: ${{ needs.plan.outputs.artifact_run }}
           github-token: ${{ github.token }}
           path: dist/verified-oci
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
       - name: Fail closed without registry credentials
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -584,7 +585,7 @@ jobs:
       needs.plan.outputs.publish == 'true' &&
       needs.publish-immutable.outputs.verified == 'true' &&
       needs.publish-immutable.outputs.digest != ''
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     outputs:
       release_id: ${{ steps.identity.outputs.release_id }}
     # GitHub latest is selected here under product-only verified stable ordering,
@@ -593,7 +594,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -660,7 +661,7 @@ jobs:
       CARBONPANEL_STABLE_REVISION: ${{ needs.plan.outputs.commit }}
       CARBONPANEL_STABLE_DIGEST: ${{ needs.publish-immutable.outputs.digest }}
       CARBONPANEL_STABLE_GHCR: ghcr.io/carbon-mine/carbonpanel:stable
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: read
       packages: write
@@ -680,13 +681,13 @@ jobs:
       prior_receipt: ${{ steps.prior.outputs.prior_receipt }}
       prior_hash: ${{ steps.prior.outputs.hash }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
       # Check out the trusted dispatch SHA BEFORE running any candidate Python.
       - name: Check out the trusted workflow gate revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1109,14 +1110,14 @@ jobs:
         (needs.stable-channel-transaction.outputs.action == 'publish' ||
          needs.stable-channel-transaction.outputs.action == 'noop') &&
         needs.promote-aliases.outputs.aliases_verified == 'true'))
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # GitHub latest is selected here under product-only verified stable ordering,
     # inside the workflow-level publish lock (never concurrently).
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
@@ -1218,7 +1219,7 @@ jobs:
        (needs.stable-channel-transaction.result == 'success' &&
         (needs.stable-channel-transaction.outputs.action == 'publish' ||
          needs.stable-channel-transaction.outputs.action == 'noop')))
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # Alias decisions are recomputed with LIVE preflight inside the ONE shared
     # pages-deploy lock inherited from the workflow level: the same lock held
     # by cd.yml and the docs-only publisher, so Pages and aliases move serially.
@@ -1236,13 +1237,14 @@ jobs:
       DOCKER_HUB_IMAGE: atharvnaphade/carbonpanel
       GHCR_IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
       - name: Refuse an older target that lacks the trusted gate script
         run: python3 scripts/release.py verify-gate-script --path scripts/release.py
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
       - name: Sign in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -1317,7 +1319,7 @@ jobs:
       # the stable alias and the EXACT prior docs bytes, then fail the run.
       - name: Check out the trusted workflow revision for the artifact wait
         if: always() && needs.plan.outputs.channel == 'stable' && (steps.stable_aliases.outcome != 'success' || steps.alias_verify.outcome != 'success')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1376,12 +1378,12 @@ jobs:
     needs: [plan, image, publish-immutable, prepare-draft,
             stable-channel-transaction, promote-aliases, publish]
     if: always() && !cancelled()
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     permissions:
       contents: read
     steps:
       - name: Check out the trusted workflow revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

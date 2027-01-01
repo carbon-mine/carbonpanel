@@ -49,7 +49,7 @@ concurrency:
 jobs:
   update:
     name: Reconcile Docker Hub description
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +63,7 @@ jobs:
        github.event.workflow_run.head_branch == 'main')
     steps:
       - name: Checkout workflow scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -81,7 +81,7 @@ jobs:
             --event-sha "${{ github.sha }}"
 
       - name: Checkout the target commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ steps.target.outputs.sha }}
           fetch-depth: 0

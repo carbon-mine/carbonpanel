@@ -52,14 +52,14 @@ jobs:
     name: Modpacks journeys (disposable controller)
     # Playwright install-deps uses the Microsoft apt repo, which returns HTTP
     # 403 for Ubuntu 26.04 (ubuntu-latest); the noble repo is still published.
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
       PANEL_REVIEW_USER: reviewer
       REVIEW_STACK_NAME: carbon-panel-review-modpacks
       REVIEW_IMAGE: carbon-panel:review-modpacks
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false

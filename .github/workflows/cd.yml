@@ -100,7 +100,7 @@ permissions:
 jobs:
   build-and-push:
     name: Build the Nightly image and stage its digest
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       digest: ${{ steps.verified_digest.outputs.digest }}
     permissions:
@@ -167,7 +167,7 @@ jobs:
           fi
 
       - name: Checkout the pinned commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           # Never check out a moving branch tip: the tree must match the SHA
           # verified by CI and used for tags, labels and provenance. An unpinned
@@ -187,8 +187,8 @@ jobs:
             exit 1
           fi
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
 
       - name: Verify exact main CI for the pinned commit
         id: ci
@@ -388,7 +388,7 @@ jobs:
         # A reused verified sha image needs no rebuild. Verification-only runs
         # still build locally with push=false.
         if: ${{ steps.sha_gate.outputs.action == '' || steps.sha_gate.outputs.action == 'push' }}
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: useblacksmith/build-push-action@v2 # v7.4.0
         with:
           context: .
           file: docker/Dockerfile.carbon-panel
@@ -397,8 +397,6 @@ jobs:
           push: false
           outputs: ${{ (steps.channel.outputs.publish == 'true' || steps.nightly.outputs.publish == 'true') && github.ref == 'refs/heads/main' && steps.scheduled_prepush.outputs.stable != 'false' && steps.scheduled_prepush.outputs.verified != 'false' && format('type=image,name=ghcr.io/{0},push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Self-hosted Minecraft server and modpack management with Docker.', github.repository) || 'type=cacheonly' }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           build-args: |
             APP_VERSION=edge
             APP_COMMIT=${{ steps.pinned.outputs.sha }}
@@ -447,7 +445,7 @@ jobs:
   # ONE shared non-cancelling `pages-deploy` lock, no nested group, no dispatch.
   channel-transaction:
     name: Qualified channel transaction (both registries and docs)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     needs: [build-and-push]
     if: >-
       vars.NIGHTLY_RECOVERY_ACTIVE != 'true' &&
@@ -510,13 +508,13 @@ jobs:
 
       - name: Checkout the exact pinned revision
         if: steps.pinned.outputs.stable == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ steps.pinned.outputs.sha }}
           fetch-depth: 0
       - name: Checkout the workflow revision for the artifact waiter
         if: steps.pinned.outputs.stable == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: .trusted-release
@@ -569,7 +567,8 @@ jobs:
           version: '1.50.0'
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
         if: steps.pinned.outputs.stable == 'true'
       - name: Verify the public GHCR candidate by its staged digest
         id: sha_obs
@@ -1246,10 +1245,10 @@ jobs:
   rehearse-nightly-recovery:
     name: Nightly recovery rehearsal (mock services)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1272,7 +1271,7 @@ jobs:
   plan-nightly-recovery:
     name: Read Nightly recovery evidence (${{ inputs.recovery }})
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.recovery == 'prepare' || inputs.recovery == 'inspect')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 30
     concurrency:
       group: pages-deploy
@@ -1288,7 +1287,7 @@ jobs:
       RECOVERY_PHASE: ${{ inputs.recovery }}
       RECOVERY_EVIDENCE: ${{ inputs.recovery_evidence }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1357,7 +1356,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
       contains(fromJSON('["stage","hub","docs","commit","restore-hub","restore-docs"]'), inputs.recovery)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 30
     concurrency:
       group: pages-deploy
@@ -1389,7 +1388,7 @@ jobs:
           test "$LEGACY_RECONCILE" != true
           test "$LEGACY_PUSH" != true
           test "$LEGACY_NIGHTLY" != true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

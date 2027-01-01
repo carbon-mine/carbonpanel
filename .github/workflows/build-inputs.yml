@@ -104,12 +104,12 @@ jobs:
   module-scope:
     name: Inspect module build inputs
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       modules: ${{ steps.scope.outputs.modules }}
       skip_launcher: ${{ steps.scope.outputs.skip_launcher }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
@@ -125,7 +125,7 @@ jobs:
     name: Generated proto output (${{ matrix.os }})
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [blacksmith-4vcpu-ubuntu-2604, blacksmith-4vcpu-windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,9 +141,9 @@ jobs:
       - run: bun scripts/proto-generate.mjs --check
   ignore-policy:
     name: Git and Docker context policy
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
       - name: Verify ignored files and real clean/cluttered contexts
         run: python3 scripts/test-ignore-policies.py --docker
   launcher:
@@ -152,7 +152,7 @@ jobs:
     name: Development launcher (${{ matrix.os }})
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [blacksmith-4vcpu-ubuntu-2604, blacksmith-4vcpu-windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,22 +175,24 @@ jobs:
     needs: module-scope
     if: ${{ !cancelled() && (needs.module-scope.result != 'success' || needs.module-scope.outputs.modules != '[]') }}
     name: Build module image (${{ matrix.module }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       matrix:
         module: ${{ fromJSON((needs.module-scope.result == 'success' && needs.module-scope.outputs.modules) || '["geyser","status"]') }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
       - name: Build without publishing
         run: docker buildx build --platform linux/amd64,linux/arm64 --file docker/Dockerfile.${{ matrix.module }} .
   panel-image:
     name: Build panel image
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - name: Setup Blacksmith Builder
+        uses: useblacksmith/setup-docker-builder@v1
       - name: Build without publishing
         run: docker buildx build --load --tag carbon-panel:smoke --platform linux/amd64 --file docker/Dockerfile.carbon-panel .
       - name: Start the panel and release images with the native probe

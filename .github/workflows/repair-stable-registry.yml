@@ -28,7 +28,7 @@ permissions:
 jobs:
   repair:
     if: github.ref == 'refs/heads/main' && github.repository == 'athNdev/carbonpanel' && inputs.repair
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 12
     env:
       GH_TOKEN: ${{ github.token }}
@@ -39,7 +39,7 @@ jobs:
       DIGEST: sha256:abc152b1a816caa622ed40304781c88035cd0031c81a3b88d87e9f62513039d2
       PRIOR_LATEST: sha256:c66927f45d8ff50b9b89a6b482b0f4b61a5342e28b9cec016b7192c1236b8ca8
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Verify approved exact main and Stable release identity
