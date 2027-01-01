@@ -40,13 +40,13 @@ concurrency:
 jobs:
   qualify:
     name: Build and verify real CT rootfs (read-only)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
       artifact_sha256: ${{ steps.archive.outputs.sha256 }}
       artifact_name: ${{ steps.archive.outputs.name }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.0.1
         with:
           python-version: '3.12'
@@ -158,7 +158,7 @@ jobs:
     name: Exact main-SHA/API publication gate
     needs: qualify
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -170,7 +170,7 @@ jobs:
       product_tag: ${{ steps.gate.outputs.product_tag }}
       product_release_url: ${{ steps.gate.outputs.product_release_url }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Trust only github.sha on refs/heads/main
@@ -245,13 +245,13 @@ jobs:
     name: Attach verified CT assets to the existing Stable product release
     needs: [qualify, gate]
     if: needs.gate.outputs.allowed == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
       packages: write
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

@@ -47,3 +47,4 @@ sources:
 - [Release workflow](../workflows/release.md)
 - [Channel promotion recovery](channel-promotion-recovery.md)
 - [Code scanning and contributor review coverage](code-scanning-and-review-coverage.md)
+- [CI runner routing and Blacksmith fallback](ci-runner-routing.md)

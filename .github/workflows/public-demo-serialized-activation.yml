@@ -34,13 +34,13 @@ jobs:
       github.event_name == 'workflow_run' && github.run_attempt == '1' &&
       github.workflow_ref == format('{0}/.github/workflows/public-demo-worker-rollout.yml@refs/heads/main', github.repository) &&
       vars.PUBLIC_DEMO_AUTOMATIC_ROLLOUT == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       evidence: ${{ steps.decision.outputs.action == 'unchanged' && inputs.evidence || steps.replacement.outputs.artifact-id }}
       evidence_run: ${{ steps.decision.outputs.action == 'unchanged' && github.event.workflow_run.id || github.run_id }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
@@ -136,12 +136,12 @@ jobs:
     name: Activate the approved public demo Worker version
     needs: refresh
     if: needs.refresh.result == 'success' && needs.refresh.outputs.evidence != ''
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: public-demo
     steps:
       - name: Check out trusted rollout code
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0

@@ -23,7 +23,7 @@ concurrency:
 jobs:
   add-aliases:
     name: Validate historical alias mapping (no registry writes)
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     steps:
       - name: Resolve the pinned commit
         id: pinned
@@ -32,7 +32,7 @@ jobs:
         run: echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the pinned commit
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0

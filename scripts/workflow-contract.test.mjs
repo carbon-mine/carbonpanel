@@ -336,8 +336,8 @@ test('backend lint gate compares against a git base instead of the PR diff API',
 });
 
 // Slice one job body so a test cannot match a key from a sibling job (for
-// example a non-browser job on the same workflow that legitimately runs on
-// a newer Ubuntu).
+// example a non-browser job on the same workflow that legitimately stays on
+// ubuntu-latest).
 function jobBlock(source, id) {
   const lines = source.split('\n');
   const jobsIndex = lines.indexOf('jobs:');
@@ -380,12 +380,12 @@ test('browser review jobs install apt deps on an Ubuntu release the Microsoft re
     assert.ok(block, `${workflow}: job ${job} is missing`);
     if (workflow === 'review-ownership.yml') {
       // The matrix still crosses OSes; only its Ubuntu leg is pinned.
-      assert.match(block, /^        os: \[blacksmith-4vcpu-ubuntu-2404, blacksmith-4vcpu-windows-2025\]$/m);
+      assert.match(block, /^        os: \[ubuntu-24\.04, windows-latest\]$/m);
       assert.match(block, /^    runs-on: \$\{\{ matrix\.os \}\}$/m);
     } else {
-      assert.match(block, /^    runs-on: blacksmith-4vcpu-ubuntu-2404$/m);
+      assert.match(block, /^    runs-on: ubuntu-24\.04$/m);
     }
-    assert.doesNotMatch(block, /^\s*(runs-on|os):.*(ubuntu-latest|ubuntu-2604)/m);
+    assert.doesNotMatch(block, /runs-on: ubuntu-latest/);
     assert.match(block, install);
   }
 });
@@ -455,7 +455,7 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
     "!cancelled() && (github.event_name != 'pull_request' || " +
       "needs.module-scope.result != 'success' || needs.module-scope.outputs.skip_launcher != 'true')"
   );
-  assert.match(launcher, /^        os: \[blacksmith-4vcpu-ubuntu-2604, blacksmith-4vcpu-windows-2025\]$/m);
+  assert.match(launcher, /^        os: \[ubuntu-latest, windows-latest\]$/m);
   for (const job of ['generated-proto', 'ignore-policy', 'panel-image']) {
     assert.doesNotMatch(jobSection(source, job), /^    (if|needs):/m);
   }
@@ -678,4 +678,40 @@ test('pull requests run the tests of the ruleset check', () => {
   const tools = jobSection(read('ci.yml'), 'release-tools');
   assert.doesNotMatch(tools, /^    if:/m);
   assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
+});
+
+test('only selected performance-sensitive CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
+  const expected = new Map([
+    ['ci.yml', ['test-backend', 'test-race', 'test-frontend', 'test-frontend-a11y']],
+    ['build-inputs.yml', ['module-images', 'panel-image']],
+  ]);
+  const runsOn =
+    "runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}";
+
+  for (const name of workflowNames) {
+    const source = read(name);
+    const allowed = expected.get(name);
+    if (!allowed) {
+      assert.doesNotMatch(source, /blacksmith/i, `${name}: unexpected Blacksmith reference`);
+      continue;
+    }
+    const jobs = source.slice(source.indexOf('\njobs:\n'));
+    const entries = [...jobs.matchAll(/^  ([a-z][a-z0-9_-]*):\n([\s\S]*?)(?=^  [a-z][a-z0-9_-]*:|$(?![\s\S]))/gm)];
+    const seen = new Set();
+    for (const [, id, block] of entries) {
+      if (!allowed.includes(id)) {
+        assert.doesNotMatch(block, /blacksmith/i, `${name}:${id}: unexpected Blacksmith reference`);
+        continue;
+      }
+      seen.add(id);
+      assert.ok(block.includes(`    ${runsOn}\n`), `${name}:${id}: must use gated Blacksmith runs-on with ubuntu-24.04 fallback`);
+      assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/checkout@[0-9a-f]{40}/);
+      assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: actions\/checkout@[0-9a-f]{40}/);
+      if (name === 'build-inputs.yml') {
+        assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/setup-docker-builder@[0-9a-f]{40}/);
+        assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: docker\/setup-buildx-action@[0-9a-f]{40}/);
+      }
+    }
+    assert.deepEqual([...seen].sort(), [...allowed].sort(), `${name}: expected Blacksmith-routed jobs not all found`);
+  }
 });

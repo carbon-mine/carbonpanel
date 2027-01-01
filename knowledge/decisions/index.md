@@ -18,6 +18,7 @@
 - [Channel presentation integrity is proven from built bytes](channel-presentation-integrity.md) — The docs-only gate reads real presentation and changelog bytes at canonical and archive paths, omits legacy fields, and leaves channel authority with the verified promotion path.
 - [Channel promotion gates](channel-promotion.md) — Exact-revision, dual-registry and qualified-stage gates for docs and OCI channel moves.
 - [Channel promotion recovery and serialization](channel-promotion-recovery.md) — Prior-receipt rollback, exact docs restore, shared lock and target guard for channel promotion.
+- [CI runner routing and Blacksmith fallback](ci-runner-routing.md) — Route only heavy, unprivileged CI jobs to Blacksmith behind a fail-closed variable and rerun fallback.
 - [Clean Windows profile evidence](windows-clean-profile-evidence.md) — Clean-profile firewall qualification requires a new standard-user SID and an independently observed positive control; missing proof is incomplete.
 - [Code scanning and contributor review coverage](code-scanning-and-review-coverage.md) — Run static analysis on fork pull requests and automated review when pull requests are ready.
 - [Console log buffer ownership](console-buffer-ownership.md) — A delayed log listing or WebSocket snapshot can only write the viewed buffer while it still owns the displayed server and the latest request.

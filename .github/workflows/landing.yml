@@ -54,7 +54,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     # A normal main merge builds and validates only. Publishing Pages needs an
     # explicit dispatch opt-in; the workflow itself stays active.
     outputs:
@@ -64,7 +64,7 @@ jobs:
       previous_deployment: ${{ steps.live_state.outputs.previous }}
     steps:
       - name: Checkout
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -182,7 +182,7 @@ jobs:
   deploy:
     needs: build
     if: needs.build.outputs.publish == 'true' && needs.build.outputs.contract == 'true' && vars.NIGHTLY_RECOVERY_ACTIVE != 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
@@ -193,7 +193,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # Wait on the artifact first so the main-tip recheck below is the last
@@ -222,12 +222,12 @@ jobs:
 
   indexable-changes:
     needs: [build, deploy]
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     outputs:
       urls: ${{ steps.detect.outputs.urls }}
     steps:
       - name: Checkout history
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Detect changed public pages
@@ -248,7 +248,7 @@ jobs:
   notify-indexnow:
     needs: [deploy, indexable-changes]
     if: needs.indexable-changes.outputs.urls != '[]'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     concurrency:

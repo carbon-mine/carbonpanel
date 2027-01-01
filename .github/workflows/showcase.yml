@@ -103,7 +103,7 @@ jobs:
     name: Capture (read-only)
     # Playwright install-deps uses the Microsoft apt repo, which returns HTTP
     # 403 for Ubuntu 26.04 (ubuntu-latest); the noble repo is still published.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     outputs:
       features: ${{ steps.features.outputs.names }}
       canonical: ${{ steps.features.outputs.canonical }}
@@ -127,7 +127,7 @@ jobs:
           fi
 
       - name: Checkout source at the exact commit
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -271,7 +271,7 @@ jobs:
     needs: capture
     # Branch and partial runs produce artifacts without publication.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.capture.outputs.canonical == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
@@ -279,13 +279,13 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Check out ONLY the asset branch (write target)
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: showcase-assets
           fetch-depth: 1
 
       - name: Check out the EXACT trusted source, read-only, in a separate path
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: trusted-source

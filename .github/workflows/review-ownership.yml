@@ -23,7 +23,7 @@ jobs:
       matrix:
         # Playwright install-deps uses the Microsoft apt repo, which returns
         # HTTP 403 for Ubuntu 26.04 (ubuntu-latest); use the supported noble leg.
-        os: [blacksmith-4vcpu-ubuntu-2404, blacksmith-4vcpu-windows-2025]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,9 +40,9 @@ jobs:
       - run: node scripts/review/browser-check.mjs
       - run: node --test scripts/review/profile-browser.test.mjs
   ownership:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash scripts/review/test-ownership.sh
       - run: bash scripts/review/test-bluemap-ownership.sh
       # The manual-review checklist is only useful while it matches the panel,

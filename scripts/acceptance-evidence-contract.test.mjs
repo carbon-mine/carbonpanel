@@ -23,7 +23,7 @@ test('acceptance-evidence workflow validates and audits real records', () => {
 });
 
 test('drift job has explicit least-privilege read permissions and only the built-in token', () => {
-  assert.match(wf, /github-drift:\n    runs-on: [^\n]+\n    permissions:\n      contents: read\n      pull-requests: read\n      actions: read/);
+  assert.match(wf, /github-drift:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      pull-requests: read\n      actions: read/);
   const refs = wf.match(/secrets\.[A-Z_]+/g) ?? [];
   for (const ref of refs) assert.equal(ref, 'secrets.GITHUB_TOKEN');
   assert.match(wf, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);

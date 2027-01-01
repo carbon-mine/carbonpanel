@@ -47,7 +47,7 @@ concurrency:
 jobs:
   gate:
     name: Verify dispatch before any write
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -59,7 +59,7 @@ jobs:
       qualification_evidence: ${{ steps.gate.outputs.qualification_evidence }}
     steps:
       - name: Checkout with history for ancestry check
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Stage identity assertion in runner temp (never in the repo)
@@ -110,14 +110,14 @@ jobs:
     name: Stage and conditionally publish verified records
     needs: gate
     if: needs.gate.outputs.allowed == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: write
       id-token: write
     steps:
       - name: Checkout the exact trusted commit
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.trusted_sha }}
           fetch-depth: 0

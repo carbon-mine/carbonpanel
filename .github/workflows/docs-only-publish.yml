@@ -39,7 +39,7 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     outputs:
       publish: ${{ steps.decision_record.outputs.publish }}
       guide_fingerprint: ${{ steps.fingerprint.outputs.fingerprint }}
@@ -68,7 +68,7 @@ jobs:
           echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout the exact tested trusted commit
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pinned.outputs.sha }}
           fetch-depth: 0
@@ -438,7 +438,7 @@ jobs:
       needs.publish.outputs.rollback_artifact == 'success' &&
       needs.publish.outputs.stable_commit != '' &&
       needs.publish.outputs.nightly_commit != ''
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
@@ -453,14 +453,14 @@ jobs:
       deploy_started: ${{ steps.marker.outputs.started }}
     steps:
       - name: Checkout the tested trusted revision for public verification
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
       # The tested revision may predate the artifact-wait helper; keep a second
       # checkout of the workflow revision so the wait never depends on it.
       - name: Check out the trusted workflow revision for the artifact wait
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -553,7 +553,7 @@ jobs:
       needs.publish.outputs.prior_hash != '' &&
       needs.deploy.outputs.deploy_started == 'true' &&
       needs.deploy.result == 'failure' && needs.deploy.result != 'skipped'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
@@ -565,7 +565,7 @@ jobs:
       name: github-pages
     steps:
       - name: Checkout the trusted workflow revision for the artifact wait
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

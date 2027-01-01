@@ -49,11 +49,11 @@ jobs:
   arm64:
     name: arm64 UEFI/TCG first-boot identity
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 150
     steps:
       - name: Checkout the event's exact commit
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -75,10 +75,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          # Name the ALSA library so apt does not satisfy QEMU's sound dependency
-          # with liboss4-salsa-asound2, which conflicts with the runner's libasound2.
           sudo apt-get install -y --no-install-recommends \
-            qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage ipxe-qemu libasound2t64
+            qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage ipxe-qemu
           command -v qemu-system-aarch64
           command -v qemu-img
           test -f /usr/share/AAVMF/AAVMF_CODE.fd

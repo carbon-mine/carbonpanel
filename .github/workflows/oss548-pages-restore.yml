@@ -22,7 +22,7 @@ concurrency:
 jobs:
   restore:
     if: github.repository == 'athNdev/carbonpanel' && github.ref == 'refs/heads/main' && inputs.confirm && vars.NIGHTLY_RECOVERY_ACTIVE != 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: github-pages
@@ -41,7 +41,7 @@ jobs:
       PRIOR_NIGHTLY_DIGEST: sha256:89d29a6f048a55835fa8815695a4e24367f2562627c91b84796ff7df0a18774a
       RESTORE_ROOT: ${{ github.workspace }}/.website-build/oss548-pages
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Verify and unpack the exact rollback artifact
