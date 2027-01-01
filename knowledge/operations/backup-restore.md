@@ -8,10 +8,10 @@ code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldst
 sources:
   - title: Streaming limits and recovery
     resource: ../../docs/storage-streaming.md
-  - title: Backup confirmation issue
-    resource: ../../docs/issues/013-UI-5-backup-confirmation-dialogs.md
-  - title: Snapshot integrity issue
-    resource: ../../docs/issues/015-DEP-3-snapshot-integrity-concurrency-retention.md
+  - title: Console restore and delete confirmation prompts (source assertions)
+    resource: ../../web/carbon-panel/src/lib/utils/a11y-audit.test.ts
+  - title: Snapshot checksum, rollback exclusion and age-based retention tests
+    resource: ../../internal/snapshot/integrity_retention_test.go
   - title: Packaged Panel database restore workflow
     resource: ../../.github/workflows/panel-restore-qualification.yml
 ---

@@ -8,8 +8,8 @@ code_refs: [internal/snapshot, internal/s3, internal/db, internal/module/manager
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
-  - title: Backup confirmation issue
-    resource: ../../docs/issues/013-UI-5-backup-confirmation-dialogs.md
+  - title: Console restore and delete confirmation prompts (source assertions)
+    resource: ../../web/carbon-panel/src/lib/utils/a11y-audit.test.ts
   - title: Panel database restore runbook
     resource: ../../docs/runbook-panel-db-restore.md
   - title: Deployment modes

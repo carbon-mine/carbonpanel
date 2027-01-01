@@ -2,7 +2,6 @@
 
 Reviewed commit: `860842fb5a42c4c957a8a070fe287df3f5ceb216` ("test: guard the OSS-396 spec fixes (bind replay, bluemap mount, modpack egress)")
 Parent: `c37ce2b75` (docs-only)
-Worktree: `C:/carbonpanel-wt/oss396-guards-review`
 Environment: Windows, Go 1.27.4 windows/amd64
 
 The commit adds 170 lines across exactly three test files and no product code:
@@ -47,7 +46,7 @@ if _, err := binder.Bind(ctx, BindRequest{... LevelName: "other" ... RequestID: 
 
 Why it is not tautological: `ErrBindRequestConflict` is the fix's sentinel, but the test asserts it against the result of two real replay operations that must be rejected; the sentinel is not set by any code the test invokes directly. The identical-replay branch at `binding_test.go:227` prevents "reject every replay" from passing.
 
-Pre-fix falsification: `44ff61b49^` (parent of the OSS-362 fix) plus a one-line compile shim defining `ErrBindRequestConflict` (the old code never references it). Running the same test body at `C:/carbonpanel-temp/oss396-falsify/bind`:
+Pre-fix falsification: `44ff61b49^` (parent of the OSS-362 fix) plus a one-line compile shim defining `ErrBindRequestConflict` (the old code never references it). Running the same test body in an isolated checkout:
 
 ```
 replay with different revision = <nil>, want ErrBindRequestConflict
@@ -84,7 +83,7 @@ The same checks are duplicated in `TestManagedRendererInstallPreservesWorldDataF
 
 Why it is meaningful: the expected source path is computed independently from the server data root, and all four properties (presence, exact source, writability, directory creation) are required. A fix that mounted `/app/bluemap` read-only would still fail.
 
-Pre-fix falsification: `e76f0806a^` with the same test body at `C:/carbonpanel-temp/oss396-falsify/bluemap`:
+Pre-fix falsification: `e76f0806a^` with the same test body in an isolated checkout:
 
 ```
 managed volumes must mount the writable /app/bluemap resource cache
@@ -118,7 +117,7 @@ assert.NotContains(t, logOutput.String(), "s3cr3t-egress-token")
 
 Why it is not tautological: the redaction expectation is derived through the production `RedactURL`, but the test additionally forces the *blocked* path (policy engine, not the test), checks the raw URL and secret are absent from both surfaces, and requires the log to contain the sanitized prefix. A stub that merely returned an error would fail the `RedactURL`/log checks; a redaction-only fix would still fail the private-network assertions.
 
-Pre-fix falsification: `a94a2112a^` at `C:/carbonpanel-temp/oss396-falsify/modpack`:
+Pre-fix falsification: `a94a2112a^` in an isolated checkout:
 
 ```
 "unavailable: failed to download modpack: Get \"http://10.0.0.5/pack.zip?token=s3cr3t-egress-token\": dial tcp 10.0.0.5:80: i/o timeout" does not contain "private network address"
@@ -208,9 +207,3 @@ No new product defects found. The three guards cover the claimed fixes at the cl
 ## Verdict
 
 **PASS WITH NITS.** All three guards are meaningful and demonstrably fail on pre-fix code; vet is clean and the relevant tests pass. The only blemishes are the pre-existing gofmt state of one test file and the pre-existing fixed-port test that fails on this host. Smallest remaining fix: run `gofmt -w internal/bluemapdiscovery/world_preservation_test.go` (optional, cosmetic); the port test should be fixed separately because it is unrelated to this commit.
-
-## Coordinator handoff
-
-Worktree: `C:/carbonpanel-wt/oss396-guards-review` (reviewed head `860842fb5`; this report is committed on top of it).
-Publish: `REVIEW-396-GUARDS.md`. No product or test files changed. No push/PR/Jira/network actions were performed.
-Note: the requested `py D:/carbonpanel-resume-1126/review-worker.py status ...` subcommand does not exist — `review-worker.py` takes a lane name and launches opencode. The launcher/wrapper owns `oss396-guards-review.status.jsonl` (it recorded the `running` row for pid 37716 with initial head `860842fb5`); no ledger rows were fabricated here. The wrapper will append the terminal state when this session exits.

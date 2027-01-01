@@ -3,8 +3,7 @@
 **Reviewed commit:** `a673140c25469981f7b7d4f7dd2ce11d2b6c04b0` — `fix(web): keep valid restart drafts visible in mixed plans (OSS-523)`
 **Branch:** `feat/oss523-visible-timing-followup`
 **Parent:** `3a39935d7`
-**Baseline:** `C:/carbonpanel-wt/oss523-timing-review/REVIEW-523-FOLLOWUP.md` (PASS WITH NITS at `3a39935d7`)
-**Reviewer worktree:** `C:/carbonpanel-wt/oss523-polish-review`
+**Baseline:** PASS WITH NITS at `3a39935d7`
 
 **Verdict: PASS WITH NITS.** All four baseline findings are resolved. The per-field filter now shows a valid Memory restart beside a blank Server Name, the mixed/stop-only plans are exercised against the real mounted components, the comment and Memory validation use one source, and the restart filter excludes the union of blockers. The only remaining item is a presentation nit in adapter-unavailable builds.
 
@@ -23,7 +22,7 @@ No markup, role, ARIA, keyboard handler, focus call, or disabled-state change. N
 
 ## Checks run
 
-From `C:/carbonpanel-wt/oss523-polish-review/web/carbon-panel`, with the checkout's pinned `bun` (1.4.2) and `node_modules` installed offline from `C:/carbonpanel-wt/bun-cache`:
+From `web/carbon-panel`, with Bun 1.4.2 and dependencies installed offline:
 
 ```
 bun install --frozen-lockfile --offline
@@ -131,8 +130,3 @@ No other new product defects found. The fully blank and blank-Memory states beha
 ## Smallest remaining fix
 
 Either accept the adapter-unavailable presentation as-is, or add one short bar hint beside the restart line when a restart group is present but the section is not schedule-ready solely because the typed contract is unavailable (reuse the existing `data-timing-schedule="unavailable"` style). Do not re-couple visibility to `scheduleReady`; that would reintroduce Finding 1.
-
-## Coordinator handoff
-
-Worktree: `C:/carbonpanel-wt/oss523-polish-review` (branch `feat/oss523-visible-timing-followup`).
-Publish: `REVIEW-523-POLISH.md` only (report commit, no product/test changes). Reviewed head `a673140c25469981f7b7d4f7dd2ce11d2b6c04b0`; parent `3a39935d7`. GitHub/Jira/push remain with the orchestrator.

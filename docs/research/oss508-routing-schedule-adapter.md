@@ -12,10 +12,8 @@ blocked on the OSS-510/OSS-512 surfaces. **Reviewed base:**
 `3a0cedddd903b1a41059653df5fa28fc880bba76` (the schedule-integration merge),
 restacked without code conflicts onto
 `d33cd2e5e9afc61b1b5119e954419bc963feedf2` (the typed runtime/scheduling
-contract merge). **Working checkout:**
-`D:/carbonpanel-resume-1126/worktrees/oss508-routing-claim-fix`.
-No GitHub, Jira, deployment, secret or live-service action was taken. The 8107
-review instance was not touched.
+contract merge).
+No GitHub, Jira, deployment, secret or live-service action was taken.
 
 ## Scope
 
