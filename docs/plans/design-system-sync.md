@@ -5,7 +5,7 @@
 **Jira:** OSS-466 (child of epic OSS-448, "Sync the design system, its components and its page with the quality pass").
 **Baseline:** branch `feat/v2.1.1-improvements`, audited 2026-11-23.
 **Audit inputs:** `web/carbon-panel/src/lib/design-system/`, `web/carbon-panel/src/lib/components/carbon/`,
-`docs/design-system/`, `scripts/website/test_design_system_page.py`, the surfaces the quality pass touches
+`docs/design-system/`, `scripts/test_design_system_page.py`, the surfaces the quality pass touches
 (server mods, mod browser, servers/new, modpacks studio, worldview), and the landing demo harness.
 
 > **PR #729 split note (2026-11-27):** The reviewed mod-update apply/selection

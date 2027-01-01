@@ -26,12 +26,8 @@ sources:
 
 # Decision
 
-- Run the toolchain workflow on generated console client changes in PRs
-  and main pushes. Move both filters with the client tree so its path
-  assertions run even when a move changes no workflow files.
-- Register Python suites under scripts with an explicit workflow run command.
-  The toolchain check compares tracked test paths to commands, not path filters.
-  Compare test IDs and selected jobs separately when moving a family.
+- Move PR and main toolchain path filters with the generated console client.
+- Register Python suites in workflow commands; path filters alone do not run tests.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Skip PR-only Go race and Windows checks for presentation changes only when

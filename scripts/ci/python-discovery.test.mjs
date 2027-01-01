@@ -9,26 +9,37 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '../..');
 
+// These scripts need arguments or a direct __main__ call. Importing them
+// with unittest would silently select zero tests.
+const standalone = new Map([
+	['scripts/test_node_installer_fixture.py', 'scripts/test_node_installer_fixture.py'],
+	['scripts/test-ignore-policies.py --docker', 'scripts/test-ignore-policies.py'],
+	['scripts/test_mcp_real_binary.py --help | grep -F -- --binary', 'scripts/test_mcp_real_binary.py'],
+	['-m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json', 'scripts/mcp/test_mcp_real_binary.py']
+]);
+const standalonePaths = new Set(standalone.values());
+
 function registrations(workflows) {
 	const paths = new Set();
 	for (const workflow of workflows) {
 		for (const job of Object.values(workflow.jobs)) {
 			for (const { run } of job.steps ?? []) {
-				if (!run) continue;
+				// Require literal commands; do not interpret heredocs as shell code.
+				if (!run || run.includes('<<')) continue;
 				for (const line of run.replace(/\\\r?\n/g, ' ').split('\n')) {
-					const [python, ...args] = line.trim().split(/\s+#|[;&|<>]/, 1)[0].trim().split(/\s+/);
-					if (!/^python3?$/.test(python)) continue;
-					if (args[0] === '-m' && args[1] === 'unittest') {
-						for (const name of args.slice(2)) {
-							if (/^scripts(?:\.\w+)*\.test_\w+$/.test(name)) {
-								paths.add(name.replaceAll('.', '/') + '.py');
-							}
-						}
-					} else if (args[0] === '-m' && args[1] === 'scripts.mcp.test_mcp_real_binary' && args.includes('--binary')) {
-						// A standalone smoke command, not a unittest module.
-						paths.add('scripts/mcp/test_mcp_real_binary.py');
-					} else if (args[0]?.startsWith('scripts/') && args[0].endsWith('.py')) {
-						paths.add(args[0]);
+					const command = line.trim().match(/^python3?\s+(.+)$/)?.[1];
+					if (!command) continue;
+					if (standalone.has(command)) {
+						paths.add(standalone.get(command));
+						continue;
+					}
+					const args = command.split(/\s+/);
+					if (args[0] !== '-m' || args[1] !== 'unittest') continue;
+					const names = args.slice(2).filter(name => name !== '-v');
+					if (!names.every(name => /^scripts(?:\.\w+)*\.test_\w+$/.test(name))) continue;
+					for (const name of names) {
+						const path = name.replaceAll('.', '/') + '.py';
+						if (!standalonePaths.has(path)) paths.add(path);
 					}
 				}
 			}
@@ -48,6 +59,19 @@ test('a path filter, commented command or single class cannot register a suite',
 	].join('\n');
 	const workflow = { on: { push: { paths: ['scripts/test_pilot.py'] } }, jobs: { checks: { steps: [{ run }] } } };
 	assert.deepEqual([...registrations([workflow])], ['scripts/ci/test_pilot.py']);
+});
+
+test('partial runs, standalone commands passed to unittest and heredocs do not register', () => {
+	const commands = [
+		'python3 scripts/website/test_showcase_assets.py ShowcaseAssetsTest',
+		'python3 -m unittest scripts.mcp.test_mcp_real_binary',
+		'python3 -m unittest scripts.test_node_installer_fixture',
+		'python3 -m unittest scripts.test_pilot -k only_one',
+		"cat <<'EOF'\npython3 -m unittest scripts.test_pilot\nEOF"
+	];
+	for (const run of commands) {
+		assert.deepEqual([...registrations([{ jobs: { checks: { steps: [{ run }] } } }])], [], run);
+	}
 });
 
 test('tracked script test suites have explicit workflow commands', () => {
