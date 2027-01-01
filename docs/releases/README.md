@@ -63,7 +63,7 @@ disposable copies of representative existing installations for upgrade
 and rollback evidence. Check GitHub Releases, both registries and the
 deployed docs before announcing the release. Recover a partial publication
 using the prior receipt and the pinned stage. See the [release model
-research](research/release-models.md) for the comparison behind this policy.
+research](../research/release-models.md) for the comparison behind this policy.
 
 ## UPGRADE NOTES (from v1.0.40)
 
@@ -88,7 +88,7 @@ Exact artifact versions and SHA-256 digests are emitted in the job's evidence
 report. This check is not a release approval gate: it grants no write scope,
 touches no live world, host, tag, release or registry, and does not replace the
 OIDC/PROXY migration go/no-go steps above. See
-[ADR 0044](adr/0044-disposable-upgrade-rehearsal-ci.md).
+[ADR 0044](../adr/0044-disposable-upgrade-rehearsal-ci.md).
 
 1. **B1 — OIDC role mapping.** v1.0.40's `role_mapping: {}` example granted raw
    IdP group names directly. Current main uses raw claims only behind
@@ -468,17 +468,23 @@ moving `:edge`/Pages destinations, and routine builds cannot cancel an
 in-flight publication. The workflows are not disabled — they still build and
 validate on their normal triggers.
 
-IndexNow compares the previous deployed Pages commit with the new publication.
-It submits changed public URLs after a successful site deployment. A build
-without a verified previous deployment skips the notification. See
-[Website discoverability](website-discoverability.md) for the public crawl contract.
 These scoped gates still need release-auditor review before held product merges
 are unblocked; until that review, product merges stay held.
+
+### IndexNow notifications
+
+After a successful Pages deployment, the landing workflow skips notification
+if it cannot confirm the SHA of the previous successful deployment. The job for
+IndexNow compares the previous deployed Pages commit with the new commit and
+may submit public URLs mapped from changed paths. A ten-minute cooldown
+applies between notifications. A rollback can serve older content, so the
+commit diff may not reflect what changed on the live site. See
+[Website discoverability](../deployment/website-discoverability.md) for the public crawl contract.
 
 ## Historical tags and migration
 
 All 84 inherited tags are classified with first-party evidence in
-[release history](release-history.md) and [release-history.json](release-history.json).
+[release history](release-history.md) and [release-history.json](../release-history.json).
 The product prefix and that catalog are the only channel discovery mechanism;
 `upstream-identical`, `upstream-name-collision`, `carbonpanel-published-stable`,
 `carbonpanel-source-only`, `carbonpanel-legacy-preview`, `historical-component`

@@ -92,7 +92,7 @@ The tracked rollback identity is still `1.0.40` / `f88748be…` /
   `LEGACY_STABLE_DIGEST`, `ROLLBACK_MINOR`, `ROLLBACK_VERSION`);
 - `docs/website-source.json` and `docs/version-index.json`
   (`artifacts.compatibility.rollback_version`);
-- `docs/releases.md` upgrade notes and container table;
+- `docs/releases/README.md` upgrade notes and container table;
 - `.github/workflows/upgrade-rehearsal.yml`,
   `.github/workflows/qualify-panel-systemd.yml` and `.github/workflows/cd.yml`;
 - `scripts/docker_readable_aliases.py`, `scripts/upgrade_rehearsal_ci.py`;

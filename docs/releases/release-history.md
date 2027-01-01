@@ -2,10 +2,10 @@
 
 This is the retrospective release history for the independent Carbon Panel
 version line. The machine-readable companion is
-[`release-history.json`](release-history.json); `scripts/release.py
+[`release-history.json`](../release-history.json); `scripts/release.py
 verify-release-history` checks both against the first-party inventory and the
 independent audits without network access. It is durable provenance, not task
-state. Operational upgrade procedure lives in [releases.md](releases.md).
+state. Operational upgrade procedure lives in [release operations](README.md).
 
 Basis: `carbon-panel-version-migration-2026-11-19.md`,
 `migration-compatibility-audit.md`, `migration-provenance-audit.md`,
@@ -16,7 +16,7 @@ is explicitly marked **UNKNOWN**.
 ## UPGRADE NOTES — read before upgrading from v1.0.40
 
 **The next stable is Carbon Panel 2.0.1 (`carbonpanel-v2.0.1`), a MAJOR
-release.** `docs/releases.md:11` defines Major as *"incompatible operator or
+release.** The [versioning policy](README.md) defines Major as *"incompatible operator or
 API changes that require migration."* Three intentional changes mean an
 unchanged v1.0.40 configuration does **not** upgrade cleanly. The Connect/HTTP
 wire contract and the database schema are additive and compatible; the breaks
@@ -81,7 +81,7 @@ rejected: silently keeping raw-claim admin grants and universal PROXY trust
 would retain the exact insecure defaults these changes remove. Operators must
 migrate explicitly. The compatibility audit's go/no-go gate for these three
 behaviors remains part of first-stable qualification; see
-[releases.md](releases.md#maintainer-workflow).
+[release operations](README.md#maintainer-workflow).
 
 ## Retrospective inventory
 
@@ -178,6 +178,6 @@ verified multi-architecture digest and the release assets are complete. The
 Git tag, displayed SemVer, internal v-form and archive filename remain separate
 fields derived from `scripts/release.py`; no consumer infers a version from an
 arbitrary Git tag. The `1.0` alias stays at 1.0.40 for rollback. See
-[releases.md](releases.md) for the maintainer workflow and
-[ADR 0033](adr/0033-release-tag-and-publication-policy.md) for the publication
+[release operations](README.md#maintainer-workflow) for the maintainer workflow and
+[ADR 0033](../adr/0033-release-tag-and-publication-policy.md) for the publication
 boundary.

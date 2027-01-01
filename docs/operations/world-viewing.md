@@ -3,7 +3,7 @@
 World viewing is an **observation-only** surface. `WorldViewService` reports
 worlds, renderer health and panel-owned overlays; it never starts, stops,
 modifies or teleports anything. The governing decisions are in
-[ADR 0015](adr/0015-world-viewing-renderer-proxy.md) and the durable rule is in
+[ADR 0015](../adr/0015-world-viewing-renderer-proxy.md) and the durable rule is in
 `knowledge/architecture/world-viewing.md`.
 
 Open a server and expand its **World View** card to explore the map. The
@@ -202,7 +202,7 @@ BlueMap `v5.29` source commit `a61e143fe1e069c536159e0bc79410d5b6da3885` with
 `define`. The verified JIT bundle `index-BA9KJ4pi.js` has SHA-256
 `ba940f930de0642acfd2ca8b0eda6aa0914ce02fcf673cee18262b3dd5217da3` and no
 `new Function` / `compileToFunction` occurrences; the pristine bundle contains
-both. See [ADR 0048](adr/0048-bluemap-asset-routing-and-csp.md) for provenance
+both. See [ADR 0048](../adr/0048-bluemap-asset-routing-and-csp.md) for provenance
 and evidence limits.
 
 For fresh managed installs, Carbon Panel verifies and seeds the bundled webapp

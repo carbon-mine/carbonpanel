@@ -1,7 +1,7 @@
 ﻿# Product transport inventory
 
 The console's administrative and product JSON contract is generated from
-`proto/carbonpanel/v1`. [ADR 0012](adr/0012-product-transports.md) defines the
+`proto/carbonpanel/v1`. [ADR 0012](../adr/0012-product-transports.md) defines the
 compatibility window and migration sequence. Existing HTTP consumers are live
 contracts; routes are retained until equivalent behavior, permission scope,
 error mapping and generated clients are verified.

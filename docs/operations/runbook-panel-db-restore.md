@@ -57,7 +57,8 @@ Before a controller image or schema upgrade, take an extra on-demand copy with
 the named operator script. Ordinary `make test`, `scripts/web-build.sh`,
 `make clean`, `docker compose up` and `docker compose down` never invoke it.
 The named Compose image recreate is `scripts/compose-upgrade.sh` (see
-`docs/deployment-modes.md`); that script snapshots first when you pass `--apply`.
+[deployment modes](../deployment/deployment-modes.md)); that script snapshots
+first when you pass `--apply`.
 
 ```sh
 bash scripts/snapshot-panel-db.sh --data-dir "$DATA_DIR" --db "$DB"

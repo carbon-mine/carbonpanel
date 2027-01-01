@@ -8,7 +8,7 @@ Authorization boundary: no Carbon Panel release, no Docker Hub interaction, no
 deployment, no live or shared panel, no user data, no Docker socket mount, no
 secret output. A registry listing is a metadata write performed only by the
 separately authorized dispatch in
-[`.github/workflows/mcp-dist.yml`](../.github/workflows/mcp-dist.yml), never by
+[`.github/workflows/mcp-dist.yml`](../../.github/workflows/mcp-dist.yml), never by
 this runbook.
 
 ## 0. Static ownership values (approved, not operator input)

@@ -105,7 +105,7 @@ fragment anchor aborts the build. `scripts/test_maintained_guides.py` exercises
 the real pinned snapshots for both active channels and the no-manifest-edit
 refresh at the integration seam; Website Checks runs it on every docs change.
 The decision and its rationale are in
-[ADR 0050](adr/0050-maintained-operational-guides.md).
+[ADR 0050](../adr/0050-maintained-operational-guides.md).
 
 #### Automatic docs-only publication
 
@@ -215,8 +215,10 @@ SHA.
 
 A source pin does not make old prose correct. Authors must review guidance against
 the pinned implementation, especially deployment commands, external integrations,
-sleep modes, permissions, destructive actions and recovery. Open gaps are tracked
-in the [documentation backlog plan](plans/website-documentation-backlog.md).
+sleep modes, permissions, destructive actions and recovery. Check
+[Jira](https://carbonpanel.atlassian.net/jira/software/projects/OSS/boards/2)
+for open gaps. The [documentation backlog plan](../plans/website-documentation-backlog.md)
+records the original proposals.
 
 ## Build and verify
 
@@ -257,7 +259,7 @@ Pages/GitHub writes are separate, deterministic steps: verify the exact-commit
 artifacts first, then redeploy Pages, then verify the published `source.json`,
 then reconcile registries/GitHub. There is no cross-provider atomic transaction;
 a failed step is retried from the verified artifact, never by moving a published
-tag or overwriting a release. See [release operations](releases.md).
+tag or overwriting a release. See [release operations](../releases/README.md).
 
 Manual site-only publication is an explicit `workflow_dispatch` of
 `.github/workflows/landing.yml` with `deploy=true` on the trusted
@@ -358,7 +360,7 @@ fails the fragment build. Keep component changes
 in the website CI path filters. The marketing site self-hosts IBM Plex; the
 fragments retain the panel's current Inter and JetBrains Mono font roles. Font
 licences are included alongside the vendored files. See
-[artwork provenance](homepage-artwork.md).
+[artwork provenance](../development/homepage-artwork.md).
 
 The browser-console expression in
 `scripts/manual-review/homepage-demo-check.js` exercises the built, hydrated
@@ -437,13 +439,13 @@ passes the qualified-transaction gate with that exact receipt source. All
 channel and docs moves share ONE non-cancelling `pages-deploy` lock with no
 nested group or self-dispatch. The Nightly revision lives in the published
 artifact, marker and receipt — never in a tracked main file updated per build.
-See ADR 0052 and [release operations](releases.md).
+See ADR 0052 and [release operations](../releases/README.md).
 
 
 ## Public website response policy
 
 GitHub Pages serves the website behind Cloudflare. Apply the two rules in
-[the response policy](../packaging/website/cloudflare-response-rules.json)
+[the response policy](../../packaging/website/cloudflare-response-rules.json)
 to the zone's response header transform phase. Use a scoped credential with
 Zone Transform Rules write access. Add or update the rules by their references
 and retain the existing rules in the phase. The expressions cover
@@ -454,7 +456,7 @@ The baseline starts HSTS at one day on this host. The homepage also embeds
 a resource CSP in its HTML and uses same-origin scripts, fonts and images.
 The HTTP policy adds the framing directive because browsers ignore
 `frame-ancestors` in a meta policy. Docs pages have their own generated
-scripts. The disabled [docs CSP pilot](../packaging/website/cloudflare-docs-csp-report-only.json)
+scripts. The disabled [docs CSP pilot](../../packaging/website/cloudflare-docs-csp-report-only.json)
 is a separate response transform for eight exact Stable and Nightly HTML
 routes. It stages `Content-Security-Policy-Report-Only`. It allows same-origin
 scripts, hashes the approved inline script blocks and permits WebAssembly
@@ -507,7 +509,7 @@ homepage navigation and footer link to the roadmap. The public page
 uses the dashboard snapshot for an epic status pie, monthly completions, and
 status groups. The Jira dashboard stays private.
 
-The [roadmap Worker](../packaging/website/roadmap-worker/) runs on
+The [roadmap Worker](../../packaging/website/roadmap-worker/) runs on
 `*/15 * * * *` and answers only GET and HEAD at the two fixed API routes. Next Stable uses
 `/api/roadmap/next-stable`. Public requests read the stored snapshot. The
 scheduled task queries Jira Cloud v3 enhanced search with only the status field

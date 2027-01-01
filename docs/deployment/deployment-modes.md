@@ -43,7 +43,7 @@ scripts/compose-upgrade-rollback.sh \
 
 That copies the snapshot onto `carbon-panel.db` and drops WAL sidecars. It does
 not prune Docker volumes and does not delete world or backups directories.
-See `docs/runbook-panel-db-restore.md`.
+See [panel database recovery](../operations/runbook-panel-db-restore.md).
 
 ## Legacy remote Docker daemon identity
 
@@ -116,7 +116,7 @@ changing the default does not silently rewrite a running Geyser configuration.
 
 ## Hosted Compose qualification
 
-Run [Compose release qualification](../.github/workflows/compose-release-qualification.yml)
+Run [Compose release qualification](../../.github/workflows/compose-release-qualification.yml)
 with the successful build-only Release run ID, full staged product SHA, and prior
 published Stable release tag. To rehearse a harness PR, include a line in the
 PR body in the form below.

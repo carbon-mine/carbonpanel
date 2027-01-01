@@ -63,7 +63,7 @@ The implementation basis includes the [Studio route](../../web/src/routes/modpac
 [export handlers](../../internal/rpc/handlers/packwiz.go),
 [dependency reporting](../../internal/packwiz/dependencies.go),
 [staging invariant](../../knowledge/invariants/staged-updates.md),
-[sleep runbook](../runbook-sleep-baseline.md) and
+[sleep runbook](../operations/runbook-sleep-baseline.md) and
 [node-resolution rules](../../knowledge/architecture/node-resolution.md).
 Verify public claims against the selected release when implementing; this
 working branch contains ongoing runtime changes.

@@ -17,7 +17,8 @@ After a Pages deployment, verify the homepage, docs homepage, a Stable guide,
 a versioned guide, the sitemap, robots file, and agent overview through the
 public Cloudflare hostname. Compare them with the GitHub Pages origin. Check
 that duplicate guides canonicalize to an existing Stable URL and that the
-sitemap contains only canonical pages. Submit changed public URLs to IndexNow
-and use Search Console to inspect indexing and confirm sitemap retrieval.
+sitemap contains only canonical pages. Check whether the landing workflow
+[notified IndexNow](../releases/README.md#indexnow-notifications).
+Use Search Console to inspect indexing and confirm sitemap retrieval.
 
 Account and stateful demo routes are separate from the public documentation.
