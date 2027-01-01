@@ -4,8 +4,9 @@
 > The removal list and follow-ups below describe the split, not today's wire
 > contract or a migration procedure. Later work added [reviewed mod staging](../../internal/rpc/services/mod_update_apply_test.go)
 > and [scheduled updates](../../internal/scheduler/mod_update_task_test.go).
-> Consult the [task schema](../../proto/carbonpanel/v1/task.proto) before
-> interpreting stored tasks or field numbers.
+> Check the [task schema](../../proto/carbonpanel/v1/task.proto) for task types
+> and the [mod schema](../../proto/carbonpanel/v1/mod.proto) for the fields of
+> `UpdateModRequest` and `UpdateModResponse`.
 
 **Status:** split executed locally on `pr/729-stabilize` on top of
 `5f8af05ed79c6a29fd6ff33d94443a179c8e5744`. History and published ancestry are

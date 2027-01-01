@@ -11,12 +11,14 @@ change to the initial toggle state, not to the refresh interval.
   checks both the preview and the dialog. They set `serverRunning` to true for
   `RUNNING` or `STARTING`.
 - The [workspace test](../../web/carbon-panel/src/lib/components/worldview/WorldViewWorkspace.native-dimension.dom.test.ts)
-  checks that an explicit `false` starts Live off. A direct `/worlds` link
-  has no such inventory input; the workspace derives its own default from
-  map status. It does not establish that the server is running.
+  checks that an explicit `false` starts Live off. The direct map route
+  `/worlds/[server]/[world]` passes no inventory state. There the workspace
+  derives its default from map status, not a confirmed running server.
 - The [viewport tests](../../web/carbon-panel/src/lib/components/worldview/NativeMapViewport.dom.test.ts)
-  check initial values, including the default when mounted without the prop.
-  The initial state does not follow later starts and stops.
+  check explicit `true` and `false` values. The [test host](../../web/carbon-panel/test/fixtures/native-map-viewport-host.svelte)
+  defaults `initialServerRunning` to `true` and passes it to the viewport.
+  Even the default case therefore supplies `serverRunning`; it does not test
+  omitting the viewport prop or changing server state after mount.
 - Live off does not mean no requests. The [loader tests](../../web/carbon-panel/src/lib/features/worldview/native-map-loader.test.ts)
   distinguish complete saved tiles from incomplete ones that need a recheck.
 
