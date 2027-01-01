@@ -17,4 +17,4 @@
 ## Concepts
 
 - [Carbon Panel](overview.md) — Single-tenant, self-hosted Minecraft server controller with a Go daemon, SvelteKit console, Docker isolation, SQLite and a TCP proxy.
-- [Repository map](repo-map.md) — Top-level directories and the subsystem each one owns.
+- [Repository map](repo-map.md) — Top-level directory owners and locations for operations runbooks, acceptance matrices and publication data.
