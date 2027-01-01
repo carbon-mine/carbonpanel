@@ -55,11 +55,6 @@ export default defineConfig({
 				Banner: routes ? './src/components/VersionBanner.astro' : './src/components/DevelopmentBanner.astro',
 				Search: './src/components/Search.astro',
 			},
-			logo: {
-				dark: './public/brand-mark-light.svg',
-				light: './public/brand-mark-dark.svg',
-				alt: '',
-			},
 			customCss: ['./src/styles/custom.css'],
 			favicon: '/favicon.png',
 			social: [

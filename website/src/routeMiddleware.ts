@@ -16,6 +16,9 @@ export const onRequest = defineRouteMiddleware(({ locals }) => {
 	// its home and ends with the design system, which has no Starlight page.
 	if (path === group.label) page.pagination.prev = undefined;
 	for (const entry of page.head) {
+		if (entry.tag === 'link' && entry.attrs?.rel === 'sitemap') {
+			entry.attrs.href = page.siteTitleHref + 'sitemap-index.xml';
+		}
 		if (entry.tag === 'link' && entry.attrs?.rel === 'shortcut icon') {
 			entry.attrs.href = page.siteTitleHref + 'favicon.png';
 		}

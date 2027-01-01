@@ -30,7 +30,7 @@ documentation fixes are welcome.
 | `cmd/`, `internal/`, `pkg/` | Go backend: RPC services, Docker runtime, storage, scheduler, proxy. |
 | `proto/` | Protobuf definitions. The Go and TypeScript code is generated from them. |
 | `web/` | SvelteKit console (Svelte 5, Bun, Carbon design tokens) and Go embed package. |
-| `landing/`, `docs/` | Website and documentation sources. |
+| `website/`, `docs/` | Website and documentation sources. |
 | `knowledge/` | Agent-facing context base. |
 | `scripts/` | Build, review and verification tooling. |
 

@@ -65,7 +65,7 @@ focus states.
 
 ### Status pie
 
-Use the [status pie stylesheet](../../landing/roadmap/status-pie.css) for three
+Use the [status pie stylesheet](../../website/marketing-public/roadmap/status-pie.css) for three
 mutually exclusive statuses in one population. The circle shows shares and
 the adjacent definition list shows the exact counts. Keep category order and
 colour consistent. Set `--planned-share` to the first category's percentage and

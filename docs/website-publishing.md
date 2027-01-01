@@ -67,7 +67,9 @@ build. Check that the full commit and its source tree are available locally.
 Keep the original paths in matching `docs/stable-backports/<tag>/` and
 `docs/nightly-backports/<commit>/` overlays. A backport replaces existing
 snapshot files; it does not move the pin. Never fill a gap in a snapshot with
-an example or schema from the presentation checkout.
+an example or schema from the presentation checkout. The current `website/public/`
+directory overlays matching presentation files such as `version-switch.js`;
+the builder generates each schema from that channel’s pinned protobuf sources.
 
 The builder generates the API schema from the pinned protobuf sources using
 Buf 1.50.0 and the pinned OpenAPI plugin. The identity page and changelog are

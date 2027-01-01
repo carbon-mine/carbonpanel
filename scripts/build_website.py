@@ -79,7 +79,7 @@ def export_snapshot(root, revision, destination):
         raise ValueError("The documentation pin must be a full commit SHA derived from a tag.")
     present = version_contract.source_paths(root, revision)
     archive = subprocess.check_output(
-        ["git", "archive", "--format=tar", revision, "--", *present], cwd=root)
+        ["git", "-c", "core.autocrlf=false", "archive", "--format=tar", revision, "--", *present], cwd=root)
     with tarfile.open(fileobj=io.BytesIO(archive)) as source:
         source.extractall(destination, filter="data")
 
@@ -127,7 +127,7 @@ def publish_design_system(root, output):
         raise ValueError("Design-system publication links no longer match the source page.")
     page = page.replace(source_link, "./tokens.css").replace(
         "./README.md", "https://github.com/carbon-mine/carbonpanel/blob/main/docs/design-system/README.md")
-    page = page.replace("../../website/src/pages/index.astro", "../").replace(
+    page = page.replace('href="https://carbonpanel.dev/"', 'href="../"').replace(
         "../../website/marketing-public/assets/", "../assets/").replace(
         "../../website/marketing-public/roadmap/", "../roadmap/").replace(
         "../../website/src/content/docs/index.mdx", "../docs/").replace(
@@ -252,11 +252,15 @@ def stage_version(snapshot, source, project, route):
             rebase, text), encoding="utf-8")
 
 
-def build_site(project, routes, site, base):
+def build_site(project, routes, site, base, staging_route):
     """One lock, one Astro render. Index only pages owned by each version."""
     generated = project / "src/generated"
     (generated / "routes.json").write_text(json.dumps(routes), encoding="utf-8")
+    # Nightly qualification copies only the probe directory onto the prior
+    # site. Its generated scripts and styles must travel with the probe.
     environment = {**os.environ, "WEBSITE_BASE_PATH": base, "WEBSITE_ORIGIN": site,
+                   "WEBSITE_MEDIA_BASE_PATH": staging_route or base,
+                   "WEBSITE_ASSETS_DIR": (staging_route or "/").lstrip("/") + "_astro",
                    "ASTRO_TELEMETRY_DISABLED": "1"}
     npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
     if not npm:
@@ -266,6 +270,10 @@ def build_site(project, routes, site, base):
     subprocess.run([npm, "run", "build"], cwd=project, env=environment, check=True)
     dist = project / "dist"
     pagefind = project / "node_modules/.bin" / ("pagefind.cmd" if os.name == "nt" else "pagefind")
+    # The root sitemap is generated from final canonical routes below.
+    # Starlight also advertises version-local sitemaps, like pre-move builds.
+    for sitemap in dist.glob("sitemap-*.xml"):
+        sitemap.unlink()
     bases = sorted((item["route"] for item in routes), key=len, reverse=True)
     for i, entry in enumerate(routes):
         target = dist / entry["route"].strip("/")
@@ -280,6 +288,12 @@ def build_site(project, routes, site, base):
             copy = corpus / page.relative_to(target)
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(page, copy)
+        address = site.rstrip("/") + base + entry["route"].lstrip("/")
+        build_sitemap(corpus, "/", address.rstrip("/"))
+        shutil.move(corpus / "sitemap.xml", target / "sitemap-0.xml")
+        sitemap = ET.Element("sitemapindex", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+        ET.SubElement(ET.SubElement(sitemap, "sitemap"), "loc").text = address + "sitemap-0.xml"
+        ET.ElementTree(sitemap).write(target / "sitemap-index.xml", encoding="utf-8", xml_declaration=True)
         subprocess.run([str(pagefind), "--site", str(corpus), "--output-path",
                         str(target / "pagefind")], cwd=project, env=environment, check=True)
     return dist
@@ -534,7 +548,7 @@ def build(root, base, site, promotion=None):
             stage_version(snapshot, source, project, route)
             routes.append({"route": route, "channel": version["channel"],
                            "sidebar": version_sidebar(version["pages"], route)})
-        staged = build_site(project, routes, site, base)
+        staged = build_site(project, routes, site, base, staging_route)
         publish_design_system(root, staged)
         if output.exists():
             shutil.rmtree(output)
