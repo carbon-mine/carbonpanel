@@ -1,0 +1,26 @@
+---
+type: Workflow
+title: Model pull request CI demand
+description: Compare runner costs and gate delays using a pinned trace and explicit pool assumptions.
+status: stable
+owners: [oss-runtime]
+code_refs:
+  - scripts/ci_simulator.py
+  - scripts/test_ci_simulator.py
+  - scripts/testdata/ci_timings.csv
+sources:
+  - title: Offline PR concurrency model and assumptions
+    resource: ../../docs/research/ci-simulator.md
+---
+
+# Replay
+
+Run `python scripts/ci_simulator.py --raw` to inspect per-job timelines.
+Compare the held-out baseline before interpreting forecasts. Refresh timings
+and the dependency model together when the workflow changes.
+
+- The offline PR simulator replays a pinned baseline. Compare shard balance
+  only for complete, successful sibling groups within a replica. Forecast variants
+  and eligibility labels do not authorize skips, routing changes or live runs.
+
+See [CI scope and publication](../decisions/ci-scope-and-publication-queues.md).
