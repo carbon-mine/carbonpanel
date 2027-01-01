@@ -145,7 +145,7 @@ becomes load-bearing.
 ## MCP protocol smoke test
 
 ```sh
-node scripts/mcp-smoke.mjs
+node scripts/mcp/mcp-smoke.mjs
 ```
 
 It starts the pinned filesystem and git servers in temporary directories,
@@ -181,7 +181,7 @@ resolves. On Windows, if the client cannot spawn `npx`, use `cmd /c npx ...`.
 If a client ignores project-level MCP settings, add the same entries to its
 user configuration with an absolute path.
 
-`node scripts/mcp-smoke.mjs` proves read, write, edit, commit, merge and
+`node scripts/mcp/mcp-smoke.mjs` proves read, write, edit, commit, merge and
 conflict resolution against the pinned servers over real stdio in disposable
 temporary directories. [The capability matrix](../docs/development/knowledge-mcp-capability-matrix.md)
 records the exact tool calls and the remaining external step: Zed's CLI has no

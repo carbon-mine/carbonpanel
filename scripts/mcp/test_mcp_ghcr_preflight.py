@@ -7,17 +7,12 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import release  # noqa: E402
-import mcp_ghcr_identity as identity  # noqa: E402
-import mcp_ghcr_preflight as preflight  # noqa: E402
+from scripts import release
+from . import mcp_ghcr_identity as identity
+from . import mcp_ghcr_preflight as preflight
 
 DIGEST = "sha256:" + "a" * 64
 OTHER = "sha256:" + "b" * 64

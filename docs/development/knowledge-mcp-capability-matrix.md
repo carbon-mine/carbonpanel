@@ -25,7 +25,7 @@ The CLI equivalents are `make knowledge-mcp` and `make knowledge-mcp-git`.
 ## Reproducing the proof
 
 ```sh
-node scripts/mcp-smoke.mjs     # or: make knowledge-mcp-smoke
+node scripts/mcp/mcp-smoke.mjs     # or: make knowledge-mcp-smoke
 ```
 
 The harness spawns the two pinned servers over real stdio (newline-delimited

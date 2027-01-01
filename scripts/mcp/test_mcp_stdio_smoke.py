@@ -6,7 +6,7 @@
 
 The product MCP binary is owned by the core lane and is not available here.
 This test starts an owned mock stdio MCP server (read-only tool list matching
-the v1.0.40 stable set), drives it with scripts/mcp_stdio_smoke.py and asserts
+the v1.0.40 stable set), drives it with scripts.mcp.mcp_stdio_smoke and asserts
 the driver's success and failure paths. It proves the smoke procedure works;
 it is NOT evidence that the product image or a real panel was exercised.
 """
@@ -22,10 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import mcp_stdio_smoke  # noqa: E402
+from . import mcp_stdio_smoke
 
 MOCK_SERVER = r'''
 import json, os, sys

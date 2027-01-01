@@ -20,16 +20,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "mcp_build_only_packaged_smoke.py"
-sys.path.insert(0, str(SCRIPT.parent))
+from . import mcp_build_only_packaged_smoke as smoke
 
-import mcp_build_only_packaged_smoke as smoke  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def run_script(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, "-m", "scripts.mcp.mcp_build_only_packaged_smoke", *args],
         cwd=str(ROOT),
         text=True,
         capture_output=True,
@@ -55,7 +53,7 @@ class BuildOnlyPackagedSmokeScriptTests(unittest.TestCase):
             smoke = planned["stdio_smoke"]
             self.assertIn("MCP_ARTIFACT_VERSION=v0.9.7-check", planned["build_mcp"])
             self.assertEqual(smoke[smoke.index("--expect-version") + 1], "v0.9.7-check")
-            self.assertIn("scripts/mcp_stdio_smoke.py", smoke)
+            self.assertEqual(smoke[:3], [sys.executable, "-m", "scripts.mcp.mcp_stdio_smoke"])
             self.assertIn("--call-tool", smoke)
             self.assertIn("list_servers", smoke)
             self.assertIn("http://panel-fixture:8080", smoke)

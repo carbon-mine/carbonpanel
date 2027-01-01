@@ -41,7 +41,7 @@ counted. `go run ./internal/mcp/cataloggen` reports `entries=274 services=27`
 and `combined tools=218`; `internal/mcp/family_audit_test.go` asserts 284
 declared proto RPCs and a 284/274/10 (declared/mounted/unmounted) matrix split,
 while `internal/mcp/drift_test.go` asserts 27 mounted services and 274 mounted
-RPCs. `scripts/mcp-generated-artifacts-check.sh` reproduces the generated
+RPCs. `scripts/mcp/mcp-generated-artifacts-check.sh` reproduces the generated
 artifacts byte-for-byte from checked-in source.
 
 The gateway now mounts the **218-tool combined catalogue**: **284 declared
@@ -118,7 +118,7 @@ cautions recorded in this ADR.
   alias is promoted and no existing tag is overwritten.
 - The published image is verified by **anonymous pull** (package visibility is
   a separate claim from a successful authenticated push) and by a **real stdio
-  handshake** (`scripts/mcp_stdio_smoke.py`: initialize, `tools/list`, stdout
+  handshake** (`scripts/mcp/mcp_stdio_smoke.py`: initialize, `tools/list`, stdout
   hygiene, clean EOF) before any registry advertisement. The MCP Registry entry
   is verified by a read-only GET for the exact version after publication.
   Verification requires an active record with the same OCI identifier and

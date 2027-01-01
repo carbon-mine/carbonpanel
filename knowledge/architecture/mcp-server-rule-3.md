@@ -4,7 +4,7 @@ title: "MCP tool gateway — Rule (part 3)"
 description: "The nine formerly PENDING operations are now mounted by production"
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbonpanel-mcp, internal/mcp, internal/rpc/auth_interceptor.go, internal/rbac/mapping.go, scripts/mcp_build_only_packaged_smoke.py]
+code_refs: [cmd/carbonpanel-mcp, internal/mcp, internal/rpc/auth_interceptor.go, internal/rbac/mapping.go, scripts/mcp/mcp_build_only_packaged_smoke.py]
 sources:
   - title: Parent concept
     resource: mcp-server.md

@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 README = ROOT / "README.md"
 GUIDE = ROOT / "website/src/content/docs/guides/mcp-server.mdx"
 MUTATING = ("Create", "Update", "Delete", "Start", "Stop", "Restart", "Recreate", "Kick", "Ban")

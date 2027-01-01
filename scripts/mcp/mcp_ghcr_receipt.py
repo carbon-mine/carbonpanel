@@ -15,7 +15,7 @@ import sys
 import tarfile
 
 from scripts import release
-from scripts.validate_mcp_server_json import EXPECTED_IMAGE, EXPECTED_REPO_ID, SEMVER_RE
+from .validate_mcp_server_json import EXPECTED_IMAGE, EXPECTED_REPO_ID, SEMVER_RE
 
 ACTIONS = "repos/carbon-mine/carbonpanel/actions"
 WORKFLOW = "mcp-dist.yml"

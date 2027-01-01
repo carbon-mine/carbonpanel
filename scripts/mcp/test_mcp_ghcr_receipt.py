@@ -7,7 +7,7 @@ import json
 import tarfile
 import unittest
 
-from scripts import mcp_ghcr_receipt as receipt
+from . import mcp_ghcr_receipt as receipt
 
 SOURCE = "1" * 40
 HEAD = "2" * 40

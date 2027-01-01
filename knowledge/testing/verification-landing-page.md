@@ -29,7 +29,7 @@ make proto-lint
 ```sh
 go run ./cmd/knowledge-lint -root . -fix
 go run ./cmd/knowledge-lint -root .
-node scripts/mcp-smoke.mjs
+node scripts/mcp/mcp-smoke.mjs
 ```
 
 The linter runs the fixed queries in `knowledge/queries.yaml`. The MCP smoke

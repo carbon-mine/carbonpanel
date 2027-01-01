@@ -9,16 +9,15 @@ from __future__ import annotations
 import copy
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
+from . import validate_mcp_server_json as validator
 
-import validate_mcp_server_json as validator  # noqa: E402
-
+ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "docker" / "mcp.server.json").read_text(encoding="utf-8"))
 
 
@@ -150,6 +149,21 @@ class ManifestContractTests(unittest.TestCase):
         document = copy.deepcopy(BASELINE)
         document["repository"]["id"] = "1"
         self.assertTrue(any("repository.id" in error for error in errors_for(document)))
+
+    def test_public_cli_preserves_caller_paths_and_strict_exit_status(self):
+        script = ROOT / "scripts" / "validate_mcp_server_json.py"
+        with tempfile.TemporaryDirectory(prefix="manifest check ") as directory:
+            path = Path(directory) / "server listing.json"
+            command = [sys.executable, "-I", str(script), "--file", path.name, "--require-real-digest"]
+            path.write_text(json.dumps(BASELINE), encoding="utf-8")
+            result = subprocess.run(command, cwd=directory, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("all-zero placeholder", result.stderr)
+
+            path.write_text(json.dumps(published_listing()["server"]), encoding="utf-8")
+            result = subprocess.run(command, cwd=directory, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"OK: {path.name}", result.stdout)
 
     def test_cli_accepts_valid_manifest_and_rejects_mutation(self):
         with tempfile.TemporaryDirectory() as directory:

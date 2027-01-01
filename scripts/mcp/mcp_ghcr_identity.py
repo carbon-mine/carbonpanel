@@ -16,14 +16,9 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-
-import release  # noqa: E402
-from validate_mcp_server_json import EXPECTED_NAME  # noqa: E402
+from scripts import release
+from .validate_mcp_server_json import EXPECTED_NAME
 
 MCP_LABEL = "io.modelcontextprotocol.server.name"
 
