@@ -4873,7 +4873,8 @@ class PagesArtifactWaitTests(unittest.TestCase):
                         effective.get("actions"), "read",
                         "the artifacts REST list needs actions: read on the wait job")
                     checkouts = [step for step in steps
-                                 if str(step.get("uses", "")).startswith("actions/checkout@")]
+                                 if str(step.get("uses", "")).startswith(
+                                     ("actions/checkout@", "useblacksmith/checkout@"))]
                     for wait in waits:
                         run = str(wait["run"])
                         if ".trusted-release/scripts/" in run:
