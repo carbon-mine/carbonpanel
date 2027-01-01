@@ -227,8 +227,8 @@ def stage_version(snapshot, source, project, route):
     shutil.copytree(source / "public", project / "public" / prefix, dirs_exist_ok=True)
     (destination / "404.md").write_text(
         "---\ntitle: '404'\ntemplate: splash\npagefind: false\n"
-        "head:\n  - tag: meta\n    attrs: {name: robots, content: noindex}\n---\n"
-        "Page not found. Check the URL or try using the search bar.\n", encoding="utf-8")
+        "hero:\n  tagline: Page not found. Check the URL or try using the search bar.\n---\n",
+        encoding="utf-8")
     for page in destination.rglob("*.mdx"):
         original = docs / page.relative_to(destination)
 
@@ -267,7 +267,7 @@ def build_site(project, routes, site, base, staging_route):
         raise RuntimeError("Node.js and npm are required to build the website.")
     subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=project,
                    env=environment, check=True)
-    subprocess.run([npm, "run", "build"], cwd=project, env=environment, check=True)
+    subprocess.run([npm, "run", "astro", "--", "build"], cwd=project, env=environment, check=True)
     dist = project / "dist"
     pagefind = project / "node_modules/.bin" / ("pagefind.cmd" if os.name == "nt" else "pagefind")
     # The root sitemap is generated from final canonical routes below.
