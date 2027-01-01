@@ -1983,9 +1983,11 @@ class ReleaseTests(unittest.TestCase):
                     release, "run", side_effect=[legacy, incomplete]):
                 with self.assertRaisesRegex(ValueError, "release documentation"):
                     release.release_doc_paths("a" * 40)
-        with patch.object(release, "run", side_effect=[paths, "# Releases and versioning"]):
-            with self.assertRaisesRegex(ValueError, "ambiguous"):
-                release.release_doc_paths("a" * 40)
+        full = (release.ROOT / current[0]).read_text(encoding="utf-8")
+        for duplicate in (full, stub + full):
+            with patch.object(release, "run", side_effect=[paths, duplicate]):
+                with self.assertRaisesRegex(ValueError, "ambiguous"):
+                    release.release_doc_paths("a" * 40)
 
     def test_incomplete_release_docs_refuse_before_creating_a_tag(self):
         with tempfile.TemporaryDirectory() as directory:

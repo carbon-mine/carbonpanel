@@ -787,7 +787,21 @@ def release_doc_paths(commit):
         if paths == set(legacy):
             if guide and not guide.startswith("# Release guide moved") and "](releases/README.md)" not in guide:
                 return legacy
-        elif guide.startswith("# Release guide moved\n") and "](releases/README.md)" in guide:
+        # Only the complete navigation page may coexist with the new guides.
+        # A full guide appended to that page would make selection ambiguous.
+        elif guide.splitlines() == [
+            "# Release guide moved",
+            "",
+            "See [Releases and versioning](releases/README.md) for current instructions.",
+            "",
+            "## Container channels",
+            "",
+            "[Choose a container channel](releases/README.md#container-channels).",
+            "",
+            "## Downloads",
+            "",
+            "[Download and verify a release](releases/README.md#downloads).",
+        ]:
             return current
     raise ValueError("Missing or ambiguous release documentation at the target commit")
 
