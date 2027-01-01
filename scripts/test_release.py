@@ -1926,7 +1926,7 @@ class ReleaseTests(unittest.TestCase):
             output, _ = make_publish_fixture(directory, git_tag="carbonpanel-v1.0.1", semver="1.0.1")
             notes, generated = [], []
             with patch.object(release, "guard_publishing"), \
-                 patch.object(release, "run", side_effect=["docs/releases.md\ndocs/release-history.md", ""]), \
+                 patch.object(release, "run", side_effect=["docs/releases.md\ndocs/release-history.md", "# Releases and versioning", ""]), \
                  patch_gh_release_view(), \
                  patch.object(release, "github", side_effect=publish_github_reply(
                      notes, generated, output=output,
@@ -1977,6 +1977,12 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(release, "run", side_effect=[paths, stub]) as git:
             self.assertEqual(release.release_doc_paths("a" * 40), current)
             git.assert_called_with("git", "show", "a" * 40 + ":docs/releases.md")
+        legacy = "docs/releases.md\ndocs/release-history.md"
+        for incomplete in (stub, "", "# Release guide moved"):
+            with self.subTest(guide=incomplete), patch.object(
+                    release, "run", side_effect=[legacy, incomplete]):
+                with self.assertRaisesRegex(ValueError, "release documentation"):
+                    release.release_doc_paths("a" * 40)
         with patch.object(release, "run", side_effect=[paths, "# Releases and versioning"]):
             with self.assertRaisesRegex(ValueError, "ambiguous"):
                 release.release_doc_paths("a" * 40)

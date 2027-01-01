@@ -33,12 +33,13 @@ The MCP server guide is available in the [Stable documentation](https://carbonpa
 
 ## Links from earlier distributions
 
-Release archives and published guides link to four paths on the default
-branch: [releases](releases.md), [database restore](runbook-panel-db-restore.md),
+Earlier release bundles link to the release guide on the default branch.
+Authored guide links also use that branch, although the site builder pins
+them to each snapshot's revision when rendering. These addresses still work: [releases](releases.md), [database restore](runbook-panel-db-restore.md),
 [MCP smoke tests](runbook-mcp-smoke.md) and [website publishing](website-publishing.md).
 These pages preserve links and headings, not duplicate procedures. Use the
 destinations in the table above for new links. Release maintainers should
-retain each pointer while a supported archive or published guide links to it.
+retain each pointer while a supported archive or guide source links to it.
 
 ## Machine-readable sources
 

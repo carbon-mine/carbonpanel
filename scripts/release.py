@@ -780,13 +780,15 @@ def release_doc_paths(commit):
     paths = set(run("git", "ls-tree", "-r", "--name-only", commit, "--", *current, *legacy).splitlines())
     # Existing release archives point to main/docs/releases.md. A navigation
     # stub there is not a second guide; never use it as the tagged source.
-    if paths == {*current, legacy[0]}:
-        pointer = run("git", "show", f"{commit}:{legacy[0]}")
-        if pointer.startswith("# Release guide moved\n") and "](releases/README.md)" in pointer:
+    if paths == set(current):
+        return current
+    if paths in (set(legacy), {*current, legacy[0]}):
+        guide = run("git", "show", f"{commit}:{legacy[0]}").strip()
+        if paths == set(legacy):
+            if guide and not guide.startswith("# Release guide moved") and "](releases/README.md)" not in guide:
+                return legacy
+        elif guide.startswith("# Release guide moved\n") and "](releases/README.md)" in guide:
             return current
-    for layout in (current, legacy):
-        if paths == set(layout):
-            return layout
     raise ValueError("Missing or ambiguous release documentation at the target commit")
 
 
