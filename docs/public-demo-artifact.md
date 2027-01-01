@@ -24,9 +24,9 @@ named `public-demo`; the foundation selects it at compile time with
 | Source | Full 40-hex commit from `refs/heads/main` with an observed completed successful push CI run id for that exact SHA. |
 | Host | No hostname, origin, DNS record or deployment credential is committed. |
 
-The ordinary build refuses `CARBONPANEL_BUILD_PROFILE=demo`, unsets it, and
-embeds only `web/build`. The demo build writes only
-`web/demo-build`. A publication tree without the demo identity
+In the current layout, the ordinary build refuses
+`CARBONPANEL_BUILD_PROFILE=demo`, unsets it, and embeds only `web/build`.
+The demo build writes only `web/demo-build`. A publication tree without the demo identity
 files described below is refused, so the two outputs cannot be confused.
 
 Only the build profile selects the demo. `web/vite.config.ts` and
@@ -93,11 +93,23 @@ python3 scripts/public_demo_artifact.py pin-channel-receipt \
   --output pinned-nightly.json
 ```
 
-A manual `workflow_dispatch` is unchanged: it still reads the live index
-read-only into the same local receipt path. Both paths then package, validate,
-archive and recheck with the existing steps; the automatic path additionally
+A manual `workflow_dispatch` reads the live index into the same local receipt
+path. Both paths then package, validate, archive and recheck. The automatic path
 asserts that the packaged `final-<sha>` receipt, numeric artifact id, commit and
 digest match the downloaded channel receipt before staging.
+
+### Pinned revisions from before the console move
+
+The workflow requires exactly one `package.json` and `bun.lock` pair at `web`
+or the historical `web/carbon-panel` root. Missing, incomplete or ambiguous
+layouts fail. A manual dispatch pinned to a pre-move main commit uses that
+revision's scripts and `web/carbon-panel/demo-build` for inspection only.
+Even if Nightly matches, staging records `promotion_eligible: false` and the
+trusted preflight returns `hold`, not promotion evidence. The workflow event
+and pinned checkout selector determine this case, not the downloaded package.
+The verifier still checks the exact old build selection, v2 archive, extracted
+tree, Nightly receipt and any selected rollback checkpoint. Mismatches fail.
+Automatic runs and current-layout candidates cannot use this exception.
 
 ## Build identity and immutable manifest
 
@@ -107,9 +119,9 @@ A demo build contains two identity files written by
 - `demo.json` — `profile: "public-demo"`, `sourceRevision` (the full source SHA)
   and the UI `version`.
 - `demo-manifest.json` — the browser gate identity, schema
-  `carbon-panel-demo-gate/v1`: `sourceCommit`, `buildProfile` and `assetDigest`.
-  `assetDigest` is the gate's SHA-256 over sorted `path NUL file bytes NUL`
-  records, excluding `demo-manifest.json` itself.
+  `carbon-panel-demo-gate/v2`: `sourceCommit`, `buildProfile` and `assetDigest`.
+  `assetDigest` is the gate's SHA-256 over the schema and path-sorted JSON
+  records of path, size and file SHA-256, excluding both manifests.
 
 `package` verifies both files against the pinned source, confirms `demo.json`
 and `version.json` agree, and recomputes the gate digest before copying. It then
@@ -122,7 +134,7 @@ The artifact root contains:
 - `public-demo-manifest.json` — source, build selection, gate identity, demo
   stamp, Nightly receipt, distribution identity and the complete file list.
 
-`public-demo-manifest.json` records `build_selection` exactly as
+For a current candidate, `public-demo-manifest.json` records `build_selection` exactly as
 `CARBONPANEL_BUILD_PROFILE=demo`, `scripts/web-demo-build.sh`, and
 `web/demo-build`. It also records `gate_manifest` and `demo_stamp`
 so a consumer can recover the build identity from the packaged root; the
@@ -137,8 +149,8 @@ read as if it had passed CI.
 
 The digest has two different scopes:
 
-- The gate digest (`demo-manifest.json:assetDigest`) covers sorted
-  `path NUL file bytes NUL` records and explicitly excludes both
+- The gate digest (`demo-manifest.json:assetDigest`) covers the schema and
+  sorted file records described above and explicitly excludes both
   `demo-manifest.json` and `public-demo-manifest.json`. That is the exclusion
   list in `scripts/demo-gate/artifact.mjs`, so the browser gate recomputes the
   same build-stamped digest from a raw demo build (only `demo-manifest.json`
@@ -207,9 +219,10 @@ candidate source. The last-good demo artifact is retained as its manifest,
 archive and archive receipt, keyed by source commit and archive SHA-256. The
 candidate must descend from that retained last-good commit. On a failed preview,
 header check, route check or later verification, restore the retained last-good
-archive, re-run `validate`/`validate-archive` and re-run the live recheck. Never
-rebuild a historical SHA and present it as proof of the bytes that were
-previously served.
+archive and re-run `validate`/`validate-archive` for current-layout bytes.
+For a pre-move archive, use the retained rollback checks below. Re-run the live
+recheck before attempting promotion again. Never rebuild a historical SHA and
+present it as proof of the bytes that were previously served.
 
 The workflow keeps 90 days of staging artifacts. That is a retention aid, not a
 promotion: a host deployment must still prove its own last-good artifact and
@@ -247,8 +260,7 @@ decision here is still offline: re-run `recheck` against the live index
 immediately before switching, and never rebuild a historical SHA as proof.
 
 The rollback side is proven from bytes, not assumed. `--last-good-archive` and
-`--last-good-archive-receipt` are required and are checked through the same
-`validate-archive` path used for any v2 archive: the receipt must pin the
+`--last-good-archive-receipt` are required. As for any v2 archive, the receipt must pin the
 archive SHA-256 and size, the embedded manifest must re-validate against the
 extracted files, and the separately retained `--last-good-manifest` must be the
 byte-identical file the archive carries. Its source commit, manifest SHA-256 and
@@ -256,6 +268,14 @@ artifact tree SHA-256 must all equal the retained manifest's. A missing,
 truncated or altered last-good archive, a mismatched receipt, or a re-serialized
 manifest fails verification. Verification never writes, rebuilds or synthesizes
 a rollback archive; if the bytes were not retained, the check fails closed.
+
+For promotion, the pre-move v2 selection is accepted **only on the retained
+rollback side**: the same `CARBONPANEL_BUILD_PROFILE=demo` and
+`scripts/web-demo-build.sh`, with exactly `web/carbon-panel/demo-build` as
+output and no extra fields. Use the original manifest, archive and receipt in
+`verify-promotion`'s last-good arguments. Do not rewrite the path. Standalone
+`validate`, `validate-archive` and new candidates require the current selection;
+a historical staging build is not evidence of a previous deployment.
 
 The currently deployed legacy demo predates the v2 archive lane and has no
 retained v2 archive/receipt pair. It therefore cannot serve as the rollback
@@ -383,11 +403,12 @@ python3 -m unittest scripts.test_cloudflare_workers_promotion -v
 `.github/workflows/public-demo-artifact.yml` runs after a qualified main Nightly
 publication, or on explicit main dispatch. It has read-only `contents`/`actions`
 permissions and uploads a staging package plus a separate preflight decision.
-It checks that `web/build/index.html` is absent before and after running
-`scripts/web-demo-build.sh`, then packages `web/demo-build`.
+It checks that `build/index.html` is absent under the pinned console root
+before and after running `scripts/web-demo-build.sh`, then packages that root's
+`demo-build`. See [pinned revisions](#pinned-revisions-from-before-the-console-move).
 
-After packaging, the preflight re-reads the public Nightly index and checks
-candidate ancestry against the deployed rollback source. It reads the
+After packaging, the preflight re-reads the public Nightly index. For current
+candidates it checks ancestry against the deployed rollback source. It reads the
 public demo's source and version anonymously and discovers a
 `public-demo-last-good-<sha>` artifact from a completed, successful, approved
 Worker rollout on this repository's main branch. Discovery checks the

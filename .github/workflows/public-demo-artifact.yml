@@ -84,7 +84,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       source_commit: ${{ steps.pinned.outputs.sha }}
-      promotion_eligible: ${{ steps.recheck.outputs.eligible }}
+      console_root: ${{ steps.console.outputs.root }}
+      promotion_eligible: ${{ steps.staging.outputs.eligible }}
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Pin the exact source revision
@@ -331,18 +332,17 @@ jobs:
             --receipt .public-demo/public-demo-archive.json
 
       - name: Recheck the latest eligible Nightly before staging
-        id: recheck
         run: |
           python3 scripts/public_demo_artifact.py recheck \
             --manifest .public-demo/artifact/public-demo-manifest.json \
             --artifact .public-demo/artifact \
             --nightly-url https://carbonpanel.dev/version-index.json \
             --output .public-demo/recheck.json
-          echo "eligible=$(jq -r .eligible .public-demo/recheck.json)" >> "$GITHUB_OUTPUT"
 
       - name: Record the staging receipt and summary
+        id: staging
         env:
-          SOURCE_SHA: ${{ steps.pinned.outputs.sha }}
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
         run: |
           python3 - <<'PY'
           import json
@@ -353,6 +353,19 @@ jobs:
           manifest = json.loads((root / "artifact/public-demo-manifest.json").read_text())
           recheck = json.loads((root / "recheck.json").read_text())
           archive = json.loads((root / "public-demo-archive.json").read_text())
+          if not isinstance(recheck["eligible"], bool):
+              raise SystemExit("Expected boolean recheck eligibility")
+          # The pinned recheck predates the move and can still report an eligible Nightly.
+          console = os.environ["CONSOLE_ROOT"]
+          if console != "web":
+              if console != "web/carbon-panel" or os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch":
+                  raise SystemExit("Unexpected pinned console layout for this event")
+              recheck["eligible"] = False
+              recheck["reason"] = "Manual pre-move builds are for inspection only."
+              recheck["promotion"]["action"] = "hold"
+              (root / "recheck.json").write_text(json.dumps(recheck, indent=2) + "\n")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+              print(f"eligible={str(recheck['eligible']).lower()}", file=stream)
           receipt = {
               "schema": "carbon-panel-public-demo-staging/v1",
               "source_commit": manifest["source"]["commit"],
@@ -468,6 +481,7 @@ jobs:
       - name: Decide the read-only preflight
         env:
           SOURCE_SHA: ${{ needs.package.outputs.source_commit }}
+          CONSOLE_ROOT: ${{ needs.package.outputs.console_root }}
           CHECKPOINT_ID: ${{ steps.checkpoint.outputs.id }}
           CHECKPOINT_SOURCE: ${{ steps.checkpoint.outputs.source }}
           HOLD_REASON: ${{ steps.checkpoint.outputs.hold }}
@@ -477,6 +491,7 @@ jobs:
           args=()
           if [[ -n "$CHECKPOINT_ID" ]]; then args+=(--retained .public-demo/last-good --retained-source "$CHECKPOINT_SOURCE"); fi
           python3 -m scripts.public_demo_preflight decide --source-commit "$SOURCE_SHA" \
+            --event "$GITHUB_EVENT_NAME" --console-root "$CONSOLE_ROOT" \
             --candidate .public-demo/preflight --live-index "$RUNNER_TEMP/live-index.json" \
             --hold-reason "$HOLD_REASON" "${args[@]}" --checkpoint-selection .public-demo/decision/checkpoint.json \
             --output .public-demo/decision/decision.json
