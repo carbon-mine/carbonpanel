@@ -557,6 +557,7 @@ class PrepareProjectStagingTests(unittest.TestCase):
             with patch("shutil.which", return_value="npm"), patch("subprocess.run") as run:
                 output = build_site(project, routes, origin, "/", None)
             commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(commands[1], ["npm", "run", "astro", "--", "build"])
             self.assertEqual(sum(cmd[-1] == "build" for cmd in commands), 1)
             self.assertEqual(len(commands), 2 + len(routes))
             for entry, command in zip(routes, commands[2:]):
