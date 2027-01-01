@@ -693,6 +693,10 @@ test('registry mirror deploy serialization matches its mutating job eligibility'
 
 test('race checks use per-suite numbering, unchanged lane arguments and one gate dependency', () => {
   const source = read('ci.yml');
+  const policy = read('toolchain-policy.yml');
+  for (const trigger of ['pull_request', 'push']) {
+    assert.ok(jobSection(policy, trigger).includes("'scripts/race_matrix.py'"));
+  }
   const scope = jobSection(source, 'scope');
   const race = jobSection(source, 'test-race');
   assert.match(scope, /^      race_matrix: \$\{\{ steps\.race\.outputs\.race_matrix \}\}$/m);
