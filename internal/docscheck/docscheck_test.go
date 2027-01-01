@@ -1139,10 +1139,6 @@ func TestSwitchWithoutCaseAssertion(t *testing.T) {
 func TestArchitectureSeamsAreCitedAndExist(t *testing.T) {
 	root := repoRoot(t)
 	const design = "DESIGN.md"
-	if _, err := os.Stat(filepath.Join(root, design)); err != nil {
-		t.Skipf("%s is not present in this checkout: %v", design, err)
-	}
-
 	problems, err := CheckRecordedSeams(root, design)
 	if err != nil {
 		t.Fatalf("CheckRecordedSeams: %v", err)
