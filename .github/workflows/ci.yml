@@ -79,15 +79,10 @@ jobs:
 
   test-backend:
     name: Backend Test Suite
-    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository (Blacksmith)
-        if: startsWith(runner.name, 'blacksmith-')
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-
       - name: Checkout Repository
-        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -117,10 +112,15 @@ jobs:
   # operation must make CI RED for every change, so there is no skip path.
   mcp-coverage:
     name: MCP Full Coverage & stdio Conformance
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -150,10 +150,15 @@ jobs:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
     name: Windows Compile Test
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -208,10 +213,17 @@ jobs:
 
   lint-backend:
     name: Backend Lint & Vet
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
     steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 0
+
       - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -334,7 +346,7 @@ jobs:
     needs: scope
     if: github.event_name != 'merge_group' && needs.scope.outputs.presentation_only != 'true'
     name: ${{ matrix.lane == 'full' && 'Go Race Detector' || format('Go Race Detector / {0}', matrix.lane) }}
-    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-latest
     # PRs partition the expensive services test binary. Main retains the
     # original uncached package run, including same-process interactions.
     strategy:
@@ -344,12 +356,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Checkout Repository (Blacksmith)
-        if: startsWith(runner.name, 'blacksmith-')
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-
       - name: Checkout Repository
-        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
@@ -417,19 +424,14 @@ jobs:
 
   test-frontend:
     name: Frontend Quality & Build Gate
-    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-latest
 
     defaults:
       run:
         working-directory: web/carbon-panel
 
     steps:
-      - name: Checkout Repository (Blacksmith)
-        if: startsWith(runner.name, 'blacksmith-')
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-
       - name: Checkout Repository
-        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Bun
@@ -461,21 +463,16 @@ jobs:
   test-frontend-a11y:
     if: github.event_name != 'merge_group'
     name: Frontend Accessibility Journey (Chromium)
-    # Match the Ubuntu 24.04 base across primary and fallback runners; Microsoft's
-    # apt repo returns HTTP 403 for Ubuntu 26.04 (ubuntu-latest).
-    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
+    # Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
       - name: Configure private browser cache
         run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/carbonpanel-a11y-browsers" >> "$GITHUB_ENV"
 
-      - name: Checkout Repository (Blacksmith)
-        if: startsWith(runner.name, 'blacksmith-')
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-
       - name: Checkout Repository
-        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node

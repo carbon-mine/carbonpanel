@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: CI runner routing and Blacksmith fallback
-description: Route only heavy, unprivileged CI jobs to Blacksmith behind a fail-closed variable and rerun fallback.
+description: Route only high-ROI, unprivileged CI jobs to Blacksmith behind a fail-closed variable and automatic rerun fallback.
 status: stable
 owners: [oss-runtime]
 code_refs:
@@ -21,9 +21,11 @@ sources:
 
 # Decision
 
-- Route only heavy, unprivileged CI jobs to `blacksmith-4vcpu-ubuntu-2404`:
-  `test-backend`, `test-race`, `test-frontend`, `test-frontend-a11y` in
+- Route only high-ROI, unprivileged Linux CI jobs to
+  `blacksmith-4vcpu-ubuntu-2404` (measured 2.4x-5.4x faster so the org budget
+  lasts all month): `lint-backend`, `mcp-coverage`, `test-windows-compile` in
   `ci.yml`, and `module-images`, `panel-image` in `build-inputs.yml`.
+- Preserve `fetch-depth: 0` on both checkout steps in `lint-backend`.
 - Gate each with
   `runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}`.
   Unset/non-`true` `BLACKSMITH_ENABLED` fails closed to `ubuntu-24.04`, and
@@ -34,18 +36,19 @@ sources:
   and calls `rerun-failed-jobs` only when a job failed before start
   (`runner_id` 0/null, empty `steps`) with a `blacksmith-*` label or spend-limit
   annotation. Attempt 2 routes those failed jobs to `ubuntu-24.04`.
-- Match Ubuntu 24.04 across primary and fallback runners for Playwright's
-  Microsoft apt repo (`ubuntu-latest` Ubuntu 26.04 returns HTTP 403).
 - Gate `useblacksmith/checkout` and `useblacksmith/setup-docker-builder` on
   `startsWith(runner.name, 'blacksmith-')` with `actions/checkout` and
   `docker/setup-buildx-action` fallback steps.
-- Keep lint, lightweight checks, docs, scheduled, release, publishing, and
-  disposable-runner qualification workflows on GitHub-hosted runners.
+- Keep `test-race`, `test-backend`, `test-frontend`, `test-frontend-a11y`
+  (pinned to `ubuntu-24.04` for Playwright), Windows/macOS jobs (20x macOS
+  burn), docs, scheduled, release, publishing, and qualification workflows on
+  GitHub-hosted runners.
 
 # Operations
 
-- Configure spend limits at `$0` ("Block new jobs") and Sticky Disk branch
-  protection so pull requests hydrate read-only caches.
+- Configure spend limits (e.g., `$0` free-only or `$30` cap) with "Block new
+  jobs" and enable Sticky Disk branch protection so PRs hydrate read-only
+  caches.
 
 # Read next
 

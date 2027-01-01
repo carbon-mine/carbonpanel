@@ -680,9 +680,9 @@ test('pull requests run the tests of the ruleset check', () => {
   assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
 });
 
-test('only selected performance-sensitive CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
+test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
   const expected = new Map([
-    ['ci.yml', ['test-backend', 'test-race', 'test-frontend', 'test-frontend-a11y']],
+    ['ci.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
     ['build-inputs.yml', ['module-images', 'panel-image']],
   ]);
   const runsOn =
@@ -718,6 +718,10 @@ test('only selected performance-sensitive CI jobs route to Blacksmith with GitHu
       assert.ok(block.includes(`    ${runsOn}\n`), `${name}:${id}: must use gated Blacksmith runs-on with ubuntu-24.04 fallback`);
       assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/checkout@[0-9a-f]{40}/);
       assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: actions\/checkout@[0-9a-f]{40}/);
+      if (name === 'ci.yml' && id === 'lint-backend') {
+        assert.match(block, /uses: useblacksmith\/checkout@[0-9a-f]{40}(?: #.*)?\n\s+with:\n\s+fetch-depth: 0/);
+        assert.match(block, /uses: actions\/checkout@[0-9a-f]{40}(?: #.*)?\n\s+with:\n\s+fetch-depth: 0/);
+      }
       if (name === 'build-inputs.yml') {
         assert.match(block, /if: startsWith\(runner\.name, 'blacksmith-'\)\n\s+uses: useblacksmith\/setup-docker-builder@[0-9a-f]{40}/);
         assert.match(block, /if: \$\{\{ !startsWith\(runner\.name, 'blacksmith-'\) \}\}\n\s+uses: docker\/setup-buildx-action@[0-9a-f]{40}/);
