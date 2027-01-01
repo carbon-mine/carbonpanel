@@ -107,8 +107,13 @@ class ForecastTests(unittest.TestCase):
             self.assertEqual(job.pool == 'external', 'BLACKSMITH_ENABLED' in block)
             if name == ci.GATE:
                 needs = set(re.findall(r'^      - ([\w-]+)$', block, re.M))
-                self.assertIn('test-race', needs)
+                self.assertTrue({'scope', 'test-race', ci.CHROMIUM, ci.CROSS_ENGINE} <= needs)
                 self.assertEqual(set(job.needs), (needs - {'test-race'}) | set(lanes))
+            elif name in (ci.CHROMIUM, ci.CROSS_ENGINE):
+                # The pinned attempts started both browsers independently. Only
+                # the current workflow waits for the browser pilot decision.
+                self.assertEqual(job.needs, ())
+                self.assertEqual(re.findall(r'^    needs: (.+)$', block, re.M), ['scope'])
             else:
                 self.assertEqual(list(job.needs), re.findall(r'^    needs: (.+)$', block, re.M))
 
