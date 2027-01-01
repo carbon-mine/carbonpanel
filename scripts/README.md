@@ -28,6 +28,16 @@ must use the scripts and layout at its own revision.
 | Console | [web-build.sh](web-build.sh), [web-demo-build.sh](web-demo-build.sh) | Ordinary and public-demo builds are separate. |
 | Review | [manual-review/review.sh](manual-review/README.md), [review/run.mjs](review/README.md), [demo-gate/run.mjs](demo-gate/README.md) | See the linked guides for dependencies, fixtures and supported options. |
 
+## Verification fixtures
+
+| Area | Entry points | Purpose |
+| --- | --- | --- |
+| Windows | [windows-verification-evidence.ps1](windows-verification-evidence.ps1), [test-windows-verification-evidence.ps1](test-windows-verification-evidence.ps1) | Dot-source the first file in PowerShell; see [Windows evidence](../docs/testing/windows-verification.md) for collection and policy tests. |
+| Windows | [windows-clean-profile-ci.ps1](windows-clean-profile-ci.ps1), [test-windows-clean-profile-ci.ps1](test-windows-clean-profile-ci.ps1), [test-update-carbonpaneldev.ps1](test-update-carbonpaneldev.ps1) | Clean-profile CI and updater fixtures. |
+| Node | [test_node_installer_fixture.py](test_node_installer_fixture.py), [qualify-node-installer-systemd.sh](qualify-node-installer-systemd.sh) | Offline installer checks; the second requires an owned, disposable [Linux systemd environment](../docs/deployment/node-installer.md#linux-systemd-qualification-fixture). |
+| Console | [dev.test.ts](dev.test.ts), [web-build-selector.test.mjs](web-build-selector.test.mjs) | Run with `bun test` and `node --test`, respectively. |
+| Review | [a11y](manual-review/e2e/a11y-check.mjs), [changelog](manual-review/e2e/changelog-switcher-dom.mjs), [worldview](manual-review/e2e/worldview-five-state-matrix.mjs) | Browser fixtures; use the [manual review setup](manual-review/README.md). |
+
 ## Distribution and operations
 
 These are interfaces, **not** a sequence to run. Follow the
