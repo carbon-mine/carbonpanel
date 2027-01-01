@@ -165,8 +165,9 @@ canonical, with no double slashes or appended version prefixes. The `Pinned to
 <short>` link uses `${repository}/commit/<FULL_SHA>` on every route. The same
 index drives direct URL validation, search scoping, sitemap/canonical URLs and
 Pages metadata. The builder stages each snapshot under its route prefix and
-runs Astro once for the marketing pages and all Starlight routes. Check asset
-URLs, search scope and missing-page handling under each prefix. Where a
+runs Astro once for the marketing pages and all Starlight routes. Pagefind
+indexes each edition separately. Check asset URLs, search scope and the
+rendered `404.html` under each prefix. Where a
 Nightly or immutable page has a Stable counterpart, its canonical URL points
 to Stable. See [Website discoverability](website-discoverability.md).
 
@@ -342,14 +343,16 @@ panel keeps its original network, loading and authorization wrappers.
 The console owns these fragments because they import its Svelte components
 and scheduling model. To check fragment compilation separately, run
 `(cd web && bun install --frozen-lockfile && bun run build:homepage)`.
-`.website-build/landing/` holds intermediate assets and markup for Astro, not
-a standalone site. Use the [combined preview](#build-and-verify) to inspect
-the homepage. Commit the sources, not the generated bundles or fixture manifest.
+The build stages static assets in `.website-build/landing/` and prerendered
+markup and asset URLs in `.website-build/fragment-render/fragments.json`.
+Neither is a standalone site. Use the [combined preview](#build-and-verify)
+to inspect the homepage. Commit the sources, not the generated outputs.
 
 The homepage build derives cache keys from the built stylesheet and script
 bytes, so identical inputs keep identical URLs and a change invalidates only
-the asset that changed. Use the generated URLs in `website/src/pages/index.astro`
-rather than setting `?v=` queries by hand. Keep component changes
+the asset that changed. `website/src/pages/index.astro` must reference each
+asset once through `fragments.assets`; a manual query or duplicate reference
+fails the fragment build. Keep component changes
 in the website CI path filters. The marketing site self-hosts IBM Plex; the
 fragments retain the panel's current Inter and JetBrains Mono font roles. Font
 licences are included alongside the vendored files. See
