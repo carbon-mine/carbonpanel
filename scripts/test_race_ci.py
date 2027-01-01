@@ -57,6 +57,98 @@ class RaceCITests(unittest.TestCase):
                 self.assertEqual(command.call_args.kwargs, {"cwd": race_ci.SERVICE, "check": True})
 
 
+class RacePlannerTests(unittest.TestCase):
+    def test_longest_first_uses_current_median_including_zero_and_stable_ties(self):
+        names = ["TestC", "TestB", "Example", "BenchmarkLoad", "TestA", "TestZero", "FuzzRead"]
+        weights = {"TestA": 10, "TestB": 6, "TestC": 4, "TestZero": 0, "TestGone": 200}
+        # The two unmeasured tests get 5 seconds each, not 6 from including TestGone.
+        for count, expected in (
+            (2, [["TestA", "FuzzRead", "TestZero"], ["TestB", "Example", "TestC"]]),
+            (3, [["TestA", "TestZero"], ["TestB", "TestC"], ["Example", "FuzzRead"]]),
+        ):
+            for order in (names, list(reversed(names)), names[2:] + names[:2]):
+                with self.subTest(count=count, order=order):
+                    inventory = "\n".join(order)
+                    self.assertEqual(race_ci.weighted_shards(inventory, weights, count), expected)
+                    runnable = sorted(set(names) - {"BenchmarkLoad"})
+                    self.assertEqual(race_ci.weighted_shards(inventory, {"TestGone": 1}, count),
+                                     [runnable[i::count] for i in range(count)])
+
+    def test_zero_timings_still_seed_every_lane(self):
+        weights = {"TestA": 0, "TestB": 0}
+        for inventory in ("TestA\nTestB\nTestNew", "TestNew\nTestB\nTestA"):
+            self.assertEqual(race_ci.weighted_shards(inventory, weights, 3),
+                             [["TestA"], ["TestB"], ["TestNew"]])
+
+    def test_invalid_or_empty_partitions_are_refused(self):
+        source = "TestA\nTestB\n"
+        for inventory in ("", "BenchmarkLoad\n", source + "TestA", source + "log", source + "\n"):
+            with self.subTest(inventory=inventory), self.assertRaises(ValueError):
+                race_ci.weighted_shards(inventory, {}, 2)
+        for invalid in (-1, "unknown", True, float("nan"), float("inf")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                race_ci.weighted_shards(source, {"TestA": invalid}, 2)
+        with self.assertRaises(ValueError):
+            race_ci.weighted_shards(source, {}, 3)
+        for index, count in ((0, 2), (3, 2), (1, 1)):
+            with self.subTest(index=index, count=count), patch.object(subprocess, "check_output") as listing:
+                with self.assertRaises(ValueError):
+                    race_ci.run("split", target="rpc", index=index, count=count)
+                listing.assert_not_called()
+
+    def test_exact_package_and_test_union_for_every_lane(self):
+        targets = {"scheduler": "panel/scheduler", "rpc": "panel/rpc", "services": "panel/rpc/services"}
+        nested = "panel/rpc/services/sub"
+        listing = "\n".join([nested, *targets.values()])
+        names = ["TestA", "FuzzRead", "TestNew", "Example", "TestB"]
+        expected = {(package, name) for package in targets.values() for name in names} | {(nested, None)}
+        for count in (2, 3):
+            with self.subTest(count=count), patch.object(subprocess, "run") as command, \
+                 patch.object(subprocess, "check_output", side_effect=[listing, "\n".join(targets.values())]) as ls:
+                race_ci.run("split-packages", delegated=list(targets))
+                self.assertEqual(ls.call_args.args[0], ["go", "list", "-race", "./internal/scheduler",
+                                                        "./internal/rpc", "./internal/rpc/services"])
+                command.assert_called_once_with(["go", "test", *race_ci.TEST_FLAGS, nested], check=True)
+                seen = {(nested, None)}
+                for target, package in targets.items():
+                    for index in range(1, count + 1):
+                        inventory = "\n".join(names[index:] + names[:index] + ["BenchmarkLoad"])
+                        ls.side_effect = [listing, package, inventory]
+                        with patch.object(race_ci, "observe") as observe:
+                            race_ci.run("split", target=target, index=index, count=count)
+                        binary = Path(command.call_args.args[0][5])
+                        directory = race_ci.SPLIT_PACKAGES[target]
+                        command.assert_called_with(["go", "test", "-race", "-c", "-o", str(binary), directory],
+                                                   check=True)
+                        ls.assert_called_with([binary, "-test.list", "."], cwd=directory, text=True)
+                        selected = observe.call_args.kwargs["selected"]
+                        self.assertEqual(observe.call_args.kwargs["cwd"], directory)
+                        self.assertEqual(observe.call_args.args[0], [
+                            "go", "tool", "test2json", "-t", "-p", package, binary, "-test.run",
+                            "^(" + "|".join(selected) + ")$", "-test.timeout", "35m", "-test.count=1",
+                            "-test.paniconexit0", "-test.v=test2json"])
+                        self.assertTrue(selected)
+                        for name in selected:
+                            self.assertNotIn((package, name), seen)
+                            seen.add((package, name))
+                self.assertEqual(seen, expected)
+
+    def test_partial_delegation_keeps_services_and_rejects_bad_package_lists(self):
+        listing = "panel/scheduler\npanel/rpc\npanel/rpc/services"
+        with patch.object(subprocess, "check_output", side_effect=[listing, "panel/scheduler"]), \
+             patch.object(subprocess, "run") as command:
+            race_ci.run("split-packages", delegated=["scheduler"])
+            command.assert_called_once_with(["go", "test", *race_ci.TEST_FLAGS, "panel/rpc", "panel/rpc/services"],
+                                             check=True)
+        for packages, separate in (("", ""), (listing + "\npanel/rpc", "panel/rpc"), (listing, "panel/other"),
+                                   (listing, ""), (listing, "panel/rpc\npanel/rpc"), ("panel/rpc", "panel/rpc")):
+            with self.subTest(packages=packages, separate=separate), patch.object(subprocess, "run") as run, \
+                 patch.object(subprocess, "check_output", side_effect=[packages, separate]):
+                with self.assertRaises(ValueError):
+                    race_ci.run("split-packages", delegated=["rpc"])
+                run.assert_not_called()
+
+
 class RaceTimingTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -195,3 +287,38 @@ class RaceTimingTests(unittest.TestCase):
                     self.assertEqual(package["tests"]["TestA"]["status"], "unknown")
                 else:
                     self.assertEqual(package["tests"]["TestB"]["status"], "pass")
+
+    def test_split_cli_uses_full_path_weights_and_requires_pass_or_skip_without_report(self):
+        package = "panel/rpc"
+        snapshot = self.path.with_name("weights.json")
+        snapshot.write_text(json.dumps({package: {"TestB": 7.5, "TestA": 1, "TestC": 2}}), encoding="utf-8")
+        event = {"Action": "skip", "Package": package, "Test": "TestB"}
+        with patch.object(race_ci, "SNAPSHOT", snapshot), patch.object(subprocess, "run"), \
+             patch.object(subprocess, "check_output") as listing:
+            for events in ([event], [], [event, event], [{**event, "Action": "fail"}],
+                           [{**event, "Test": "TestB/child"}], [event, {**event, "Test": "TestC"}]):
+                listing.side_effect = [package, package, "TestA\nTestB\nTestC"]
+                self.events(*events, {"Action": "pass", "Package": package, "Elapsed": 1})
+                args = ["race_ci.py", "split", "rpc", "1", "2"]
+                with self.subTest(events=events):
+                    if events == [event]:
+                        with patch("sys.argv", args + ["--timings", str(self.path)]):
+                            race_ci.main()
+                        self.assertEqual(self.report()["selected"], ["TestB"])
+                        self.assertEqual(self.report()["status"], "pass")
+                    else:
+                        with patch("sys.argv", args), self.assertRaises(ValueError):
+                            race_ci.main()
+
+    def test_split_propagates_failed_discovery_compile_listing_and_execution(self):
+        failure = subprocess.CalledProcessError(1, "go")
+        self.process.wait.return_value = self.process.returncode = 1
+        package = "panel/rpc"
+        for outputs, compile_error in (([failure], None), ([package, package], failure),
+                                       ([package, package, failure], None),
+                                       ([package, package, "TestA\nTestB"], None)):
+            with self.subTest(outputs=outputs), patch.object(subprocess, "check_output", side_effect=outputs), \
+                 patch.object(subprocess, "run", side_effect=compile_error):
+                self.events({"Action": "pass", "Package": package, "Test": "TestA"})
+                with self.assertRaises(subprocess.CalledProcessError):
+                    race_ci.run("split", target="rpc", index=1, count=2)
