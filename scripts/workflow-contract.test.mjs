@@ -519,6 +519,9 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /fetch-depth: 2/);
   assert.match(scope, /persist-credentials: false/);
   assert.match(scope, /python3 scripts\/ci_scope\.py/);
+  assert.ok(scope.includes('frontend_scope: ${{ steps.scope.outputs.frontend_scope }}'));
+  assert.ok(scope.includes('echo "frontend_scope=full" >> "$GITHUB_OUTPUT"'));
+  assert.doesNotMatch(read('ci.yml'), /needs\.scope\.outputs\.frontend_scope/);
 
   assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
 });
