@@ -392,6 +392,7 @@ test('browser review jobs install apt deps on an Ubuntu release the Microsoft re
 
 test('generated console client changes keep Go, frontend and website checks on PRs', () => {
   const ci = read('ci.yml');
+  assert.match(ci, /^  pull_request:\n(?!    )/m, 'CI must accept unfiltered PRs');
   for (const id of ['test-backend', 'test-frontend']) {
     const job = jobBlock(ci, id);
     assert.ok(job, `missing CI job: ${id}`);
