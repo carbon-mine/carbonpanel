@@ -27,7 +27,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from scripts import release
+from scripts import maintained_guides, release
 
 SCHEMA_VERSION = 3
 CHANNELS = ("stable", "nightly")
@@ -360,9 +360,6 @@ def verify_channel_docs(index, channel, commit, digest, page_texts=(),
     return (not problems), problems
 
 
-GUIDE_PATH_PREFIX = "docs/carbon-panel/src/content/docs/"
-
-
 def guide_fingerprint(declaration, revision, blobs, presentation=None):
     """Fingerprint the declaration plus the exact maintained source blobs.
 
@@ -380,7 +377,7 @@ def guide_fingerprint(declaration, revision, blobs, presentation=None):
     records = []
     for guide in guides:
         path = guide.get("source_path")
-        if not isinstance(path, str) or not path.startswith(GUIDE_PATH_PREFIX) \
+        if not isinstance(path, str) or not path.startswith(maintained_guides.DOCS_PREFIXES) \
                 or "\\" in path or any(part in ("", ".", "..") for part in path.split("/")):
             raise ValueError(f"maintained source path is outside the allowlisted docs tree: {path!r}")
         content = blobs.get(path)
@@ -420,12 +417,11 @@ def guide_fingerprint(declaration, revision, blobs, presentation=None):
 
 
 def candidate_guide_fingerprint(declaration_path, revision, root, presentation=None):
-    declaration = load_json(declaration_path)
-    blobs = {}
-    for guide in declaration.get("guides") or []:
-        path = guide.get("source_path")
-        blobs[path] = subprocess.check_output(
-            ["git", "show", f"{revision}:{path}"], cwd=root)
+    # A trusted dispatch can qualify a staged candidate from before the move.
+    # Map only paths; never take guide policy from the candidate checkout.
+    declaration = maintained_guides.declaration_for_revision(load_json(declaration_path), root, revision)
+    blobs = {guide["source_path"]: maintained_guides.source_bytes(root, revision, guide["source_path"])
+             for guide in declaration["guides"]}
     return guide_fingerprint(declaration, revision, blobs, presentation=presentation)
 
 

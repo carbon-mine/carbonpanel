@@ -70,7 +70,7 @@ updates:
         versions: [">=7.0.0"]
 
   - package-ecosystem: "npm"
-    directory: "/docs/carbon-panel"
+    directory: "/website"
     schedule:
       interval: "weekly"
     patterns: ["*"]

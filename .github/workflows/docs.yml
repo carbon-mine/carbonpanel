@@ -3,8 +3,7 @@ name: Website Checks
 on:
   pull_request:
     paths:
-      - 'landing/**'
-      - 'docs/carbon-panel/**'
+      - 'website/**'
       - 'docs/stable-backports/**'
       - 'docs/nightly-backports/**'
       - 'scripts/docs_backports.py'

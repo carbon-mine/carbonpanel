@@ -843,7 +843,7 @@ jobs:
             desktop/terms/index.html \
             desktop/privacy/index.html \
             desktop/legal.css; do
-            if ! cmp -s ".trusted-release/landing/$path" ".website-build/site/$path"; then
+            if ! cmp -s ".trusted-release/website/marketing-public/$path" ".website-build/site/$path"; then
               echo "::error::Stable Pages artifact is missing or has outdated publisher content at $path"
               exit 1
             fi

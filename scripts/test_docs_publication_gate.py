@@ -256,7 +256,7 @@ class RenderedContentTests(unittest.TestCase):
 
 class GuideLivenessTests(unittest.TestCase):
     REVISION = "f93c3a9a5b1ee900bb55bbb1c59307b93cced431"
-    PATH = "docs/carbon-panel/src/content/docs/getting-started/proxmox.mdx"
+    PATH = "website/src/content/docs/getting-started/proxmox.mdx"
     DECLARATION = {
         "schema_version": 1,
         "repository": "https://github.com/athNdev/carbonpanel",
@@ -295,6 +295,50 @@ class GuideLivenessTests(unittest.TestCase):
         }
         return {"stable": json.loads(json.dumps(manifest)),
                 "nightly": json.loads(json.dumps(manifest))}
+
+    def test_trusted_policy_fingerprints_the_original_guide_path_at_each_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "candidate"
+            root.mkdir()
+            trusted = Path(directory) / "maintained-guides.json"
+            trusted.write_text(json.dumps(self.DECLARATION), encoding="utf-8")
+            (root / "docs").mkdir()
+            (root / "docs/maintained-guides.json").write_text("{}", encoding="utf-8")
+
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, check=True,
+                                      capture_output=True, text=True).stdout.strip()
+
+            def commit(message):
+                git("add", "-A")
+                git("-c", "user.name=test", "-c", "user.email=test@example.invalid",
+                    "commit", "--no-gpg-sign", "-m", message)
+                return git("rev-parse", "HEAD")
+
+            git("init")
+            old_path = self.PATH.replace("website/", "docs/carbon-panel/")
+            (root / old_path).parent.mkdir(parents=True)
+            (root / old_path).write_bytes(b"original")
+            (root / "docs/carbon-panel/public").mkdir()
+            (root / "docs/carbon-panel/public/favicon.png").write_bytes(b"icon")
+            historical = commit("historical docs")
+            git("mv", "docs/carbon-panel", "website")
+            (root / self.PATH).write_bytes(b"current")
+            current = commit("unified site")
+            shutil.copytree(root / "website", root / "docs/carbon-panel")
+            ambiguous = commit("ambiguous layout")
+
+            with self.assertRaisesRegex(ValueError, "layout"):
+                gate.candidate_guide_fingerprint(trusted, ambiguous, root)
+            for revision, path, content in ((historical, old_path, b"original"),
+                                            (current, self.PATH, b"current")):
+                with self.subTest(revision=revision):
+                    declaration = json.loads(trusted.read_text(encoding="utf-8"))
+                    declaration["guides"][0]["source_path"] = path
+                    expected = gate.guide_fingerprint(declaration, revision, {path: content})
+                    candidate = gate.candidate_guide_fingerprint(trusted, revision, root)
+                    self.assertEqual(candidate["guides"][0]["source_path"], path)
+                    self.assertEqual(candidate, expected)
 
     def test_fingerprint_tracks_declaration_and_exact_blobs(self):
         first = self.candidate()
@@ -1120,6 +1164,16 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertLess(self.text.index("guide-evidence"), self.text.index('if [ "$RECOVERY_ACTIVE" = true ]'))
         self.assertNotIn("site-only-$ACTIVE_COMMIT", landing)
 
+    def test_stable_compares_publisher_assets_with_the_trusted_marketing_tree(self):
+        import yaml
+        release = (gate.ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        steps = yaml.safe_load(release)["jobs"]["stable-channel-transaction"]["steps"]
+        check = next(step["run"] for step in steps if "microsoft-identity-association.json" in step.get("run", ""))
+        self.assertIn('cmp -s ".trusted-release/website/marketing-public/$path" ".website-build/site/$path"', check)
+        for path in (".well-known/microsoft-identity-association.json", "desktop/terms/index.html",
+                     "desktop/privacy/index.html", "desktop/legal.css"):
+            self.assertIn(path, check)
+
     def test_no_channel_writes_and_exact_prior_baseline(self):
         for forbidden in ("channel-promote", "channel-transaction", "--apply",
                           "workflow_dispatch", "release.py publish"):
@@ -1822,7 +1876,7 @@ class ChannelPresentationReceiptTests(unittest.TestCase):
         self.assertFalse(decision["publish"], decision)
 
     def test_guide_change_decision_notices_switcher_script_only_change(self):
-        script_path = "docs/carbon-panel/public/version-switch.js"
+        script_path = "website/public/version-switch.js"
         declaration = changelog_page.load_source()
         inputs = (changelog_page.SOURCE_PATH, changelog_page.BANNER_SOURCE, script_path,
                   *(record["path"] for record in declaration["release_notes"].values()))
