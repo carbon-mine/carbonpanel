@@ -4,7 +4,7 @@ title: Homepage UI fragments
 description: Render real panel feature components as isolated, browser-local homepage examples.
 status: stable
 owners: [oss-runtime]
-code_refs: [web/homepage-fragments, web/src/lib/components/fragments, landing/index.html, scripts/build_website.py]
+code_refs: [web/homepage-fragments, web/src/lib/components/fragments, website/src/pages/index.astro, scripts/build_website.py]
 sources:
   - title: Website publishing and fragment build
     resource: ../../docs/website-publishing.md

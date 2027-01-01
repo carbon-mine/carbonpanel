@@ -9,7 +9,7 @@ sources:
   - title: Parent concept
     resource: module-system.md
   - title: Configure a new server
-    resource: ../../docs/carbon-panel/src/content/docs/guides/server-setup.mdx
+    resource: ../../website/src/content/docs/guides/server-setup.mdx
 ---
 # Shape
 

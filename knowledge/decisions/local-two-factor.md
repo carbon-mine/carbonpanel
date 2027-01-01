@@ -16,7 +16,7 @@ code_refs:
   - internal/rpc/services/auth_two_factor_test.go
 sources:
   - title: Two-factor authentication guide
-    resource: ../../docs/carbon-panel/src/content/docs/guides/two-factor-authentication.mdx
+    resource: ../../website/src/content/docs/guides/two-factor-authentication.mdx
   - title: Security audit events (ADR 0032)
     resource: ../../docs/adr/0032-security-audit-events.md
 ---

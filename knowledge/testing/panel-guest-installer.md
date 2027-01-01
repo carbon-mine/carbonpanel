@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [.github/workflows/compose-release-qualification.yml, scripts/proxmox/qualify-existing-guest.py, scripts/proxmox/install-carbon-panel.sh]
 sources:
   - title: Proxmox existing-guest installer and update instructions
-    resource: ../../docs/carbon-panel/src/content/docs/getting-started/proxmox.mdx
+    resource: ../../website/src/content/docs/getting-started/proxmox.mdx
   - title: Controller database snapshot and rollback runbook
     resource: ../../docs/runbook-panel-db-restore.md
 ---

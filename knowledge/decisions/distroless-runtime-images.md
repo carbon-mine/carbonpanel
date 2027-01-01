@@ -11,7 +11,7 @@ code_refs:
   - scripts/panel-image-smoke.sh
 sources:
   - title: Docker Compose guide
-    resource: ../../docs/carbon-panel/src/content/docs/getting-started/docker-compose.mdx
+    resource: ../../website/src/content/docs/getting-started/docker-compose.mdx
 ---
 
 # Choice

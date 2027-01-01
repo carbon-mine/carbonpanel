@@ -8,7 +8,7 @@ code_refs:
   - README.md
   - assets/readme
   - assets/showcase
-  - landing/assets/showcase
+  - website/marketing-public/assets/showcase
   - scripts/review/plan-showcase.json
   - scripts/review/journey.mjs
   - scripts/review/entry-state.mjs

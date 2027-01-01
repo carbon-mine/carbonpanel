@@ -14,7 +14,7 @@ code_refs:
   - .github/workflows/docs.yml
   - docs/changelog-source.json
   - docs/release-notes/carbonpanel-v2.0.1.md
-  - docs/carbon-panel/src/components/VersionBanner.astro
+  - website/src/components/VersionBanner.astro
   - .github/workflows/docs-only-publish.yml
 sources:
   - title: Website and documentation publication

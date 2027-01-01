@@ -8,7 +8,7 @@ banner. Serve the repository locally, open this file in a browser at exactly
 capture the viewport as a PNG. No external fonts or services are required.
 
 It reuses the approved, unmodified horizontal brand lockup, the website's local
-IBM Plex fonts, and `landing/assets/worlds/cherry-plaza.webp`. The world
+IBM Plex fonts, and `website/marketing-public/assets/worlds/cherry-plaza.webp`. The world
 photography provenance is recorded in [artwork provenance](../../docs/homepage-artwork.md).
 This banner is decorative artwork. Product images in `assets/showcase/` are
 separate, unretouched captures from the running application.

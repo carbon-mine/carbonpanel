@@ -213,7 +213,7 @@ The gateway has its own versioned GHCR image and MCP Registry identity.
 
 **Public installation is pending.** Use the setup template once the registry
 has an exact version with a publicly pullable GHCR digest. The guide includes
-client configuration and build compatibility. [MCP server guide](docs/carbon-panel/src/content/docs/guides/mcp-server.mdx)
+client configuration and build compatibility. [MCP server guide](website/src/content/docs/guides/mcp-server.mdx)
 
 The gateway mounts the generated **218-tool combined catalogue**. The
 controller has 284 declared RPCs across 28 proto services and
@@ -223,7 +223,7 @@ and their equivalents where available.
 
 Tool availability depends on the build behind `CARBONPANEL_URL` and the grants
 of the account that owns the API token. The compatibility matrix identifies
-the evidence for each published panel build. [MCP server guide](docs/carbon-panel/src/content/docs/guides/mcp-server.mdx#compatibility-matrix)
+the evidence for each published panel build. [MCP server guide](website/src/content/docs/guides/mcp-server.mdx#compatibility-matrix)
 
 Copy this into your assistant once the public package is available.
 
@@ -262,7 +262,7 @@ official Carbon Panel MCP image.
 | Understand the panel         | [Introduction](https://carbonpanel.dev/docs/introduction/)                                                       |
 | Install it                   | [Docker Compose](https://carbonpanel.dev/docs/getting-started/docker-compose/)                                   |
 | Install on Proxmox | [Proxmox guide and prepared CT preview](https://carbonpanel.dev/docs/getting-started/proxmox/#prepared-debian-13-system-ct-controller-ct) |
-| Connect an AI assistant      | [MCP server guide](docs/carbon-panel/src/content/docs/guides/mcp-server.mdx) (build-bound tool compatibility)     |
+| Connect an AI assistant      | [MCP server guide](website/src/content/docs/guides/mcp-server.mdx) (build-bound tool compatibility)     |
 | Configure it                 | [Configuration](https://carbonpanel.dev/docs/configuration/) and [config.example.yaml](config.example.yaml)      |
 | Back up a server             | [Server backups](https://carbonpanel.dev/docs/guides/backups/)                                                   |
 | Configure sign-in            | [OIDC guides](https://carbonpanel.dev/docs/guides/oidc/keycloak/)                                                |

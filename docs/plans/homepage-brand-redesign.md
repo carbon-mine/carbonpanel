@@ -26,7 +26,7 @@ to a Minecraft world. The technical capitals give the name an operational
 character without adding details to the symbol.
 
 The **homepage** in this plan is the public static site in
-[`landing/`](../../landing/index.html). The SvelteKit application and docs
+[`landing/`](https://github.com/carbon-mine/carbonpanel/blob/97a9e151e79cacc8687eff2d16ab9fd602600511/landing/index.html). The SvelteKit application and docs
 are in scope for brand replacement, not a wholesale redesign of their
 workflows. Preserve the project's self-hosted identity: the landing page must
 present the self-hosted installation as complete on its own.
@@ -38,9 +38,9 @@ describe the state before those changes.
 ## 2. Current state and constraints
 
 - The landing page is hand-authored HTML, CSS, and progressive JavaScript:
-  [`index.html`](../../landing/index.html),
-  [`styles.css`](../../landing/assets/styles.css), and
-  [`script.js`](../../landing/assets/script.js). The current page has a
+  [`index.html`](https://github.com/carbon-mine/carbonpanel/blob/97a9e151e79cacc8687eff2d16ab9fd602600511/landing/index.html),
+  [`styles.css`](https://github.com/carbon-mine/carbonpanel/blob/97a9e151e79cacc8687eff2d16ab9fd602600511/landing/assets/styles.css), and
+  [`script.js`](https://github.com/carbon-mine/carbonpanel/blob/97a9e151e79cacc8687eff2d16ab9fd602600511/landing/assets/script.js). The current page has a
   sticky navigation, hero and product mockup, supported-server strip, feature
   sections, architecture and fleet illustrations, setup steps, comparison,
   FAQ, and footer. It has a dark Carbon-derived palette and blue accents.
@@ -225,7 +225,7 @@ attribution or licence text. These are not Carbon Panel brand marks.
   from the repository root. Inspect the embedded build, login,
   initial-setup state, shell on desktop/mobile, favicon and offline rendering.
   Use synthetic/non-sensitive test data.
-- **Docs:** run `npm ci` and `npm run build` in `docs/carbon-panel`;
+- **Docs:** [build and verify the combined site](../website-publishing.md#build-and-verify);
   inspect splash and favicon in both themes and verify links and image paths.
 - **Repository:** re-run the focused old-brand inventory, inspect referenced
   raster images, check SVG/PNG dimensions and transparency, and check that

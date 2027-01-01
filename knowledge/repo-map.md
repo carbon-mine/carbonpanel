@@ -4,7 +4,7 @@ title: Repository map
 description: Top-level directories and the subsystem each one owns.
 status: stable
 owners: [oss-runtime]
-code_refs: [.agents, cmd, internal, pkg, proto, web, docs, docker, scripts, oidc, packaging]
+code_refs: [.agents, cmd, internal, pkg, proto, web, website, docs, docker, scripts, oidc, packaging]
 sources:
   - title: Design specification
     resource: ../DESIGN.md
@@ -29,7 +29,8 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `pkg` | Public shared packages with independent release compatibility: `download`, `files`, `logger`, `mcstatus`, `routing`, `runtimeprofile`, `strmatch`, `upload`, `utils`, plus the generated protobuf clients under `pkg/proto` |
 | `proto/carbonpanel/v1` | Connect-RPC contracts |
 | `web` | SvelteKit console, Go embed package, standalone demo profile and marketing homepage fragments |
-| `docs` | Website source, ADRs, audits, testing notes, plans, research and runbooks |
+| `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
+| `docs` | Website pins, backports, design system, ADRs, audits, testing notes, plans, research and runbooks |
 | `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
 | `scripts/review/fixtures` | Reusable qualification fixtures, including the disposable rootless Docker rehearsal |
 | `packaging` | Reproducible deployment artifacts (node VM QCOW2/cloud-init build definitions) |
