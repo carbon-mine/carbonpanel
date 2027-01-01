@@ -43,9 +43,37 @@ func TestDocumentationMapLinksToCurrentGuides(t *testing.T) {
 		if !strings.Contains(index, "]("+target+")") {
 			t.Errorf("docs/README.md must link to %s", target)
 		}
-		path, _, _ := strings.Cut(target, "#")
-		if strings.TrimSpace(readRepoFile(t, root, "docs/"+path)) == "" {
-			t.Errorf("docs/%s is empty", path)
+		checkGuideTarget(t, root, target)
+	}
+}
+
+func checkGuideTarget(t *testing.T, root, target string) {
+	t.Helper()
+	path, fragment, _ := strings.Cut(target, "#")
+	text := readRepoFile(t, root, "docs/"+path)
+	if strings.TrimSpace(text) == "" || !hasMarkdownHeading(text, fragment) {
+		t.Errorf("docs/%s is empty or missing its heading", target)
+	}
+}
+
+// Archives and pinned guides still link to these paths on the default branch.
+func TestPublishedGuidePointers(t *testing.T) {
+	root := repoRoot(t)
+	for _, item := range []struct{ old, current string }{
+		{"releases.md", "releases/README.md"},
+		{"releases.md#downloads", "releases/README.md#downloads"},
+		{"releases.md#container-channels", "releases/README.md#container-channels"},
+		{"runbook-panel-db-restore.md", "operations/runbook-panel-db-restore.md"},
+		{"runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script", "operations/runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script"},
+		{"runbook-panel-db-restore.md#verifying-snapshots-without-restoring", "operations/runbook-panel-db-restore.md#verifying-snapshots-without-restoring"},
+		{"runbook-mcp-smoke.md", "testing/runbook-mcp-smoke.md"},
+		{"website-publishing.md#build-and-verify", "deployment/website-publishing.md#build-and-verify"},
+	} {
+		checkGuideTarget(t, root, item.old)
+		checkGuideTarget(t, root, item.current)
+		path, _, _ := strings.Cut(item.old, "#")
+		if !strings.Contains(readRepoFile(t, root, "docs/"+path), "]("+item.current+")") {
+			t.Errorf("%s must point to %s", item.old, item.current)
 		}
 	}
 }

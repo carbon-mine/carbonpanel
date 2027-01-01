@@ -778,6 +778,12 @@ def release_doc_paths(commit):
     if not valid_commit(commit):
         raise ValueError("Expected a full commit SHA for release documentation")
     paths = set(run("git", "ls-tree", "-r", "--name-only", commit, "--", *current, *legacy).splitlines())
+    # Existing release archives point to main/docs/releases.md. A navigation
+    # stub there is not a second guide; never use it as the tagged source.
+    if paths == {*current, legacy[0]}:
+        pointer = run("git", "show", f"{commit}:{legacy[0]}")
+        if pointer.startswith("# Release guide moved\n") and "](releases/README.md)" in pointer:
+            return current
     for layout in (current, legacy):
         if paths == set(layout):
             return layout

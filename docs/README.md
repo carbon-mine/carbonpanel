@@ -31,6 +31,15 @@ snapshot isolation, backports, maintained operational guides and local previews.
 
 The MCP server guide is available in the [Stable documentation](https://carbonpanel.dev/docs/guides/mcp-server/) and the [Nightly documentation](https://carbonpanel.dev/docs/nightly/guides/mcp-server/).
 
+## Links from earlier distributions
+
+Release archives and published guides link to four paths on the default
+branch: [releases](releases.md), [database restore](runbook-panel-db-restore.md),
+[MCP smoke tests](runbook-mcp-smoke.md) and [website publishing](website-publishing.md).
+These pages preserve links and headings, not duplicate procedures. Use the
+destinations in the table above for new links. Release maintainers should
+retain each pointer while a supported archive or published guide links to it.
+
 ## Machine-readable sources
 
 The [release catalog](release-history.json), [alias map](docker-readable-aliases.json)

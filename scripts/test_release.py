@@ -1970,6 +1970,17 @@ class ReleaseTests(unittest.TestCase):
                      if call.args[:2] == ("release", "edit") and "--draft=false" in call.args]
             self.assertIn("--latest=true", edits[-1].args)
 
+    def test_only_a_navigation_stub_can_accompany_current_release_guides(self):
+        current = ("docs/releases/README.md", "docs/releases/release-history.md")
+        paths = "\n".join((*current, "docs/releases.md"))
+        stub = (release.ROOT / "docs/releases.md").read_text(encoding="utf-8")
+        with patch.object(release, "run", side_effect=[paths, stub]) as git:
+            self.assertEqual(release.release_doc_paths("a" * 40), current)
+            git.assert_called_with("git", "show", "a" * 40 + ":docs/releases.md")
+        with patch.object(release, "run", side_effect=[paths, "# Releases and versioning"]):
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                release.release_doc_paths("a" * 40)
+
     def test_incomplete_release_docs_refuse_before_creating_a_tag(self):
         with tempfile.TemporaryDirectory() as directory:
             output, _ = make_publish_fixture(directory)

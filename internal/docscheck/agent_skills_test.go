@@ -25,6 +25,19 @@ var (
 	notInSlug    = regexp.MustCompile(`[^a-z0-9 _-]`)
 )
 
+func hasMarkdownHeading(text, fragment string) bool {
+	if fragment == "" {
+		return true
+	}
+	for _, heading := range headingLine.FindAllStringSubmatch(fencedBlock.ReplaceAllString(text, ""), -1) {
+		slug := notInSlug.ReplaceAllString(strings.ToLower(heading[1]), "")
+		if strings.ReplaceAll(slug, " ", "-") == fragment {
+			return true
+		}
+	}
+	return false
+}
+
 // checkAgentSkills reports where the AGENTS.md list and the links inside each
 // skill have drifted from the files they point to, and missing test prompts.
 func checkAgentSkills(root string) []string {
@@ -82,13 +95,7 @@ func checkAgentSkills(root string) []string {
 			if link[1] != "" {
 				target = read(filepath.Join(dir, filepath.FromSlash(link[1])))
 			}
-			target = fencedBlock.ReplaceAllString(target, "")
-			found := link[2] == ""
-			for _, heading := range headingLine.FindAllStringSubmatch(target, -1) {
-				slug := notInSlug.ReplaceAllString(strings.ToLower(heading[1]), "")
-				found = found || strings.ReplaceAll(slug, " ", "-") == link[2]
-			}
-			if !found {
+			if !hasMarkdownHeading(target, link[2]) {
 				problems = append(problems, fmt.Sprintf("%s: %s has no heading #%s", name, link[1], link[2]))
 			}
 		}
