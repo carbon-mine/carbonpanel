@@ -6,6 +6,7 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - .github/workflows/ci.yml
+  - .github/workflows/toolchain-policy.yml
   - .github/workflows/registry-mirror.yml
   - scripts/ci_scope.py
   - scripts/test_ci_scope.py
@@ -21,6 +22,9 @@ sources:
 
 # Decision
 
+- Run the toolchain workflow on generated console client changes in PRs
+  and main pushes. Move both filters with the client tree so its path
+  assertions run even when a move changes no workflow files.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Skip PR-only Go race and Windows checks for presentation changes only when

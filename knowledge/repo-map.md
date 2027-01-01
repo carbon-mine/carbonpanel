@@ -14,6 +14,9 @@ sources:
 
 # Layout
 
+For proposed owners see [ADR 0061](../docs/adr/0061-repository-layout.md).
+Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
+
 | Path | Owns |
 | --- | --- |
 | `.agents/skills` | Procedures for coding agents, one folder each, with test prompts in `evals.json`. Rules stay in the documents they link to. `AGENTS.md` lists the skills for agents that do not load this folder |
