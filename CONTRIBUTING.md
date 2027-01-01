@@ -37,7 +37,7 @@ make verify       # the same, then the Go and console tests
 
 If your pull request targets another branch, fetch that and set `VERIFY_BASE` to
 it, as in `VERIFY_BASE=<remote>/<branch> make verify`.
-[Checking a change locally](docs/development.md#checking-a-change-locally) says
+[Checking a change locally](docs/development/README.md#checking-a-change-locally) says
 what the command needs, how to run it without Make and what it leaves out.
 
 After `make verify-fast`, also run the tests for every area you changed. After
@@ -190,4 +190,4 @@ repeat the Windows, race detector and browser jobs.
 
 If the queue run fails, open the **Merge Queue Gate** log to see which job
 failed, then push a fix. Once checks pass, a maintainer adds it to the queue
-again. See [Merging to main](docs/development.md#merging-to-main) for details.
+again. See [Merging to main](docs/development/README.md#merging-to-main) for details.

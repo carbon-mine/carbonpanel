@@ -55,7 +55,7 @@ The example uses Docker Hub. To use GHCR, replace the `image` value with the mat
   Stable `ghcr.io/carbon-mine/carbonpanel:stable`
   Nightly `ghcr.io/carbon-mine/carbonpanel:nightly`
 
-Use an exact release tag or digest to keep a deployment on one build. The [release guide](https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases.md#container-channels) explains moving aliases.
+Use an exact release tag or digest to keep a deployment on one build. The [release guide](https://github.com/carbon-mine/carbonpanel/blob/main/docs/releases/README.md#container-channels) explains moving aliases.
 
 ## Choose a network mode
 
@@ -134,7 +134,7 @@ Use `docker compose stop carbon-panel` to stop the panel, or `docker compose dow
 
 Keep a backup of your Compose file. Before pulling, record the running image’s repository digest or exact release tag so you can roll back. Moving aliases such as `stable` can point to a different image after the upgrade. Before upgrading, use the upgrade script from a Carbon Panel repository checkout. If you saved just the Compose example above, pass the path to that file with `--compose`. Pass the **host** source of `/app/data` with `--data-dir`. Install `sqlite3` or Python 3 with SQLite support on the host for an online database snapshot.
 
-The helper expects the database at `<data-dir>/carbon-panel.db`. If you set a custom `database.path`, take an explicit snapshot with `bash scripts/snapshot-panel-db.sh --data-dir <host-data-directory> --db <host-database-path>` using the [database runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script), then follow the target release’s upgrade steps.
+The helper expects the database at `<data-dir>/carbon-panel.db`. If you set a custom `database.path`, take an explicit snapshot with `bash scripts/snapshot-panel-db.sh --data-dir <host-data-directory> --db <host-database-path>` using the [database runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/operations/runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script), then follow the target release’s upgrade steps.
 
 ```bash
 # From the repository checkout. Change both paths to match your installation.
@@ -148,4 +148,4 @@ After startup, verify the server list and check that an existing server can stil
 
 ### Roll back deliberately
 
-To revert an image change, set the image to the previous release tag or digest you recorded and follow the applicable release guidance. If database recovery is also needed, stop the panel and follow the [database restore runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/runbook-panel-db-restore.md). The rollback helper previews the copy by default. Review the source snapshot and destination before applying it. Restore the controller database separately from worlds and server backups.
+To revert an image change, set the image to the previous release tag or digest you recorded and follow the applicable release guidance. If database recovery is also needed, stop the panel and follow the [database restore runbook](https://github.com/carbon-mine/carbonpanel/blob/main/docs/operations/runbook-panel-db-restore.md). The rollback helper previews the copy by default. Review the source snapshot and destination before applying it. Restore the controller database separately from worlds and server backups.

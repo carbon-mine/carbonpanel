@@ -98,7 +98,7 @@ across unrelated checkouts. Test the launcher with `bun test scripts/dev.test.ts
   it.
 
 Validate changes to the website or this docs site with the commands below. The
-[publishing guide](https://github.com/carbon-mine/carbonpanel/blob/main/docs/website-publishing.md#build-and-verify)
+[publishing guide](https://github.com/carbon-mine/carbonpanel/blob/main/docs/deployment/website-publishing.md#build-and-verify)
 lists the tools they need.
 
 ```bash

@@ -125,6 +125,6 @@ Therefore no clean LXC import, first-boot identity run inside a real guest,
 nested daemon start, effective kernel-enforcement observation or gameplay check
 was performed. **Signed-archive byte verification is not boot qualification.**
 The exact blocker is preserved in [QUALIFICATION.md](QUALIFICATION.md),
-[docs/node-lxc-mode.md](../../../docs/node-lxc-mode.md), ADR 0036 and the
+[docs/deployment/node-lxc-mode.md](../../../docs/deployment/node-lxc-mode.md), ADR 0036 and the
 knowledge concept. No artifact publication, registry write, release or Carbon
 Panel application release is part of this lane.

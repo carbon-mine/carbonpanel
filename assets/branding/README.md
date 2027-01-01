@@ -60,7 +60,7 @@ See [README artwork](../readme/README.md) for regeneration. The older
 `assets/banner.svg` remains available at its existing path. The current shared
 website card is `website/marketing-public/assets/og.png`; `social-preview.png` is its repository
 variant. Both use `social-preview.html` through the generator below. The
-terrain's provenance is recorded in [homepage artwork](../../docs/homepage-artwork.md).
+terrain's provenance is recorded in [homepage artwork](../../docs/development/homepage-artwork.md).
 `social-preview.vectorcraft` and `website/marketing-public/assets/og.svg` preserve the earlier
 vector design; they are not the current PNG's editable source.
 
