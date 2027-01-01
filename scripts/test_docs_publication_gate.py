@@ -1207,7 +1207,9 @@ class WorkflowWiringTests(unittest.TestCase):
                   cmp package-lock.json "$fixture/.trusted-release/website/package-lock.json"
                   mkdir node_modules ;;
                 "run astro -- build")
-                  test -d node_modules && test -s astro.config.mjs || return 2
+                  test -d node_modules || return 2
+                  grep -Fq "import starlight from '@astrojs/starlight'" astro.config.mjs || return 2
+                  grep -Fq "integrations: [starlight(" astro.config.mjs || return 2
                   diff -r src "$fixture/.trusted-release/website/src"
                   cp -R "$fixture/rendered" dist ;;
                 *) return 2 ;;
