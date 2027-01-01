@@ -11,8 +11,10 @@ from urllib.parse import urlsplit
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from scripts.build_website import (
+    build_site,
     build_sitemap,
     export_snapshot,
     normalize_mdx,
@@ -480,6 +482,38 @@ class WebsiteTests(unittest.TestCase):
 
 class PrepareProjectStagingTests(unittest.TestCase):
     """Candidate staging is explicit build state, never a base-path guess."""
+
+    def test_one_render_scopes_sitemaps_and_search_to_each_edition(self):
+        routes = [{"route": "/docs/"}, {"route": "/docs/nightly/"},
+                  {"route": "/docs/versions/1.0.40/"}]
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary) / "website"
+            (project / "src/generated").mkdir(parents=True)
+            origin = "https://carbonpanel.dev"
+            for entry in routes:
+                target = project / "dist" / entry["route"].strip("/")
+                for slug in ("", "guide", "404"):
+                    (target / slug).mkdir(parents=True)
+                    (target / slug / "index.html").write_text(entry["route"], encoding="utf-8")
+            with patch("shutil.which", return_value="npm"), patch("subprocess.run") as run:
+                output = build_site(project, routes, origin, "/", None)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(sum(cmd[-1] == "build" for cmd in commands), 1)
+            self.assertEqual(len(commands), 2 + len(routes))
+            for entry, command in zip(routes, commands[2:]):
+                route = entry["route"]
+                target = output / route.strip("/")
+                self.assertEqual((target / "404.html").read_text(encoding="utf-8"), route)
+                self.assertEqual(Path(command[-1]), target / "pagefind")
+                corpus = Path(command[command.index("--site") + 1])
+                self.assertEqual(sorted(p.relative_to(corpus).as_posix()
+                                        for p in corpus.rglob("*.html")),
+                                 ["guide/index.html", "index.html"])
+                index = ET.parse(target / "sitemap-index.xml")
+                self.assertEqual(index.findtext(".//{*}loc"), origin + route + "sitemap-0.xml")
+                urls = ET.parse(target / "sitemap-0.xml").findall(".//{*}loc")
+                self.assertCountEqual([loc.text for loc in urls],
+                                      [origin + route, origin + route + "guide/"])
 
     def test_original_example_paths_survive_one_namespaced_build(self):
         with tempfile.TemporaryDirectory() as work:

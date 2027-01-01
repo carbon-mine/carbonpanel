@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",
+    "@pagefind/default-ui": "1.4.0",
     "astro": "^7.5.3",
+    "pagefind": "1.5.2",
     "sharp": "^0.35.6",
     "yaml": "2.9.1"
   },
