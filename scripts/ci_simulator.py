@@ -215,7 +215,14 @@ def summarize(jobs, arrivals, capacity, raw=False):
     runner_waits = [j.wait for j in work]
     balance = {}
     for suite in ('packages', 'services', 'bun', 'chromium'):
-        shards = [j.seconds for j in work if j.name.startswith(suite + '-') and j.result == 'success']
+        siblings = {}
+        for j in jobs:  # Include planned siblings that never started.
+            if j.replica and j.name.startswith(suite + '-'):
+                siblings.setdefault(j.replica, []).append(j)
+        shards = []
+        for group in siblings.values():
+            if len(group) > 1 and all(j.result == 'success' for j in group):
+                shards.extend(j.seconds for j in group)
         if shards:
             balance[suite] = max(shards) / median(shards)
 
@@ -265,7 +272,7 @@ def main():
                   for k, jobs in traces.items()}
     control = graph(durations, external=False)
     simulate(control, {'hosted': 20})
-    prediction = summarize(control, {1: 0}, {'hosted': 20})
+    prediction = summarize(control, {1: 0}, {'hosted': 20}, args.raw)
     actual = historical['/'.join(CONTROL)]
     errors = {key: (prediction[key] / actual[key] - 1) * 100 for key in ('batch_s', 'runner_minutes')}
     forecasts = []

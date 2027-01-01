@@ -50,6 +50,14 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(report['successes_per_hour'], 600)
         self.assertIsNone(report['lower_bound_s'])
 
+    def test_shard_balance_counts_unstarted_siblings_when_checking_completeness(self):
+        jobs = [ci.Job(1, f'packages-{i}', 2) for i in (1, 2, 3)]
+        jobs.append(ci.Job(1, ci.GATE, 1, needs=tuple(j.name for j in jobs)))
+        ci.simulate(jobs, {'hosted': 2}, {1: 2})
+        self.assertEqual([j.result for j in jobs], ['success', 'success', 'cancelled', 'cancelled'])
+        report = ci.summarize(jobs, {1: 0}, {'hosted': 2})
+        self.assertNotIn('packages', report['slowest_over_median'])
+
     def test_failed_scope_skips_dependants_but_runs_and_fails_gate(self):
         jobs = [ci.Job(1, 'scope', 3, fails=True), ci.Job(1, 'race', 4, needs=('scope',)),
                 ci.Job(1, ci.GATE, 1, needs=('scope', 'race'))]
@@ -132,10 +140,27 @@ class ForecastTests(unittest.TestCase):
         self.assertEqual(row['runner_minutes'], 0)
         self.assertTrue(all(j['execution_s'] is None for j in row['jobs'] if j['replica']))
 
+    def test_shard_balance_uses_only_complete_replica_groups(self):
+        capacity = dict(hosted=20, external=4)
+        # At 800s only services-1 has finished on the cancelled replica.
+        partial = ci.replay(self.baseline, 'baseline', 1, 'full', capacity, cancel_at=800)
+        self.assertNotIn('services', partial['slowest_over_median'])
+        paired = ci.replay(self.baseline, 'baseline', 2, 'full', capacity, cancel_at=800)
+        expected = 1033 / ((776 + 1033) / 2)
+        self.assertEqual(paired['slowest_over_median']['services'], expected)
+        # Completing the siblings suffices even if the gate is later cancelled.
+        complete = ci.replay(self.baseline, 'baseline', 1, 'full', capacity, cancel_at=1100)
+        self.assertEqual(complete['slowest_over_median']['services'], expected)
+
     def test_offline_entry_point_separates_control_from_predictions(self):
         result = json.loads(subprocess.check_output([sys.executable, ci.__file__, '--raw']))
         self.assertEqual(result['observed']['53147495907/1']['batch_s'], 1170)
-        self.assertEqual(result['held_out_prediction']['batch_s'], 1144)
+        prediction = result['held_out_prediction']
+        self.assertEqual(prediction['batch_s'], 1144)
+        jobs = {j['name']: j for j in prediction['jobs']}
+        self.assertEqual(jobs.keys(), self.baseline.keys())
+        gate = jobs[ci.GATE]
+        self.assertEqual((gate['start'], gate['end'], gate['execution_s'], gate['wait']), (1142, 1144, 2, 0))
         self.assertAlmostEqual(result['held_out_error_pct']['runner_minutes'], 100 * (5007 / 4626 - 1))
         self.assertEqual(len(result['hypothetical']), 20)
         self.assertEqual(len(result['hypothetical'][0]['jobs']), 23)

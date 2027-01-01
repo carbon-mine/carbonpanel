@@ -35,7 +35,8 @@ Each returned 20 successful jobs. Map exact names to [CI job IDs](../../.github/
 at `1a22c9adb` (#1210), using the lane after `Go Race Detector / ` for matrix
 children. Sort by ID; subtract **that attempt's** `run_started_at` from each
 UTC timestamp in seconds. Runner labels were all GitHub-hosted. `--raw` gives
-start, end, planned seconds, result and wait per job. Observed wait is start
+start, end, planned seconds, result and wait per job for the observations,
+held-out prediction and hypothetical runs. Observed wait is start
 minus max(creation, last prerequisite end), not pure runner contention. PR
 event time, dispatch, approval and unobserved organisation traffic are unknown.
 
@@ -44,6 +45,34 @@ event time, dispatch, approval and unobserved organisation traffic are unknown.
 traffic or launch lag predicted 1,144s vs 1,170s gate (−26s, −2.22%) and
 5,007 vs 4,626 job-seconds (+8.24%). Different revision, one sample; this
 does not validate contention, external performance or tail latency.
+
+## Step estimates
+
+Use the same `/jobs` endpoint for **training attempts 1, 2, 3 only**. For
+example, to see the job times followed by the numbered steps:
+
+```sh
+for attempt in 1 2 3; do
+  base=repos/carbon-mine/carbonpanel/actions/runs/53149802894/attempts/$attempt
+  gh api "$base/jobs" --jq '.jobs[] | ([.name,.started_at,.completed_at], (.steps[] | [.number,.name,.started_at,.completed_at])) | @tsv'
+done
+```
+
+Use `completed_at − started_at` in UTC seconds for each job or step. Compute
+these values **within each attempt first**, then take the median of each row.
+Step numbers are `.number`, not array indices.
+
+| Job | Calculation | Seconds by attempt | Median |
+| --- | --- | --- | ---: |
+| Go Race Detector / packages | Job minus step 7 (`Measure existing PR race lanes`) | 1134−1118, 1115−1096, 1689−1676 | 16 |
+| Frontend Quality & Build Gate | Step 6 (`Unit Tests`) | 356, 350, 290 | 350 |
+| Frontend Quality & Build Gate | Job start to completion of step 4 (`Install Dependencies`) | 6, 9, 7 | 7 |
+| Frontend Accessibility Journey (Chromium) | Step 10 (`Exercise component and packaged-route accessibility in Chromium`) | 178, 178, 171 | 178 |
+| Frontend Accessibility Journey (Chromium) | Job minus the sum of steps 10–15 (all journeys) | 418−362, 420−364, 412−337 | 56 |
+
+The job-minus-step estimates include teardown and unlabelled time; the Bun
+setup estimate counts only the setup prefix. The remaining Chromium work is
+an allocation of the median job: 418−56−178 = 184s.
 
 ## Hypotheses
 
@@ -97,7 +126,10 @@ eligible C costs 79.48. The 10–14 minute single and sub-20 minute triple
 review targets are not met in the default mix.
 
 JSON separates PR compute from background, including failed/cancelled time by
-pool. Occupancy spans first submission through final work, finishes before
+pool. `slowest_over_median` pools shard durations for a suite only from replicas
+where all its siblings succeeded. A later gate cancellation does not discard a
+complete group; a suite with no complete group is omitted.
+Occupancy spans first submission through final work, finishes before
 starts at ties. `last_queued_start_s` is the final delayed dispatch;
 `unrelated_wait_s` is extra delay versus idle. At three PRs C delays the other
 repository 232s vs baseline 210s. `lower_bound_s` is the maximum of critical
