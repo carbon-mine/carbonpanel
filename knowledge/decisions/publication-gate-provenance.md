@@ -28,8 +28,7 @@ sources:
   candidate Python is imported. It checks a historical flat script directly.
   For packaged revisions it requires the known `scripts/release.py` launcher,
   both package markers and `scripts/releases/release.py` from that revision.
-  Python sources select the package, not an ignored `__pycache__` left by
-  checkout. Missing commands and mixed layouts fail closed.
+  Ignore stale bytecode; refuse missing commands and mixed source layouts.
 - Candidate artifacts, docs and the packaged site are supplied as explicit
   paths (the browser check receives `.website-build/site` positionally),
   because each module derives its root from its own `__file__`. Rendering tools

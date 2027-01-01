@@ -1,5 +1,8 @@
 # Development commands
 
+See the [script index](../../scripts/README.md) for command owners, supported
+launchers and test registration.
+
 ## Merging to main
 
 Wait for **Merge Queue Gate** and any review or change-specific checks to pass.
