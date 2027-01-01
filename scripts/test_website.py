@@ -335,6 +335,9 @@ class WebsiteTests(unittest.TestCase):
             for name in ("llms.txt", "robots.txt"):
                 (output / name).write_text(origin + "/sitemap.xml", encoding="utf-8")
             rebase_static_urls(output, base, origin)
+            for name in ("llms.txt", "robots.txt"):
+                self.assertEqual((output / name).read_text(encoding="utf-8"),
+                                 origin + "/portal/sitemap.xml", name)
             build_sitemap(output, base, origin)
             sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
             self.assertIn("<loc>https://carbonpanel.dev/portal/design-system/</loc>", sitemap)
