@@ -21,6 +21,7 @@ from scripts.build_website import (
     prepare_project,
     publish_design_system,
     publish_shared_index,
+    rebase_static_urls,
     stage_version,
     version_sidebar,
     scoped_links,
@@ -316,6 +317,42 @@ class WebsiteTests(unittest.TestCase):
             self.assertNotIn("embed.html", sitemap)
             self.assertEqual(sitemap.count("<lastmod>2026-11-13</lastmod>"), 2)
 
+    def test_subpath_publication_checks_prefixed_urls_against_unprefixed_files(self):
+        origin = "https://carbonpanel.dev"
+        base = "/portal/"
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            publish_design_system(vc.ROOT, output)
+            for name in ("index.html", "docs/index.html", "docs/getting-started/docker-compose/index.html"):
+                page = output / name
+                page.parent.mkdir(parents=True, exist_ok=True)
+                page.write_text('<meta name="robots" content="noindex">', encoding="utf-8")
+            for name in ("assets/favicon.png", "assets/brand-horizontal-light.svg",
+                         "assets/og-design-system.png", "roadmap/status-pie.css"):
+                asset = output / name
+                asset.parent.mkdir(parents=True, exist_ok=True)
+                asset.touch()
+            for name in ("llms.txt", "robots.txt"):
+                (output / name).write_text(origin + "/sitemap.xml", encoding="utf-8")
+            rebase_static_urls(output, base, origin)
+            build_sitemap(output, base, origin)
+            sitemap = (output / "sitemap.xml").read_text(encoding="utf-8")
+            self.assertIn("<loc>https://carbonpanel.dev/portal/design-system/</loc>", sitemap)
+            check(output, base)
+            page = output / "design-system/index.html"
+            original = page.read_text(encoding="utf-8")
+            for old, new, error in (
+                ("/portal/design-system/", "/design-system/", "canonical"),
+                ("/portal/assets/", "/assets/", "og:image must live under"),
+                ("../docs/", "/docs/", "outside website base"),
+                ("../docs/", "/portal/docs/versions/1.0.39/", "retired snapshot URL"),
+                ("../docs/", "/portal/docs/missing/", "missing /portal/docs/missing/"),
+            ):
+                with self.subTest(new=new):
+                    page.write_text(original.replace(old, new), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, error):
+                        check(output, base)
+
     def test_banner_dropdown_and_pinned_links_fail_closed(self):
         root = Path(__file__).resolve().parent.parent
         template = root / "website/src/components/VersionBanner.astro"
@@ -373,6 +410,28 @@ class WebsiteTests(unittest.TestCase):
             stable_page = pages["stable"]
             stable_sha = index["channels"]["stable"]["commit"]
             original = stable_page.read_text(encoding="utf-8")
+            # An immutable page still switches to the corresponding channel paths.
+            immutable = next(v["immutable_route"] for v in index["versions"] if v["default"])
+            api = site / immutable.strip("/") / "api/index.html"
+            api.parent.mkdir(parents=True)
+            prefixed = original.replace('value="/docs/"', 'value="/portal/docs/api/"').replace(
+                'value="/docs/nightly/"', 'value="/portal/docs/nightly/api/"').replace(
+                '/docs/version-switch.js', f'/portal{immutable}version-switch.js')
+            for base, html, expected in (
+                ("/portal/", prefixed, None),
+                ("/", prefixed, "not canonical"),
+                ("/portal/", prefixed.replace('value="/portal/', 'value="/'), "not canonical"),
+                ("/portal/", prefixed.replace('src="/portal/', 'src="/'), "external deferred"),
+            ):
+                with self.subTest(base=base, expected=expected):
+                    api.write_text(html, encoding="utf-8")
+                    errors = []
+                    check_version_ui(site, api, index, bases, errors, marker, base=base)
+                    if expected:
+                        self.assertTrue(any(expected in item for item in errors), errors)
+                    else:
+                        self.assertEqual(errors, [])
+
             legacy = original.replace(switcher_script, "").replace(
                 ' disabled>', ' onchange="location.assign(this.value)">',
             )
@@ -553,6 +612,9 @@ class PrepareProjectStagingTests(unittest.TestCase):
                                 custom, custom, custom, "https://carbonpanel.dev",
                                 guides, revision, origin, root, candidate=candidate)
                 page = (project / changelog_page.GENERATED_PAGE).read_text(encoding="utf-8")
+                versions = (project / "src/content/docs/versions.mdx").read_text(encoding="utf-8")
+                prefix = "" if candidate else custom.rstrip("/")
+                self.assertIn(f"](https://carbonpanel.dev{prefix}/docs/)", versions)
                 if candidate:
                     self.assertIn("https://carbonpanel.dev/docs/changelog/", page)
                     self.assertNotIn(custom + "docs/changelog/", page)

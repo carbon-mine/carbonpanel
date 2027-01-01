@@ -136,9 +136,9 @@ def publish_design_system(root, output):
     (destination / "index.html").write_text(page, encoding="utf-8")
 
 
-def render_versions_page(index, current, site="https://carbonpanel.dev"):
+def render_versions_page(index, current, site="https://carbonpanel.dev", base="/"):
     """Generate the identity page from the contract, not from a pinned prose file."""
-    origin = site.rstrip("/")
+    origin = site.rstrip("/") + base.rstrip("/")
     parts = [
         "---",
         "title: Documentation version",
@@ -312,7 +312,7 @@ def prepare_project(snapshot, shell, index, current, route, base, root_base, sit
     shared = version_contract.render_index(index)
     (generated / "version-index.json").write_text(shared, encoding="utf-8")
     (project / "src/content/docs/versions.mdx").write_text(
-        render_versions_page(index, current, site), encoding="utf-8")
+        render_versions_page(index, current, site, "/" if candidate else root_base), encoding="utf-8")
     # The changelog is channel presentation generated from the SAME contract,
     # never the stale working-tree prose exported with the pinned snapshot.
     # Replace the pinned page so Starlight never sees two changelog entries.
@@ -403,19 +403,6 @@ def prepare_project(snapshot, shell, index, current, route, base, root_base, sit
     return project
 
 
-def bases_from_index(index, base):
-    """Bases used for canonical URLs, sitemap and direct URL validation."""
-    bases = {base.rstrip("/") or "/": base}
-    for version in index["versions"]:
-        route = version["route"].rstrip("/")
-        bases[route or "/"] = route + "/" if route else "/"
-    result = []
-    for value in bases.values():
-        if value not in result:
-            result.append(value)
-    return sorted(result, key=lambda item: (-len(item), item))
-
-
 def match_base(relative, bases):
     """Return (base, route-from-base) for a page path relative to the site root."""
     best = "/"
@@ -428,11 +415,10 @@ def match_base(relative, bases):
     return best, remainder
 
 
-def build_sitemap(output, base, site, lastmod=None, bases=None):
+def build_sitemap(output, base, site, lastmod=None):
     """Write a sitemap of canonical, indexable HTML pages."""
     if lastmod is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod):
         raise ValueError("The sitemap lastmod must be an ISO 8601 date.")
-    bases = bases or [base]
     namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
     ET.register_namespace("", namespace)
     sitemap = ET.Element(f"{{{namespace}}}urlset")
@@ -446,13 +432,27 @@ def build_sitemap(output, base, site, lastmod=None, bases=None):
         relative = page.relative_to(output).as_posix()
         if version_contract.stable_canonical_page(output, relative) != relative:
             continue
-        page_base, remainder = match_base(relative, bases)
-        route = remainder.removesuffix("index.html")
+        route = relative.removesuffix("index.html")
         url = ET.SubElement(sitemap, f"{{{namespace}}}url")
-        ET.SubElement(url, f"{{{namespace}}}loc").text = site.rstrip("/") + page_base + route
+        ET.SubElement(url, f"{{{namespace}}}loc").text = site.rstrip("/") + base + route
         if lastmod is not None:
             ET.SubElement(url, f"{{{namespace}}}lastmod").text = lastmod
     ET.ElementTree(sitemap).write(output / "sitemap.xml", encoding="utf-8", xml_declaration=True)
+
+
+def rebase_static_urls(output, base, site):
+    """Marketing, design and the static API iframe use production-root metadata.
+
+    Starlight pages already include the deployment base. Leave their rendered
+    URLs and the pinned examples in their content untouched.
+    """
+    prefix = site.rstrip("/") + base
+    files = [output / "robots.txt", output / "llms.txt"]
+    files.extend(page for page in output.rglob("*.html")
+                 if not page.is_relative_to(output / "docs") or page.name == "api-reference.html")
+    for page in files:
+        text = page.read_text(encoding="utf-8")
+        page.write_text(text.replace("https://carbonpanel.dev/", prefix), encoding="utf-8")
 
 
 def set_docs_canonicals(output, base, site):
@@ -511,7 +511,6 @@ def build(root, base, site, promotion=None):
     if not generated_root.is_relative_to(root.resolve()) or not output.resolve().is_relative_to(generated_root):
         raise ValueError("Build output escaped its generated directory.")
     shell = root / "website"
-    bases = [staging_route] if candidate else bases_from_index(index, base)
     with tempfile.TemporaryDirectory(prefix="carbon-website-") as temporary:
         work = Path(temporary)
         project = work / "website"
@@ -586,8 +585,10 @@ def build(root, base, site, promotion=None):
         (staging / "version-index.json").write_text(
             version_contract.render_index(index), encoding="utf-8")
     if not candidate:
+        if base != "/":
+            rebase_static_urls(output, base, site)
         set_docs_canonicals(output, base, site)
-    build_sitemap(output, staging_route if candidate else base, site, bases=bases)
+    build_sitemap(output, base, site)
     print(f"Website built at {output}; {len(index['versions'])} channels from exact pinned commits."
           + (f" Candidate probe: {staging_route}" if candidate else ""), flush=True)
     print("Channel marker: " + " ".join(
