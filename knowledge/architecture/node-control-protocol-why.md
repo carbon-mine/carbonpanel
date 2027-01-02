@@ -20,7 +20,7 @@ host.
 
 - `buf lint` and `buf format -d` on the new proto; `bun scripts/proto-generate.mjs --check`
   for reproducible Go/TS output. Only Track C regenerates from this proto.
-- `go test ./internal/rpc -run TestNodeControl` and
+- `go test ./internal/rpc ./internal/transport/connect/nodecontrol -run TestNodeControl` and
   `go test ./internal/db -run TestNodeControlContract`.
 - The P1 contract fields and bounded challenge procedure are present in the
   proto; `node_control_enrollment_fixture_test.go` is a **test-only** seam, not

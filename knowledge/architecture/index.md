@@ -85,7 +85,7 @@
 - [Server lifecycle policy — Policy (part 2)](server-lifecycle-policy-2.md) — scheduled staged publication retain the AutoCurseForge name-derived slug
 - [Server portability archive](server-portability.md) — Native ZIP and tar.gz containers share a versioned server manifest and per-file SHA-256 validation.
 - [Shared enrollment boundary](shared-enrollment-boundary.md) — One mode-agnostic production package owns managed-node enrollment, canonical claim signing, issuance and the three authorization domains.
-- [Shared enrollment boundary — How to check + Read next](shared-enrollment-boundary-how-to-check.md) — go test ./internal/noderuntime/... ./internal/nodeinstall/... ./internal/rpc/... ./internal/db/...
+- [Shared enrollment boundary — How to check + Read next](shared-enrollment-boundary-how-to-check.md) — go test ./internal/noderuntime/... ./internal/nodeinstall/... ./internal/rpc/... ./internal/transport/connect/nodecontrol ./internal/db/...
 - [Shared enrollment boundary — Rule + Why](shared-enrollment-boundary-rule.md) — internal/noderuntime/enroll is the SINGLE mode-agnostic production boundary
 - [TCP proxy](proxy.md) — One public TCP port multiplexes Minecraft traffic by inspecting the handshake and routing on hostname.
 - [Unprivileged LXC node artifact lane](node-lxc-artifact.md) — Separate rootfs artifact lane for unprivileged LXC managed nodes; shares the ADR0019 contract and gates on nested-runtime capabilities.

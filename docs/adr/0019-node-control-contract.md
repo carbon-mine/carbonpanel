@@ -382,7 +382,7 @@ The versioned messages and the bounded `BeginEnrollmentChallenge` procedure now
 exist in `node_control.proto`: required approved key SPKI/fingerprint, digest and
 salt, pre-registration `csr_pre`, challenge ID and server nonce, fresh claim
 signature and channel-binding evidence, and signed public certificate metadata
-in `ClaimEnrollmentResponse`. `internal/rpc/node_control_enrollment_fixture_test.go`
+in `ClaimEnrollmentResponse`. `internal/transport/connect/nodecontrol/node_control_enrollment_fixture_test.go`
 is a **test-only** seam implementing the ten harmless fixtures above with
 synthetic keys and fake TLS channels. It delegates the canonical context and
 the certificate issuance path to `internal/noderuntime/enroll`, so there is no
@@ -413,7 +413,7 @@ issuer after restart or an unavailable state store fails closed.
 
 - `buf lint` and `buf format -d` are clean for the new file;
   `bun scripts/proto-generate.mjs --check` regenerates identical Go and TS.
-- `internal/rpc/node_control_contract_test.go` exercises all nine RPCs through
+- `internal/transport/connect/nodecontrol/node_control_contract_test.go` exercises all nine RPCs through
   the real interceptor across five authentication scenarios and checks the
   generated descriptor for secret fields in every response message.
 - `internal/db/node_control_contract_migration_test.go` applies, re-applies and
