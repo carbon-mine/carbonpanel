@@ -137,10 +137,10 @@ func TestSchedulerStartContextDoesNotOwnAdmittedWork(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, runs, 1)
 		require.Equal(t, storage.ExecutionStatusCompleted, runs[0].Status)
-		first := s.lastCheck
+		first := s.GetStatus().LastCheck
 		time.Sleep(s.checkInterval)
 		synctest.Wait()
-		require.True(t, s.lastCheck.After(first), "loop stopped with startup context")
+		require.True(t, s.GetStatus().LastCheck.After(first), "loop stopped with startup context")
 	})
 }
 
