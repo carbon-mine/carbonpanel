@@ -121,6 +121,17 @@ class CIReportTest(unittest.TestCase):
         self.assertEqual(not_authorized.unknown, 5)
         self.assertIn("unapproved skip", ci_report.render_report(not_authorized))
 
+    def test_skipped_unexpanded_matrix_uses_exact_workflow_expression(self):
+        workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        expression = ci_report.RACE_EXPRESSION
+        self.assertIn("name: ${{ " + expression + " }}", workflow)
+        for scope in (context(event_name="merge_group"), context(presentation_only="true")):
+            for raw_name in (expression, "${{ " + expression + " }}"):
+                report = ci_report.build_report([skipped_job(raw_name, 2)], scope)
+                self.assertEqual(report.approved_skips, 1)
+                self.assertFalse(report.unexpected_jobs)
+            self.assertEqual(ci_report.build_report([skipped_job(expression + "!", 1)], scope).approved_skips, 0)
+
     def test_browser_pilot_approves_only_browser_skips(self):
         names = current_expected_names()
         raw = []

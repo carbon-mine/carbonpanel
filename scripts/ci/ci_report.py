@@ -25,7 +25,8 @@ from urllib.request import Request, urlopen
 REPORT_JOB_NAME = "CI / Run Report"
 GATE_JOB_NAME = "Merge Queue Gate"
 FULL_RACE_JOB_NAME = "Go Race Detector"
-RACE_JOB_RE = re.compile(r"^Race / (?P<suite>.+) · (?P<index>[1-9][0-9]*) of (?P<total>[1-9][0-9]*)$")
+RACE_EXPRESSION = ("matrix.lane == 'full' && 'Go Race Detector' || "
+                   "format('Race / {0} · {1} of {2}', matrix.suite, matrix.index, matrix.total)")
 
 TIMINGS_CSV = Path(__file__).with_name("testdata") / "ci_timings.csv"
 
@@ -175,33 +176,16 @@ def parse_time(value: Any) -> datetime | None:
         return None
 
 
-def is_race_job(name: str) -> bool:
-    return name == FULL_RACE_JOB_NAME or RACE_JOB_RE.fullmatch(name) is not None
-
-
-def race_sort_key(name: str) -> tuple[str, int, int, str]:
-    match = RACE_JOB_RE.fullmatch(name)
-    if not match:
-        return ("", 0, 0, name)
-    return (match.group("suite"), int(match.group("index")), int(match.group("total")), name)
-
-
 def default_pr_race_names() -> list[str]:
     return [f"Race / {row['suite']} · {row['index']} of {row['total']}" for row in race_matrix()]
 
 
 def expected_race_names(context: RunContext, observed_names: list[str]) -> list[str]:
-    observed_race = sorted({name for name in observed_names if is_race_job(name)}, key=race_sort_key)
-    race_skip_allowed = any(is_approved_skip(name, context) for name in observed_race) or is_approved_skip(FULL_RACE_JOB_NAME, context)
-    if race_skip_allowed and observed_race:
-        # GitHub can display skipped matrices as collapsed placeholder checks;
-        # do not invent children when the gate already confirmed skip authority.
-        return observed_race
-    if context.event_name == "pull_request" and not race_skip_allowed:
-        return default_pr_race_names()
-    if context.event_name == "pull_request" and race_skip_allowed:
-        return [FULL_RACE_JOB_NAME]
-    return [FULL_RACE_JOB_NAME]
+    # An approved skip can be one unexpanded check, not three children.
+    if (context.event_name == "merge_group" or is_approved_skip(FULL_RACE_JOB_NAME, context)):
+        if not set(default_pr_race_names()).intersection(observed_names):
+            return [FULL_RACE_JOB_NAME]
+    return default_pr_race_names()
 
 
 def expected_jobs(context: RunContext, observed_names: list[str]) -> list[ExpectedJob]:
@@ -216,7 +200,7 @@ def expected_jobs(context: RunContext, observed_names: list[str]) -> list[Expect
 def is_approved_skip(name: str, context: RunContext) -> bool:
     if context.scope_result != "success" or context.gate_result != "success":
         return False
-    platform = name in PLATFORM_JOBS or RACE_JOB_RE.fullmatch(name) is not None
+    platform = name in PLATFORM_JOBS or name in default_pr_race_names()
     browser = name in BROWSER_JOBS
     if context.event_name == "merge_group":
         return context.presentation_only == "false" and context.frontend_scope == "full" and (platform or browser)
@@ -240,6 +224,8 @@ def normalize_jobs(raw_jobs: list[dict[str, Any]], context: RunContext) -> list[
         run_attempt = str(raw.get("run_attempt", context.run_attempt))
         if run_attempt != context.run_attempt:
             continue
+        if raw.get("conclusion") == "skipped" and name in (RACE_EXPRESSION, "${{ " + RACE_EXPRESSION + " }}"):
+            name = FULL_RACE_JOB_NAME
         labels = raw.get("labels")
         records.append(JobRecord(
             name=name,

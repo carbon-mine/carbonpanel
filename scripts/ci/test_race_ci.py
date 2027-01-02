@@ -465,8 +465,12 @@ class RaceTimingTests(unittest.TestCase):
         env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
                "GITHUB_STEP_SUMMARY": str(summary)}
         with patch.object(subprocess, "check_output", side_effect=["panel/a\npanel/services\n", "panel/services\n"]), \
-             patch.dict("os.environ", env), patch("sys.stdout", new_callable=io.StringIO), \
+             patch.dict("os.environ", env), patch("sys.stdout", new_callable=io.StringIO) as log, \
              self.assertRaises(subprocess.CalledProcessError) as failure:
+            def wait():
+                self.assertIn("race diagnostic", log.getvalue())
+                return 7
+            self.process.wait.side_effect = wait
             race_ci.run("packages")
         self.assertEqual(failure.exception.returncode, 7)
         text = summary.read_text(encoding="utf-8")
