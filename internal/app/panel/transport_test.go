@@ -359,8 +359,6 @@ func TestTransportServeShutdown(t *testing.T) {
 				listeners.node.server.Handler = http.NotFoundHandler()
 			}
 
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-			defer cancel()
 			var mu sync.Mutex
 			var order []string
 			trace := func(step string) {
@@ -385,6 +383,10 @@ func TestTransportServeShutdown(t *testing.T) {
 			})
 			pool := docker.NewClientPool(store, local, log)
 			defer func() { _ = pool.Close() }()
+			// Start the watchdog after the fake daemon and pool are ready. Setup
+			// time must not turn a listener failure into parent cancellation.
+			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			defer cancel()
 			done := make(chan error, 1)
 			go func() {
 				done <- listeners.serve(ctx, log, store, pool, func(orderly bool) {
