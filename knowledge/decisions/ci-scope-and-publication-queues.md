@@ -28,7 +28,8 @@ sources:
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Name checks `Category / Suite` except `Merge Queue Gate` and main’s `Go Race Detector`.
-  Number PR shards by suite in `race_matrix.py`; only `lane` selects the command.
+  Number PR shards by suite in `race_matrix.py`; `lane` selects the default command.
+  Scope [race trials](../../scripts/race_timings.md) to the exact PR repository, head and base.
 - Skip PR-only Go race and Windows checks for presentation changes only when
   the checked-out GitHub merge commit has the event's exact base and head
   parents and the diff to its base touches only allowlisted presentation files.

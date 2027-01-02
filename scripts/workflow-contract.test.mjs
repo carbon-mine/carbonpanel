@@ -726,7 +726,13 @@ test('race checks use per-suite numbering, unchanged lane arguments and one gate
   const scope = jobSection(source, 'scope');
   const race = jobSection(source, 'test-race');
   assert.match(scope, /^      race_matrix: \$\{\{ steps\.race\.outputs\.race_matrix \}\}$/m);
-  assert.match(scope, /id: race\n        if: github\.event_name == 'pull_request'\n        run: python3 scripts\/race_matrix\.py >> "\$GITHUB_OUTPUT"/);
+  assert.match(scope, /id: race\n        if: github\.event_name == 'pull_request'\n/);
+  assert.ok(scope.includes('HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}'));
+  assert.ok(scope.includes(`if [[ "$HEAD_REPOSITORY" == "$GITHUB_REPOSITORY" && "$GITHUB_HEAD_REF" == ci/oss-597-services-experiment && "$GITHUB_BASE_REF" == ci/oss-595-package-experiment ]]; then
+            python3 -m scripts.services_trial >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/race_matrix.py >> "$GITHUB_OUTPUT"
+          fi`));
   assert.match(race, /^    needs: scope$/m);
   assert.match(race, /fail-fast: false/);
   assert.match(race, /RACE_LANE: \$\{\{ matrix\.lane \}\}\n        run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
@@ -773,6 +779,18 @@ test('race checks use per-suite numbering, unchanged lane arguments and one gate
     'Race / Packages · 1 of 2', 'Race / Packages · 2 of 2',
     'Race / Services · 1 of 3', 'Race / Services · 2 of 3', 'Race / Services · 3 of 3',
   ]);
+});
+
+test('services trial runs the generated CLI instead of the default and uploads only lane timings', () => {
+  const source = read('ci.yml');
+  const race = jobSection(source, 'test-race');
+  assert.match(jobSection(source, 'release-tools'), /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_services_trial(?: \S+)*$/m);
+  assert.ok(race.includes('Run race detector\n        if: matrix.trial != true'));
+  assert.ok(race.includes("Measure services trial\n        if: github.event_name == 'pull_request' && matrix.trial == true"));
+  assert.ok(race.includes('RACE_LANE: ${{ matrix.lane }}\n          RACE_ARGS: ${{ matrix.args }}'));
+  assert.ok(race.includes('read -r -a args <<< "$RACE_ARGS"\n          python3 scripts/race_ci.py "${args[@]}" --timings "$RUNNER_TEMP/race-$RACE_LANE.json"'));
+  assert.ok(race.includes("if: always() && github.event_name == 'pull_request' && matrix.trial == true"));
+  assert.ok(race.includes('name: race-${{ matrix.lane }}-${{ github.run_attempt }}\n          path: ${{ runner.temp }}/race-${{ matrix.lane }}.json\n          if-no-files-found: error'));
 });
 
 test('pull requests run the tests of the ruleset check', () => {
