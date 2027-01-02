@@ -101,13 +101,7 @@ class ForecastTests(unittest.TestCase):
             lanes = json.loads(re.search(r"'pull_request' && '(\[.*?\])'", race)[1])
         self.assertEqual(tuple(lanes), ci.RACE)
         graph = {j.name: j for j in ci.graph(self.baseline)}
-        # The historical trace predates the temporary OSS-600 setup edge.
-        # Check it explicitly without inventing producer timings for that trace.
-        producer = workflow['chromium-build']
-        self.assertIn("    if: github.event_name == 'pull_request' && needs.scope.outputs.chromium_layout == 'C'\n", producer)
-        self.assertIn('    needs: scope\n', producer)
-        self.assertIn('    runs-on: ubuntu-24.04\n', producer)
-        self.assertEqual(graph.keys(), (workflow.keys() - {'test-race', 'chromium-build'}) | set(lanes))
+        self.assertEqual(graph.keys(), (workflow.keys() - {'test-race'}) | set(lanes))
         for name, job in graph.items():
             block = workflow['test-race' if name in lanes else name]
             self.assertEqual(job.pool == 'external', 'BLACKSMITH_ENABLED' in block)
@@ -115,10 +109,6 @@ class ForecastTests(unittest.TestCase):
                 needs = set(re.findall(r'^      - ([\w-]+)$', block, re.M))
                 self.assertIn('test-race', needs)
                 self.assertEqual(set(job.needs), (needs - {'test-race'}) | set(lanes))
-            elif name == ci.CHROMIUM:
-                self.assertEqual(job.needs, ())
-                self.assertIn('    needs: [scope, chromium-build]\n', block)
-                self.assertIn('needs.scope.outputs.chromium_matrix', block)
             else:
                 self.assertEqual(list(job.needs), re.findall(r'^    needs: (.+)$', block, re.M))
 
