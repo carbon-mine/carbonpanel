@@ -1521,7 +1521,7 @@ def run_readiness_probe(script, host, port, version, username, timeout_seconds):
     environment = dict(os.environ)
     environment.setdefault(
         "QUALIFY_NPM_PREFIX",
-        str(ROOT / "scripts" / "qualify-compose-client"),
+        str(ROOT / "deploy/panel/compose/qualify-compose-client"),
     )
     command = [
         "node", str(script),

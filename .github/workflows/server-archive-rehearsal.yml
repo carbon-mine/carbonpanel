@@ -32,7 +32,7 @@ on:
       - 'scripts/releases/qualify-archive-player.mjs'
       - 'scripts/releases/qualify-archive-ui-hosted.mjs'
       - 'scripts/releases/qualify-archive-ui-hosted.test.mjs'
-      - 'scripts/qualify-compose-client/**'
+      - 'deploy/panel/compose/qualify-compose-client/**'
       - 'scripts/review/browser.mjs'
       - 'scripts/review/setup-browser.mjs'
       - 'scripts/manual-review/e2e/package.json'
@@ -114,7 +114,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install the pinned readiness client
-        run: npm ci --prefix scripts/qualify-compose-client --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix deploy/panel/compose/qualify-compose-client --ignore-scripts --no-audit --no-fund
 
       - name: Validate the harness offline
         run: |
@@ -214,7 +214,7 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Install the pinned readiness client
-        run: npm ci --prefix scripts/qualify-compose-client --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix deploy/panel/compose/qualify-compose-client --ignore-scripts --no-audit --no-fund
 
       - name: Validate the harness offline
         run: |

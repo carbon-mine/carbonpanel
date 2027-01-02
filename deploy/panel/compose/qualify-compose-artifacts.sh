@@ -10,6 +10,7 @@ product=$2
 [[ "$BASELINE_TAG" =~ ^(carbonpanel-|mod-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
 [[ "$(git -C "$product" rev-parse HEAD)" == "$STAGED_SHA" ]]
+dockerfile=$(bash "$(dirname "$0")/qualify-compose-dockerfile.sh" "$product")
 mkdir -p "$work/evidence"
 evidence="$work/evidence/provenance.txt"
 printf 'checkout=%s\nproduct=%s\nstaging_run=%s\n' "$(git rev-parse HEAD)" "$STAGED_SHA" "$STAGED_RUN" | tee "$evidence"
@@ -97,7 +98,7 @@ fi
 
 printf 'candidate_version=%s\n' "$candidate_version" | tee -a "$evidence"
 sha256sum "$bundle" "$work/bundle/carbon-panel" "$work/bundle/carbon-storage" \
-  "$product/docker/Dockerfile.release" "$product/docker-compose.yml" \
+  "$dockerfile" "$product/docker-compose.yml" \
   "$product/scripts/compose-upgrade.sh" "$product/scripts/compose-upgrade-rollback.sh" | tee -a "$evidence"
 
 gh release download "$BASELINE_TAG" -R "$GITHUB_REPOSITORY" -p release-manifest.json -D "$work"
@@ -129,7 +130,7 @@ if [[ -n "$stage_digest" ]]; then
   exact=true
 else
   docker buildx build --platform linux/amd64 --load --progress plain \
-    -f "$product/docker/Dockerfile.release" -t "$tag" \
+    -f "$dockerfile" -t "$tag" \
     --label "org.opencontainers.image.version=$candidate_version" \
     --label "org.opencontainers.image.revision=$STAGED_SHA" \
     --build-arg "APP_VERSION=$candidate_version" "$context" 2>&1 | tee "$work/evidence/image-build.txt"

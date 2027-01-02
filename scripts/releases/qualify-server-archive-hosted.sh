@@ -426,7 +426,7 @@ if [[ "${ARCHIVE_UI:-0}" == 1 ]]; then
   echo "=== Production UI export/import phases are enabled ==="
 fi
 set +e
-QUALIFY_NPM_PREFIX="$PWD/scripts/qualify-compose-client" \
+QUALIFY_NPM_PREFIX="$PWD/deploy/panel/compose/qualify-compose-client" \
 python3 scripts/releases/server_archive_rehearsal_ci.py \
   --workspace "$work" \
   --fixture "$work/fixture.json" \

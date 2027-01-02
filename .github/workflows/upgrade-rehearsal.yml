@@ -27,6 +27,8 @@ on:
       - 'deploy/node/vm/__init__.py'
       - 'deploy/node/vm/paths.py'
       - 'deploy/node/vm/node_vm_upgrade.py'
+      - 'deploy/panel/compose/compose-upgrade.sh'
+      - 'deploy/panel/compose/compose-upgrade-rollback.sh'
       - 'scripts/compose-upgrade.sh'
       - 'scripts/compose-upgrade-rollback.sh'
       - 'scripts/release.py'

@@ -78,7 +78,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run installer fixtures (stub Docker; no live Proxmox)
-        run: bash scripts/proxmox/test-install-carbon-panel.sh
+        run: bash deploy/panel/proxmox/test-install-carbon-panel.sh
+      - name: Check standalone Compose bundles and staged product layouts
+        run: bash deploy/panel/compose/test-qualify-compose.sh
 
   test-backend:
     name: Backend Test Suite

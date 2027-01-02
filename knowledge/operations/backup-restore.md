@@ -4,7 +4,7 @@ title: Backup and restore
 description: Where panel database snapshot, backup storage, restore and retention are specified.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldstore, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/qualify_packaged_panel_restore.py, .github/workflows/panel-restore-qualification.yml, docker-compose.yml, web/src/lib/components/server-backups.svelte]
+code_refs: [internal/s3, internal/snapshot, internal/scheduler, internal/worldstore, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, deploy/panel/compose/snapshot-panel-db.sh, deploy/panel/compose/compose-upgrade.sh, deploy/panel/compose/compose-upgrade-rollback.sh, deploy/panel/compose/qualify_packaged_panel_restore.py, .github/workflows/panel-restore-qualification.yml, docker-compose.yml, web/src/lib/components/server-backups.svelte]
 sources:
   - title: Streaming limits and recovery
     resource: ../../docs/operations/storage-streaming.md

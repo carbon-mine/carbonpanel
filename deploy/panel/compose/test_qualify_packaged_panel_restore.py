@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from scripts.qualify_packaged_panel_restore import unpack_candidate
+from deploy.panel.compose.qualify_packaged_panel_restore import unpack_candidate
 
 
 COMMIT = "a" * 40
@@ -58,7 +58,7 @@ class PackagedRestoreTests(unittest.TestCase):
         }
 
     def unpack(self, metadata, version=VERSION):
-        with patch("scripts.qualify_packaged_panel_restore.binary_version", return_value=version):
+        with patch("deploy.panel.compose.qualify_packaged_panel_restore.binary_version", return_value=version):
             return unpack_candidate(self.artifact, metadata, RUN, COMMIT, self.workspace, self.report)
 
     def test_verified_records_and_stamp_identify_binary(self):

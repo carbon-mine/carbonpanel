@@ -5,7 +5,7 @@ description: Qualify a controller archive with a fresh install and in-place upgr
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - scripts/qualify_panel_systemd.py
+  - deploy/panel/compose/qualify_panel_systemd.py
   - .github/workflows/qualify-panel-systemd.yml
 sources:
   - title: Release bundle operator instructions

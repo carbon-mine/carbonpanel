@@ -29,6 +29,26 @@ type composeService struct {
 	Volumes    []any    `yaml:"volumes"`
 }
 
+func TestPanelStandaloneScriptsMatchSources(t *testing.T) {
+	root := repoRoot(t)
+	for public, source := range map[string]string{
+		"scripts/compose-upgrade.sh":              "deploy/panel/compose/compose-upgrade.sh",
+		"scripts/compose-upgrade-rollback.sh":     "deploy/panel/compose/compose-upgrade-rollback.sh",
+		"scripts/snapshot-panel-db.sh":            "deploy/panel/compose/snapshot-panel-db.sh",
+		"scripts/proxmox/install-carbon-panel.sh": "deploy/panel/proxmox/install-carbon-panel.sh",
+	} {
+		for _, rel := range []string{public, source} {
+			info, err := os.Lstat(filepath.Join(root, rel))
+			if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+				t.Fatalf("expected a non-empty regular file at %s: %v", rel, err)
+			}
+		}
+		if readRepoFile(t, root, public) != readRepoFile(t, root, source) {
+			t.Errorf("%s must be a byte-for-byte copy of %s", public, source)
+		}
+	}
+}
+
 func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 	root := repoRoot(t)
 	raw := readRepoFile(t, root, "docker-compose.yml")
@@ -69,7 +89,7 @@ func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 		}
 	}
 
-	script := readRepoFile(t, root, "scripts/compose-upgrade.sh")
+	script := readRepoFile(t, root, "deploy/panel/compose/compose-upgrade.sh")
 	for _, needle := range []string{
 		"up -d --pull always",
 		"snapshot-panel-db.sh",
@@ -85,7 +105,7 @@ func TestComposeUpgradeKeepsBindMountedData(t *testing.T) {
 			t.Errorf("compose-upgrade.sh must contain %q", needle)
 		}
 	}
-	assertNoDataDestruction(t, "scripts/compose-upgrade.sh", script)
+	assertNoDataDestruction(t, "deploy/panel/compose/compose-upgrade.sh", script)
 	snapIdx := strings.Index(script, `"${SNAPSHOT_CMD[@]}"`)
 	upIdx := strings.Index(script, `"${UP_CMD[@]}"`)
 	if snapIdx < 0 || upIdx < 0 || snapIdx > upIdx {
@@ -235,7 +255,7 @@ func keys(m map[string]any) []string {
 
 func TestComposeUpgradeRollbackIsCopyBackNotPrune(t *testing.T) {
 	root := repoRoot(t)
-	script := readRepoFile(t, root, "scripts/compose-upgrade-rollback.sh")
+	script := readRepoFile(t, root, "deploy/panel/compose/compose-upgrade-rollback.sh")
 	for _, needle := range []string{
 		"--snapshot",
 		"cp ",
@@ -248,7 +268,7 @@ func TestComposeUpgradeRollbackIsCopyBackNotPrune(t *testing.T) {
 			t.Errorf("compose-upgrade-rollback.sh must contain %q", needle)
 		}
 	}
-	assertNoDataDestruction(t, "scripts/compose-upgrade-rollback.sh", script)
+	assertNoDataDestruction(t, "deploy/panel/compose/compose-upgrade-rollback.sh", script)
 	if strings.Contains(script, "rm -rf") {
 		t.Fatal("rollback script must not rm -rf (worlds/backups must stay)")
 	}

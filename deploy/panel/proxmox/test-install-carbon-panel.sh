@@ -2,16 +2,19 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALLER="$SCRIPT_DIR/install-carbon-panel.sh"
 TMPROOT="$(mktemp -d)"
 REAL_MKTEMP="$(command -v mktemp)"
-cleanup() { rm -rf "$TMPROOT"; }
+cleanup() { cd "$SCRIPT_DIR" && rm -rf "$TMPROOT"; }
 trap cleanup EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "PASS: $*"; }
 
-[ -f "$INSTALLER" ] || fail "installer not found: $INSTALLER"
+# Exercise the public download as a single file, outside the checkout.
+INSTALLER="$TMPROOT/install-carbon-panel.sh"
+cp "$SCRIPT_DIR/../../../scripts/proxmox/install-carbon-panel.sh" "$INSTALLER"
+cmp "$SCRIPT_DIR/install-carbon-panel.sh" "$INSTALLER"
+cd "$TMPROOT"
 
 run_expect_fail() {
   local name=$1; shift

@@ -15,8 +15,11 @@ on:
   pull_request:
     paths:
       - '.github/workflows/panel-restore-qualification.yml'
-      - 'scripts/qualify_packaged_panel_restore.py'
-      - 'scripts/test_qualify_packaged_panel_restore.py'
+      - 'deploy/__init__.py'
+      - 'deploy/panel/__init__.py'
+      - 'deploy/panel/compose/__init__.py'
+      - 'deploy/panel/compose/qualify_packaged_panel_restore.py'
+      - 'deploy/panel/compose/test_qualify_packaged_panel_restore.py'
 
 permissions:
   actions: read
@@ -31,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test qualification helpers
-        run: python3 -m unittest scripts.test_qualify_packaged_panel_restore
+        run: python3 -m unittest deploy.panel.compose.test_qualify_packaged_panel_restore
       - name: Download and identify staged release
         id: release
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -77,7 +80,7 @@ jobs:
           PRODUCT_COMMIT: ${{ steps.release.outputs.product_commit }}
           RELEASE_RUN: ${{ steps.release.outputs.run_id }}
         run: |
-          python3 -m scripts.qualify_packaged_panel_restore \
+          python3 -m deploy.panel.compose.qualify_packaged_panel_restore \
             --artifact "$RUNNER_TEMP/panel-restore-inputs/artifact.zip" \
             --metadata "$RUNNER_TEMP/panel-restore-inputs/artifact.json" \
             --product-commit "$PRODUCT_COMMIT" --release-run "$RELEASE_RUN" \

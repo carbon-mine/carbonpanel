@@ -6,9 +6,9 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - .github/workflows/compose-release-qualification.yml
-  - scripts/qualify-compose-artifacts.sh
-  - scripts/qualify-compose-release.sh
-  - scripts/qualify-world-swap.mjs
+  - deploy/panel/compose/qualify-compose-artifacts.sh
+  - deploy/panel/compose/qualify-compose-release.sh
+  - deploy/panel/compose/qualify-world-swap.mjs
 sources:
   - title: Deployment modes
     resource: ../operations/deployment-modes.md

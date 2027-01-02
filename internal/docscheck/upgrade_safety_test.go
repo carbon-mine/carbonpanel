@@ -112,7 +112,7 @@ func invokedByDefaultLifecycle(rel string) bool {
 
 func TestSnapshotPanelDBScriptIsNamedAndRestoresByCopy(t *testing.T) {
 	root := repoRoot(t)
-	script := readRepoFile(t, root, "scripts/snapshot-panel-db.sh")
+	script := readRepoFile(t, root, "deploy/panel/compose/snapshot-panel-db.sh")
 	for _, needle := range []string{
 		"timestamped",
 		"beside",
