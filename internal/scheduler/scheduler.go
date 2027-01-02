@@ -115,12 +115,11 @@ type Scheduler struct {
 	// State management
 	running  bool
 	mu       sync.RWMutex
-	stopChan chan struct{}
 	wg       sync.WaitGroup
+	stopOnce sync.Once
 
 	// Closed when the panel begins to shut down, which is before Stop.
-	shutDown     chan struct{}
-	shutDownOnce sync.Once
+	shutDown chan struct{}
 
 	// Execution tracking
 	runningExecutions map[string]context.CancelFunc // executionID -> cancel func
@@ -248,7 +247,6 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 		metrics:              metricsCollector,
 		log:                  log,
 		checkInterval:        cfg.CheckInterval,
-		stopChan:             make(chan struct{}),
 		shutDown:             make(chan struct{}),
 		runningExecutions:    make(map[string]context.CancelFunc),
 		pendingExecutions:    make(map[string]bool),
@@ -399,6 +397,9 @@ func (s *Scheduler) Start() error {
 	if s.running {
 		return fmt.Errorf("scheduler already running")
 	}
+	if s.shuttingDown() {
+		return fmt.Errorf("scheduler is shutting down")
+	}
 
 	// Recover orphaned executions left in running state by a prior abnormal process exit.
 	if s.store != nil {
@@ -425,7 +426,6 @@ func (s *Scheduler) Start() error {
 	}
 
 	s.running = true
-	s.stopChan = make(chan struct{})
 
 	s.wg.Add(1)
 	go s.runLoop()
@@ -434,37 +434,44 @@ func (s *Scheduler) Start() error {
 	return nil
 }
 
-// Stop gracefully stops the scheduler
+// Stop joins the loop and its scheduled and event workers. Already admitted
+// attempts keep their task timeout so a start or backup can finish settling.
 func (s *Scheduler) Stop() error {
-	s.mu.Lock()
-	if !s.running {
-		s.mu.Unlock()
-		return nil
-	}
-	s.running = false
 	s.BeginShutdown()
-	close(s.stopChan)
-	s.mu.Unlock()
-
-	// Wait for scheduler loop to finish
 	s.wg.Wait()
-
-	// Cancel all running executions
-	s.executionMu.Lock()
-	for _, cancel := range s.runningExecutions {
-		cancel()
-	}
-	s.runningExecutions = make(map[string]context.CancelFunc)
-	s.executionMu.Unlock()
-
-	s.log.Info("Task scheduler stopped")
+	s.stopOnce.Do(func() {
+		// Manual triggers run synchronously. Cancel any still active; their
+		// callers, not the scheduler, own the join and terminal writes.
+		s.executionMu.Lock()
+		for _, cancel := range s.runningExecutions {
+			cancel()
+		}
+		s.executionMu.Unlock()
+		if s.log != nil {
+			s.log.Info("Task scheduler stopped")
+		}
+	})
 	return nil
 }
 
-// BeginShutdown tells the scheduler that the panel is about to stop its servers.
+// BeginShutdown fences new dispatch before Stop waits for the existing owners.
 // A backup whose caller has left does not start its server after that.
 func (s *Scheduler) BeginShutdown() {
-	s.shutDownOnce.Do(func() { close(s.shutDown) })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.running = false
+	if s.shutDown != nil && !s.shuttingDown() {
+		close(s.shutDown)
+	}
+}
+
+func (s *Scheduler) shuttingDown() bool {
+	select {
+	case <-s.shutDown:
+		return true
+	default:
+		return false
+	}
 }
 
 // IsRunning returns whether the scheduler is running
@@ -525,7 +532,7 @@ func (s *Scheduler) runLoop() {
 		select {
 		case <-ticker.C:
 			s.checkAndRunDueTasks()
-		case <-s.stopChan:
+		case <-s.shutDown:
 			return
 		}
 	}
@@ -551,6 +558,10 @@ func (s *Scheduler) stagedConfigSweepContext() (context.Context, context.CancelF
 // checkAndRunDueTasks checks for due tasks and executes them
 func (s *Scheduler) checkAndRunDueTasks() {
 	s.mu.Lock()
+	if s.shuttingDown() {
+		s.mu.Unlock()
+		return
+	}
 	s.lastCheck = time.Now()
 	s.nextCheck = s.lastCheck.Add(s.checkInterval)
 	s.mu.Unlock()
@@ -587,12 +598,18 @@ func (s *Scheduler) checkAndRunDueTasks() {
 		}
 	}
 
+	if s.shuttingDown() {
+		return
+	}
 	// Apply only staged batches whose window has arrived under a bounded context
 	// that also cancels when shutdown begins so Stop() does not wait forever on
 	// an in-flight writer or slow Docker operation.
 	sweepCtx, cancelSweep := s.stagedConfigSweepContext()
 	s.applyDueStagedConfigs(sweepCtx)
 	cancelSweep()
+	if s.shuttingDown() {
+		return
+	}
 
 	// Get all due tasks
 	tasks, err := s.store.ListDueScheduledTasks(ctx, time.Now())
@@ -610,6 +627,13 @@ func (s *Scheduler) checkAndRunDueTasks() {
 		if !claimed {
 			s.log.Debug("Task %s is already running, skipping duplicate dispatch", task.Name)
 			continue
+		}
+
+		// Shutdown may have begun during either lookup. Leave the slot due
+		// unless we have already admitted its schedule write.
+		if s.shuttingDown() {
+			s.releaseTask(task.ID)
+			return
 		}
 
 		// Advance the schedule before dispatch. If it cannot be advanced the
@@ -754,12 +778,26 @@ func (s *Scheduler) IsTaskRunning(taskID string) bool {
 
 // Schedulers subscription to the central event bus
 func (s *Scheduler) HandleServerEvent(ctx context.Context, event events.Event) {
+	// The bus can outlive the loop. Register the dispatch itself under the
+	// shutdown fence so Stop cannot see an empty group before worker Add.
+	s.mu.RLock()
+	if s.shuttingDown() {
+		s.mu.RUnlock()
+		return
+	}
+	s.wg.Add(1)
+	s.mu.RUnlock()
+	defer s.wg.Done()
+
 	tasks, err := s.store.ListEventTriggeredTasks(ctx, event.ServerID, event.Type)
 	if err != nil {
 		s.log.Error("Failed to list event-triggered tasks for %s: %v", event.Type, err)
 		return
 	}
 	for _, task := range tasks {
+		if s.shuttingDown() {
+			return
+		}
 		claimed, err := s.tryClaimTask(ctx, task.ID)
 		if err != nil {
 			s.log.Error("Event-triggered task %s: running check failed, not dispatching: %v", task.Name, err)
@@ -973,9 +1011,10 @@ func (s *Scheduler) executeTaskAtDepth(ctx context.Context, task *storage.Schedu
 
 		select {
 		case <-execCtx.Done():
+		case <-s.shutDown:
 		case <-time.After(retryDelay):
 		}
-		if execCtx.Err() != nil {
+		if execCtx.Err() != nil || s.shuttingDown() {
 			break
 		}
 		execution.RetryNum = attempt + 1
@@ -1046,7 +1085,7 @@ func (s *Scheduler) runChildChain(ctx context.Context, parent *storage.Scheduled
 		return "", err
 	}
 	for _, child := range children {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || s.shuttingDown() {
 			s.log.Info("Task %s: chain cancelled before step %s", parent.Name, child.Name)
 			return child.Name, nil
 		}
@@ -1059,6 +1098,9 @@ func (s *Scheduler) runChildChain(ctx context.Context, parent *storage.Scheduled
 			case <-ctx.Done():
 				timer.Stop()
 				s.log.Info("Task %s: chain cancelled while waiting before step %s", parent.Name, child.Name)
+				return child.Name, nil
+			case <-s.shutDown:
+				timer.Stop()
 				return child.Name, nil
 			case <-timer.C:
 			}
@@ -1164,9 +1206,8 @@ func (s *Scheduler) forgetPendingExecution(executionID string) {
 	s.executionMu.Unlock()
 }
 
-// activateExecution makes a worker the owner of its execution. It returns
-// false when a cancellation won the handoff, in which case the worker must not
-// invoke the task executor.
+// activateExecution makes a worker the owner of its execution. A cancellation
+// or shutdown during the handoff must leave a terminal row without running it.
 func (s *Scheduler) activateExecution(executionID string, cancel context.CancelFunc) bool {
 	if executionID == "" {
 		return false
@@ -1174,7 +1215,7 @@ func (s *Scheduler) activateExecution(executionID string, cancel context.CancelF
 	s.executionMu.Lock()
 	defer s.executionMu.Unlock()
 	delete(s.pendingExecutions, executionID)
-	if s.pendingCancellations[executionID] {
+	if s.pendingCancellations[executionID] || s.shuttingDown() {
 		delete(s.pendingCancellations, executionID)
 		return false
 	}
