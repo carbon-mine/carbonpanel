@@ -163,6 +163,29 @@ class CIReportTest(unittest.TestCase):
         self.assertNotIn("<script>", rendered)
         self.assertIn("Unexpected \\| &lt;script&gt;", rendered)
 
+    def test_ambiguous_records_and_untrusted_markdown_do_not_supply_evidence(self):
+        jobs = [job(name, i) for i, name in enumerate(current_expected_names())]
+        jobs.extend([job(ci_report.GATE_JOB_NAME, 100, conclusion="failure"),
+                     job("![spoof](https://example.invalid) @everyone", 101)])
+        jobs[0]["completed_at"] = iso(-1)
+        report = ci_report.build_report(jobs, context(), BASE)
+        self.assertIsNone(report.gate_elapsed_seconds)
+        self.assertIsNone(report.suites[0].wall_seconds)
+        self.assertEqual(report.unknown, 1)
+        self.assertEqual(report.timed_jobs, 18)
+        rendered = ci_report.render_report(report)
+        self.assertIn("duplicate job name", rendered)
+        self.assertNotIn("![spoof]", rendered)
+        self.assertNotIn("@everyone", rendered)
+        self.assertIn("| ubuntu-latest | 18 | 18.00 | 1,080 |", rendered)
+
+    def test_queue_skips_and_stale_pilot(self):
+        queue = context(event_name="merge_group")
+        for name in ci_report.PLATFORM_JOBS | ci_report.BROWSER_JOBS:
+            self.assertTrue(ci_report.is_approved_skip(name, queue))
+        stale = context(run_attempt="2", frontend_scope="browsers")
+        self.assertFalse(ci_report.is_approved_skip("Browser / Firefox & WebKit", stale))
+
     def test_fetch_attempt_jobs_uses_attempt_endpoint_and_paginates(self):
         calls = []
         pages = [

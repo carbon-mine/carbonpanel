@@ -27,10 +27,6 @@ GATE_JOB_NAME = "Merge Queue Gate"
 FULL_RACE_JOB_NAME = "Go Race Detector"
 RACE_JOB_RE = re.compile(r"^Race / (?P<suite>.+) · (?P<index>[1-9][0-9]*) of (?P<total>[1-9][0-9]*)$")
 
-BASELINE_RUN_ID = "53296643957"
-BASELINE_JOB_COUNT = 20
-BASELINE_JOB_SECONDS = 4944
-BASELINE_WALL_SECONDS = 1706
 TIMINGS_CSV = Path(__file__).with_name("testdata") / "ci_timings.csv"
 
 SUITE_DEFINITIONS = [
@@ -120,7 +116,7 @@ class JobRecord:
         if self.started_at is None or self.completed_at is None:
             return None
         seconds = int((self.completed_at - self.started_at).total_seconds())
-        return max(0, seconds)
+        return seconds if seconds >= 0 else None
 
 
 @dataclass
@@ -139,7 +135,7 @@ class SuiteSummary:
 
     @property
     def wall_seconds(self) -> int | None:
-        if not self.started or not self.completed:
+        if self.unknown or not self.started or len(self.started) + self.approved_skips != self.expected:
             return None
         return max(0, int((max(self.completed) - min(self.started)).total_seconds()))
 
@@ -174,7 +170,8 @@ def parse_time(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else None
     except ValueError:
         return None
 
@@ -227,8 +224,8 @@ def is_approved_skip(name: str, context: RunContext) -> bool:
     if context.event_name != "pull_request":
         return False
     if context.frontend_scope == "browsers" and context.presentation_only == "false":
-        return browser
-    if context.presentation_only == "true":
+        return browser and context.run_attempt == "1"
+    if context.presentation_only == "true" and context.frontend_scope == "full":
         return platform
     return False
 
@@ -262,7 +259,8 @@ def normalize_jobs(raw_jobs: list[dict[str, Any]], context: RunContext) -> list[
 
 def markdown_text(value: Any) -> str:
     text = str(value).replace("\r", " ").replace("\n", " ")
-    return html.escape(text, quote=False).replace("|", r"\|").replace("`", "'")
+    escaped = html.escape(text, quote=False).replace("`", "'")
+    return re.sub(r"[\\@!\[\]*~]", lambda m: f"&#{ord(m[0])};", escaped).replace("|", r"\|")
 
 
 def safe_job_url(context: RunContext, job: JobRecord) -> str | None:
@@ -309,10 +307,10 @@ def pool_name(job: JobRecord) -> str:
 def build_report(raw_jobs: list[dict[str, Any]], context: RunContext, attempt_started_at: datetime | None = None) -> Report:
     records = normalize_jobs(raw_jobs, context)
     by_name: dict[str, JobRecord] = {}
-    duplicate_names: list[str] = []
+    duplicate_names: set[str] = set()
     for job in records:
         if job.name in by_name:
-            duplicate_names.append(job.name)
+            duplicate_names.add(job.name)
         by_name[job.name] = job
 
     expected = expected_jobs(context, [job.name for job in records])
@@ -322,8 +320,9 @@ def build_report(raw_jobs: list[dict[str, Any]], context: RunContext, attempt_st
     pools: dict[str, tuple[int, int]] = {}
     timed_jobs = 0
 
-    for duplicate in duplicate_names:
-        flags.append(f"duplicate job name observed; kept latest: {markdown_text(duplicate)}")
+    for duplicate in sorted(duplicate_names):
+        by_name.pop(duplicate)
+        flags.append(f"duplicate job name; result and timing unknown: {markdown_text(duplicate)}")
 
     observed_expected_count = 0
     approved_skip_names: list[str] = []
@@ -333,6 +332,8 @@ def build_report(raw_jobs: list[dict[str, Any]], context: RunContext, attempt_st
         job = by_name.get(expected_job.name)
         if job is None:
             summary.unknown += 1
+            if expected_job.name in duplicate_names:
+                continue
             reason = f"missing from attempt {context.run_attempt}"
             if context.run_attempt != "1":
                 reason += "; prior attempts are not reused"
@@ -340,12 +341,10 @@ def build_report(raw_jobs: list[dict[str, Any]], context: RunContext, attempt_st
             continue
 
         observed_expected_count += 1
-        if job.started_at is not None:
-            summary.started.append(job.started_at)
-        if job.completed_at is not None:
-            summary.completed.append(job.completed_at)
         duration = job.duration_seconds
-        if duration is not None:
+        if duration is not None and job.conclusion != "skipped":
+            summary.started.append(job.started_at)
+            summary.completed.append(job.completed_at)
             current_jobs, current_seconds = pools.get(pool_name(job), (0, 0))
             pools[pool_name(job)] = (current_jobs + 1, current_seconds + duration)
             timed_jobs += 1
@@ -391,7 +390,8 @@ def build_report(raw_jobs: list[dict[str, Any]], context: RunContext, attempt_st
     gate_elapsed = None
     gate_job = by_name.get(GATE_JOB_NAME)
     if attempt_started_at is not None and gate_job is not None and gate_job.completed_at is not None:
-        gate_elapsed = max(0, int((gate_job.completed_at - attempt_started_at).total_seconds()))
+        if gate_job.completed_at >= attempt_started_at and gate_job.status == "completed":
+            gate_elapsed = int((gate_job.completed_at - attempt_started_at).total_seconds())
     return Report(
         context=context,
         expected_count=len(expected),
@@ -486,9 +486,7 @@ def render_report(report: Report) -> str:
         f"- Approved skips: `{report.approved_skips}`",
         (
             f"- Estimated avoided compute: `{estimate_text}` (sum of per-job historical medians from "
-            f"`scripts/ci/testdata/ci_timings.csv`; baseline run `{BASELINE_RUN_ID}` was "
-            f"`{BASELINE_JOB_COUNT}` jobs, `{format_seconds(BASELINE_WALL_SECONDS)}` wall, "
-            f"`{BASELINE_JOB_SECONDS:,}` job-seconds)"
+            "`scripts/ci/testdata/ci_timings.csv`; not measured wall-time savings)"
         ),
         "",
         "### Suites",
@@ -509,13 +507,13 @@ def render_report(report: Report) -> str:
         "",
         "### Runner time by pool",
         "",
-        "| Pool | Timed jobs | Runner time | Job-seconds |",
+        "| Pool | Timed jobs | Runner-minutes | Job-seconds |",
         "| --- | ---: | ---: | ---: |",
     ])
     if report.pools:
         for name in sorted(report.pools):
             jobs, seconds = report.pools[name]
-            lines.append(f"| {markdown_text(name)} | {jobs} | {format_seconds(seconds)} | {seconds:,} |")
+            lines.append(f"| {markdown_text(name)} | {jobs} | {seconds / 60:.2f} | {seconds:,} |")
     else:
         lines.append("| unknown | 0 | unknown | 0 |")
 
