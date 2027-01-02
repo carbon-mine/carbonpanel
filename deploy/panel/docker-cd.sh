@@ -11,7 +11,9 @@
 # Builds and pushes multi-architecture or local Docker images to Docker Hub.
 #
 # Usage:
-#   bash scripts/docker-cd.sh [TAG] [--push] [--multiarch]
+#   bash scripts/docker-cd.sh                    # defaults to latest
+#   bash scripts/docker-cd.sh TAG [--push] [--multiarch]
+# When using flags, pass the tag first.
 #
 # Environment variables:
 #   DOCKER_HUB_USERNAME / DOCKERHUB_USERNAME  (default: atharvnaphade)
