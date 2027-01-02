@@ -91,7 +91,7 @@ func retryOnce(ctx context.Context, store ReviewStore, observer Observer, log *l
 			}
 			continue
 		}
-		observed, observeErr := observer.Observe(ctx, op.ServerID, op.ContainerID)
+		observed, observeErr := observeInterrupted(ctx, observer, *op, verdict)
 		if observeErr != nil {
 			still = append(still, id)
 			continue

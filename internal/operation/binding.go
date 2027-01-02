@@ -17,7 +17,7 @@ import (
 // BindingStore reads the server and node rows that record which daemon an
 // interrupted operation was allowed to mutate. *db.Store satisfies it; stores
 // used by older callers may not, in which case recovery keeps its previous
-// container-only behavior.
+// container-only behavior except for uncertain shutdown stops.
 type BindingStore interface {
 	GetServer(ctx context.Context, id string) (*db.Server, error)
 	GetNode(ctx context.Context, id string) (*db.Node, error)
@@ -41,6 +41,7 @@ func stagedKind(kind string) bool {
 // node row was read.
 type bindingVerdict struct {
 	binding    db.ServerBinding
+	local      bool
 	reason     string
 	changed    bool
 	unreadable bool
@@ -49,6 +50,9 @@ type bindingVerdict struct {
 func bindingReview(ctx context.Context, store any, op db.ServerOperation) bindingVerdict {
 	bindings, ok := store.(BindingStore)
 	if !ok {
+		if uncertainStop(op) {
+			return bindingVerdict{reason: "node binding cannot be checked", changed: true, unreadable: true}
+		}
 		return bindingVerdict{}
 	}
 
@@ -103,7 +107,7 @@ func bindingReview(ctx context.Context, store any, op db.ServerOperation) bindin
 		return bindingVerdict{reason: fmt.Sprintf("the node for server %s now runs a different daemon identity than the operation recorded", op.ServerID), changed: true}
 	}
 	binding.EndpointGeneration, binding.DaemonID = node.EndpointGeneration, node.DaemonID
-	return bindingVerdict{binding: binding}
+	return bindingVerdict{binding: binding, local: node.IsLocal}
 }
 
 // answeredElsewhere reports whether an observation came from a different remote
@@ -187,6 +191,9 @@ func ReviewRecordedBinding(ctx context.Context, store any, op db.ServerOperation
 }
 
 func bindingHeldDetail(op db.ServerOperation, reason string) string {
+	if uncertainStop(op) {
+		return UncertainOutcomeMarker + "; the stop's node binding could not be confirmed: " + reason + ". Confirm the recorded container has exited before releasing the lock."
+	}
 	detail := "Operation no longer matches the server's node binding: " + reason + ". Review the operation before releasing the lock."
 	if action := nextAction(op.Kind); action != "" {
 		return action + " " + detail
