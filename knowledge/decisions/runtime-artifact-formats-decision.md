@@ -25,7 +25,7 @@ The workflow resolves its build step through three allowlisted wrapper scripts
 (`BUILD_SCRIPTS`) rather than pointing the allowlist directly at the sibling
 lanes. The stable `scripts/build-runtime-lxc.sh` launcher forwards to the
 allowlisted `deploy/node/lxc/build-runtime-lxc.sh`. The real entry points are
-heterogeneous: a Python offline planner (`scripts/node_vm_build.py`), a bash `build` subcommand
+heterogeneous: a Python offline planner (`deploy/node/vm/node_vm_build.py`), a bash `build` subcommand
 (`deploy/node/lxc/build-rootfs.sh`) and a host-mutating systemd qualification
 fixture (`deploy/node/installer/qualify-node-installer-systemd.sh`). The workflow instead
 uses one uniform `bash <script> --version --commit --output` contract; the

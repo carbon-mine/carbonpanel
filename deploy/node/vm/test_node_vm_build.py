@@ -3,15 +3,18 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
-from scripts import node_vm_build as build
+from deploy.node.vm import node_vm_build as build
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 # Two lines from the real, GPG-signed upstream SHA256SUMS (evidence in
-# packaging/node-vm/provenance/RETRIEVAL-EVIDENCE.md). Public data, not a secret.
+# deploy/node/vm/provenance/RETRIEVAL-EVIDENCE.md). Public data, not a secret.
 PUBLISHED_SUMS = (
     "04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94 "
     "*ubuntu-24.04-server-cloudimg-amd64.img\n"
@@ -55,6 +58,39 @@ class BuildFixtureTests(unittest.TestCase):
         # Fixture digests must be refused by artifact verification.
         with self.assertRaises(build.BuildError):
             build.verify_artifact_provenance(real, self.provenance["images"][0])
+
+    def test_historical_source_root_never_fills_a_partial_deploy_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            legacy = root / "packaging/node-vm"
+            for folder in ("config", "cloud-init", "provenance"):
+                shutil.copytree(self.pkg / folder, legacy / folder)
+            expected = build.offline_build(ROOT, profile="artifact")
+            self.assertEqual(build.offline_build(root, profile="artifact"), expected)
+
+            current = root / "deploy/node/vm"
+            current.mkdir(parents=True)
+            with self.assertRaises(FileNotFoundError):
+                build.offline_build(root, profile="artifact")
+            shutil.copytree(legacy / "config", current / "config")
+            with self.assertRaises(FileNotFoundError) as missing:
+                build.offline_build(root, profile="artifact")
+            self.assertEqual(Path(missing.exception.filename), current / self.config["provenance_file"])
+            for folder in ("cloud-init", "provenance"):
+                shutil.copytree(legacy / folder, current / folder)
+            self.assertEqual(build.offline_build(root, profile="artifact"), expected)
+
+    def test_supported_launchers_forward_arguments_from_outside_the_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for command, option in (("build", "--profile"), ("integrity", "--verify"),
+                                    ("upgrade", "--batch-id"), ("verify_image", "--image"),
+                                    ("boot_qual", "--work-dir")):
+                with self.subTest(command=command):
+                    script = ROOT / "scripts" / ("node_vm_%s.py" % command)
+                    proc = subprocess.run([sys.executable, "-B", str(script), "--help"], cwd=tmp,
+                                          text=True, capture_output=True, check=False)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertIn(option, proc.stdout)
 
     def test_base_image_selection(self):
         image = build.base_image(self.provenance, "ubuntu-24.04-amd64")

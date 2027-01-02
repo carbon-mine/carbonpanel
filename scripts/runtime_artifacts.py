@@ -44,12 +44,11 @@ import sys
 import uuid
 from pathlib import Path
 
-try:  # module import from repo root and direct CLI execution both work
-    from scripts import artifact_kind_verifiers as kind_verifiers
-except ImportError:  # pragma: no cover - direct `python3 scripts/runtime_artifacts.py`
-    import artifact_kind_verifiers as kind_verifiers
-
 ROOT = Path(__file__).resolve().parent.parent
+if not __package__:  # Direct invocation: python3 scripts/runtime_artifacts.py
+    sys.path.insert(0, str(ROOT))
+
+from scripts import artifact_kind_verifiers as kind_verifiers
 
 # --- Independent version / ownership domains --------------------------------
 
@@ -73,14 +72,14 @@ DEFAULT_REPOSITORY = "athNdev/carbonpanel"
 # a script outside these explicit maps.
 ARTIFACT_KINDS = ("qcow2", "lxc-rootfs", "installer")
 BUILD_SCRIPTS = {
-    "qcow2": "scripts/build-runtime-qcow2.sh",
+    "qcow2": "deploy/node/vm/build-runtime-qcow2.sh",
     "lxc-rootfs": "deploy/node/lxc/build-runtime-lxc.sh",
     "installer": "deploy/node/installer/build-runtime-installer.sh",
 }
 # The real, checked-in entry points on main that each wrapper delegates to.
 # ADR 0035/0036 and knowledge/architecture/node-installer.md own these lanes.
 BUILD_DELEGATES = {
-    "qcow2": "scripts/node_vm_build.py",
+    "qcow2": "deploy/node/vm/node_vm_build.py",
     "lxc-rootfs": "deploy/node/lxc/build-rootfs.sh",
     "installer": "deploy/node/installer/qualify-node-installer-systemd.sh",
 }

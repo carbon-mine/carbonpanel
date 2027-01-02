@@ -10,12 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-try:
-    from scripts import node_vm_boot_qual as boot_qual
-    from scripts import test_node_vm_gpt as gpt_fixture
-except ImportError:  # pragma: no cover
-    import node_vm_boot_qual as boot_qual
-    import test_node_vm_gpt as gpt_fixture
+from deploy.node.vm import node_vm_boot_qual as boot_qual
+from deploy.node.vm import test_node_vm_gpt as gpt_fixture
 
 
 def _write_seed(root):

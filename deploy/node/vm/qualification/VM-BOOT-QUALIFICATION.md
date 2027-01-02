@@ -38,7 +38,7 @@ of the commit carrying this report is recorded in the PR and Jira OSS-377.
 | 5 | Unique first-boot identity + digest-only enrollment bundle under shared ADR0019 | **VERIFIED (offline fixtures)** | `node_id` derivation, digest-only bundle, NUL-delimited `ClaimContextRaw` golden bytes, Ed25519-only and canonical-JSON refusal (section 6) |
 | 6 | Real clean boot of the QCOW2 with cloud-init | **BLOCKED** | No `qemu-system-*` binary and no `/dev/kvm` on the only available Linux environment; TCG software emulation is not available (section 7) |
 | 7 | Live VM first-boot run, mTLS enrollment, effective private-network isolation | **NOT VERIFIED** | Depends on #6; no VM was created. Network-config is DHCP-only with no baked controller address; isolation remains the documented model in `docs/isolation.md` |
-| 8 | Artifact byte-reproducibility across qemu-img versions, signed/published artifact | **NOT CLAIMED** | Out of scope; signing is an operator action described in `scripts/node_vm_integrity.py` |
+| 8 | Artifact byte-reproducibility across qemu-img versions, signed/published artifact | **NOT CLAIMED** | Out of scope; signing is an operator action described in `deploy/node/vm/node_vm_integrity.py` |
 
 Provenance verified (#1–#3) must not be read as boot verified (#6). This run
 does **not** claim a booted VM.
@@ -76,7 +76,7 @@ the key fetched from the official keyserver, so this is fingerprint-based trust,
 as recorded in `provenance/RETRIEVAL-EVIDENCE.md`.
 
 The fresh byte chain above is reproducible offline with
-`verify_checksum_file()` in `scripts/node_vm_verify_image.py`.
+`verify_checksum_file()` in `deploy/node/vm/node_vm_verify_image.py`.
 
 ## 3. Real image bytes (new evidence; closes the documented gap)
 
@@ -202,7 +202,7 @@ hash" and "actual image bytes": it streams a downloaded image, compares the
 computed SHA256 and byte count to the checked-in pin and to the published
 `SHA256SUMS`, verifies the checksum/signature file bytes against the pin, and
 fails closed on fixture profiles, placeholder digests or any mismatch. It is
-read-only and offline. Tests: `scripts/test_node_vm_verify_image.py`.
+read-only and offline. Tests: `deploy/node/vm/test_node_vm_verify_image.py`.
 
 ## 10. Cleanup and non-publication
 
@@ -230,7 +230,8 @@ python3 scripts/node_vm_verify_image.py --image ubuntu-amd64.img \
 qemu-img info ubuntu-amd64.img
 
 # offline fixtures (no network, synthetic keys)
-python -m unittest discover -s scripts -p 'test_node_vm_*.py' -v
+python -m unittest discover -s deploy/node/vm -t . -p 'test_node_vm_*.py' -v
+python -m unittest -v scripts.node.test_node_vm_arm64_acceptance
 ```
 
 ## 12. 2026-11-19 follow-up: disposable container TCG probe and boot attempt (this session)
@@ -244,7 +245,7 @@ Environment probe (Windows host, WSL `ubuntu_general`):
   `qemu-system` binary or KVM acceleration.
 
 Tooling improvement (VM packaging paths, build-only/offline): added
-`scripts/node_vm_boot_qual.py` (+ `scripts/test_node_vm_boot_qual.py`) to
+`scripts/node_vm_boot_qual.py` (+ `deploy/node/vm/test_node_vm_boot_qual.py`) to
 prepare deterministic seed/NoCloud ISO inputs, verify qemu availability, run a
 disposable QEMU boot attempt with serial-console capture, scan for cloud-init
 and first-boot enrollment markers, and optionally perform read-only offline disk
@@ -791,7 +792,7 @@ tolerance.
 
 ### 19.2 Correction
 
-`prepare_overlay(..., size=...)` in `scripts/node_vm_boot_qual.py` now:
+`prepare_overlay(..., size=...)` in `deploy/node/vm/node_vm_boot_qual.py` now:
 
 1. reads the base virtual size and format with `qemu-img info`;
 2. converts the pinned base **read-only** to a raw copy in the owned attempt
@@ -801,7 +802,7 @@ tolerance.
    existing partition bounds, then rewrites only the protective MBR
    `SizeInLBA` (last-LBA sized, capped at 0xFFFFFFFF), the primary
    `alternate_lba`/`last_usable_lba`, the relocated backup entry array and the
-   relocated backup header at the new end (`scripts/node_vm_gpt.py`); the
+   relocated backup header at the new end (`deploy/node/vm/node_vm_gpt.py`); the
    read-back applies the same PMBR check and fails closed on any other size;
 4. converts the raw copy to a standalone qcow2, runs `qemu-img check`, confirms
    the virtual size, and refuses if the base image's size or mtime changed;
@@ -816,7 +817,8 @@ of them fails the `expanded_disk_guest` gate and exits non-zero.
 
 ### 19.3 Offline evidence only
 
-`python -m unittest discover -s scripts -p 'test_node_vm_*.py'` covers GPT
+`python -m unittest discover -s deploy/node/vm -t . -p 'test_node_vm_*.py'`
+and `python -m unittest scripts.node.test_node_vm_arm64_acceptance` cover GPT
 expansion and refusal cases (shrink, non-GPT, PMBR start/size, MBR/GPT CRC or
 entry mismatch, header at the wrong LBA, unaligned size), base-image
 preservation, the serial gates, and the expanded acceptance receipt. Those

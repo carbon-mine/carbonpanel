@@ -8,10 +8,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts import node_vm_build as build
-from scripts import node_vm_verify_image as verify
+from deploy.node.vm import node_vm_build as build
+from deploy.node.vm import node_vm_verify_image as verify
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def synthetic_pin(digest, size, name="ubuntu-24.04-server-cloudimg-amd64.img"):

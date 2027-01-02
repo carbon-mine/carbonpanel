@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts import node_vm_gpt as gpt
+from deploy.node.vm import node_vm_gpt as gpt
 
 SECTOR = gpt.SECTOR_SIZE
 ENTRY_COUNT = 128

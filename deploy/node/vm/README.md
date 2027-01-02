@@ -22,10 +22,15 @@ Layout:
 | `docs/` | Distinct VM isolation and host-prerequisite documentation |
 | `qualification/` | Disposable owned-VM qualification design and synthetic fixtures |
 
-The build logic lives in `scripts/node_vm_build.py`, `node_vm_integrity.py` and
-`node_vm_upgrade.py`; tests are `scripts/test_node_vm_*.py`. The arm64 acceptance
-driver and its offline tests live in `scripts/node/`. From the repository root,
-run `python3 -m scripts.node.node_vm_arm64_acceptance --help` for options.
+The VM drivers and offline tests live in `deploy/node/vm/`. Import them as
+`deploy.node.vm` modules. The `oss-runtime` team maintains the operator
+commands under `scripts/`, including `bash scripts/build-runtime-qcow2.sh`
+for the offline plan. For earlier source checkouts, `--root` reads the
+historical `packaging/node-vm` inputs only when the checkout has no `deploy/`
+tree. Incomplete current inputs are not filled from historical files.
+
+The arm64 acceptance driver and its offline tests live in `scripts/node/`.
+From the repository root, run `python3 -m scripts.node.node_vm_arm64_acceptance --help` for options.
 The `oss-runtime` team also supports `python3 scripts/node_vm_arm64_acceptance.py`
 with the same arguments.
 
@@ -122,7 +127,8 @@ python scripts/node_vm_integrity.py --profile fixture --out-dir <owned-tmp>/inte
 # Real-pin check (no image download, no QCOW2 build):
 python scripts/node_vm_build.py --profile artifact --check
 python scripts/node_vm_upgrade.py --from-revision 0.1.0 --to-revision 0.2.0 --batch-id b1
-python -m unittest discover -s scripts -p 'test_node_vm_*.py' -v
+python -m unittest discover -s deploy/node/vm -t . -p 'test_node_vm_*.py' -v
+python -m unittest -v scripts.node.test_node_vm_arm64_acceptance
 ```
 
 UEFI is the declared target and the qualification helper's default. It resolves

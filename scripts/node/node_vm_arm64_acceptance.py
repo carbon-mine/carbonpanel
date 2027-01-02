@@ -31,7 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts import node_vm_gpt as gpt
+from deploy.node.vm import node_vm_gpt as gpt
 
 ROOT = Path(__file__).resolve().parents[2]
 NODE_ID_RE = re.compile(r"^node-[0-9a-f]{32}$")
@@ -346,7 +346,7 @@ def run_instance(args, instance_id, index):
     label = "instance-%d" % index
     work_dir = Path(args.workspace) / label
     cmd = [
-        sys.executable, str(ROOT / "scripts" / "node_vm_boot_qual.py"),
+        sys.executable, "-m", "deploy.node.vm.node_vm_boot_qual",
         "--image", str(args.image),
         "--work-dir", str(work_dir),
         "--arch", "aarch64",
@@ -450,7 +450,7 @@ def main(argv=None):
             "sha256": sha256_file(args.image),
             "bytes": args.image.stat().st_size,
         })
-        from scripts import node_vm_verify_image as verify_image
+        from deploy.node.vm import node_vm_verify_image as verify_image
         sums = args.sha256sums.read_text(encoding="utf-8")
         verified = verify_image.verify_pinned_image(
             ROOT, str(args.image), "ubuntu-24.04-arm64",
@@ -464,7 +464,7 @@ def main(argv=None):
             raise AcceptanceError("pinned arm64 image bytes were not verified")
 
         phase = "firmware_verification"
-        from scripts import node_vm_boot_qual as boot_qual
+        from deploy.node.vm import node_vm_boot_qual as boot_qual
         code, variables = boot_qual.find_uefi_firmware("aarch64")
         firmware = {
             "code_sha256": sha256_file(code),

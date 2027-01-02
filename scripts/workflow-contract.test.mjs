@@ -206,6 +206,17 @@ test('node VM arm64 acceptance runs at exact same-repo PR heads without secrets'
     'scripts/node/__init__.py',
     'scripts/node/node_vm_arm64_acceptance.py',
     'scripts/node/test_node_vm_arm64_acceptance.py',
+    'deploy/__init__.py',
+    'deploy/node/__init__.py',
+    'deploy/node/vm/__init__.py',
+    'deploy/node/vm/paths.py',
+    'deploy/node/vm/**',
+    'deploy/node/vm/node_vm_boot_qual.py',
+    'deploy/node/vm/test_node_vm_boot_qual.py',
+    'deploy/node/vm/node_vm_gpt.py',
+    'deploy/node/vm/test_node_vm_gpt.py',
+    'deploy/node/vm/node_vm_build.py',
+    'deploy/node/vm/node_vm_verify_image.py',
   ]) {
     assert.ok(source.includes(`      - '${path}'`), `Missing arm64 path: ${path}`);
   }

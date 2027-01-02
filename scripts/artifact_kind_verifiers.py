@@ -10,7 +10,7 @@ Reused verifiers (no new format parser is invented here):
 
 * **qcow2** — the real QCOW2 header magic/version plus ``qemu-img info
   --output=json`` format/tool inspection. Digest and content length are bound
-  by calling ``scripts.node_vm_verify_image.verify_image_bytes``.
+  by calling ``deploy.node.vm.node_vm_verify_image.verify_image_bytes``.
 * **lxc-rootfs** — ``deploy/node/lxc/node_lxc_artifact.py``'s
   ``_inspect_root_tarball`` / ``_inspect_lxd_metadata`` and
   ``ARCHIVE_ROOT_REQUIRED_DIRS`` perform the real xz tar / Ubuntu 24.04 layout /
@@ -34,6 +34,8 @@ import struct
 import subprocess
 from pathlib import Path
 
+from deploy.node.vm import node_vm_verify_image as image_verifier
+
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER_PACKAGE = "cmd/carbon-node-installer"
 INSTALLER_MANIFEST_SCHEMA = "carbon-panel-node-artifact/v1"
@@ -46,11 +48,6 @@ PAYLOAD_SUFFIXES = {
     "lxc-rootfs": (".tar.xz",),
     "installer": (".sh", ".bin"),
 }
-
-try:  # module import and direct CLI execution both work
-    from scripts import node_vm_verify_image as image_verifier
-except ImportError:  # pragma: no cover - direct `python3 scripts/runtime_artifacts.py`
-    import node_vm_verify_image as image_verifier
 
 
 def sha256_file(path):

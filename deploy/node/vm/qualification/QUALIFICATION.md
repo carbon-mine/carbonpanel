@@ -157,5 +157,6 @@ hostname, endpoint or world data is stored here.
 ## Running the offline fixtures
 
 ```sh
-python -m unittest discover -s scripts -p 'test_node_vm_*.py' -v
+python -m unittest discover -s deploy/node/vm -t . -p 'test_node_vm_*.py' -v
+python -m unittest -v scripts.node.test_node_vm_arm64_acceptance
 ```

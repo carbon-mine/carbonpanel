@@ -18,10 +18,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent.parent
-ENROLL_PATH = ROOT / "packaging" / "node-vm" / "cloud-init" / "firstboot" / "enroll.py"
-SHARED_GOLDEN = ROOT / "packaging" / "node-vm" / "qualification" / "fixtures" / "claim-context-shared.json"
-POLICY_PATH = ROOT / "packaging" / "node-vm" / "config" / "enrollment-policy.json"
+VM = Path(__file__).resolve().parent
+ENROLL_PATH = VM / "cloud-init" / "firstboot" / "enroll.py"
+SHARED_GOLDEN = VM / "qualification" / "fixtures" / "claim-context-shared.json"
+POLICY_PATH = VM / "config" / "enrollment-policy.json"
 
 
 def load_enroll():
@@ -125,7 +125,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_bundle_is_digest_only(self):
         key = enroll.FakeKeyPair("fixture-key")
-        policy = json.loads((ROOT / "packaging/node-vm/config/enrollment-policy.json").read_text())
+        policy = json.loads(POLICY_PATH.read_text())
         secret = enroll.generate_secret(256, repeating(b"\x11"))
         salt = enroll.generate_salt(16, repeating(b"\x22"))
         bundle, digest, returned_secret = enroll.build_preregistration_bundle(
@@ -148,7 +148,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_secret_leak_is_refused(self):
         key = enroll.FakeKeyPair("fixture-key")
-        policy = json.loads((ROOT / "packaging/node-vm/config/enrollment-policy.json").read_text())
+        policy = json.loads(POLICY_PATH.read_text())
         secret = enroll.generate_secret(256, repeating(b"\x33"))
         salt = enroll.generate_salt(16, repeating(b"\x44"))
         bundle, _, _ = enroll.build_preregistration_bundle("node-fixture", "fixture01", salt, secret, key, policy)
@@ -163,7 +163,7 @@ class IdentityTests(unittest.TestCase):
             enroll.assert_bundle_has_no_secret(bad2, secret)
 
     def test_first_boot_identity_deterministic_with_injected_deps(self):
-        policy = json.loads((ROOT / "packaging/node-vm/config/enrollment-policy.json").read_text())
+        policy = json.loads(POLICY_PATH.read_text())
         policy["artifact_revision"] = "fixture-rev"
         kwargs = dict(rng=repeating(b"\x77"), rng_salt=repeating(b"\x88"),
                       keypair=enroll.FakeKeyPair("fixture-key"))
@@ -176,7 +176,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_write_identity_separates_bundle_and_secret(self):
         key = enroll.FakeKeyPair("fixture-key")
-        policy = json.loads((ROOT / "packaging/node-vm/config/enrollment-policy.json").read_text())
+        policy = json.loads(POLICY_PATH.read_text())
         secret = enroll.generate_secret(256, repeating(b"\x99"))
         salt = enroll.generate_salt(16, repeating(b"\xaa"))
         bundle, _, _ = enroll.build_preregistration_bundle("node-fixture", "fixture01", salt, secret, key, policy)
@@ -260,7 +260,7 @@ class IdentityTests(unittest.TestCase):
 
     def test_ed25519_only(self):
         p256 = enroll.FakeKeyPair("p256", algorithm="P-256")
-        policy = json.loads((ROOT / "packaging/node-vm/config/enrollment-policy.json").read_text())
+        policy = json.loads(POLICY_PATH.read_text())
         with self.assertRaises(ValueError):
             enroll.build_preregistration_bundle("node-fixture", "fixture01", b"s" * 16, b"x" * 32, p256, policy)
         with self.assertRaises(ValueError):

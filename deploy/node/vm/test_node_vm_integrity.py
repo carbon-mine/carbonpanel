@@ -4,17 +4,17 @@ import json
 from pathlib import Path
 import unittest
 
-from scripts import node_vm_integrity as integrity
+from deploy.node.vm import node_vm_integrity as integrity
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 
 
 class IntegrityFixtureTests(unittest.TestCase):
     def setUp(self):
         self.config = json.loads(
-            (ROOT / "packaging/node-vm/config/build-config.json").read_text())
+            (ROOT / "deploy/node/vm/config/build-config.json").read_text())
         self.provenance = json.loads(
-            (ROOT / "packaging/node-vm" / self.config["provenance_file"]).read_text())
+            (ROOT / "deploy/node/vm" / self.config["provenance_file"]).read_text())
 
     def test_checksum_manifest_deterministic_and_verifiable(self):
         files = {"b.txt": b"two", "a.txt": b"one"}

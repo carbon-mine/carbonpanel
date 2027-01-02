@@ -392,7 +392,7 @@ class InstanceCommandTests(unittest.TestCase):
                 result = acceptance.run_instance(args, INSTANCE_A, 1)
             self.assertEqual(run.call_args.kwargs["cwd"], str(ROOT))
             command = run.call_args.args[0]
-            self.assertEqual(command[1], str(ROOT / "scripts" / "node_vm_boot_qual.py"))
+            self.assertEqual(command[1:3], ["-m", "deploy.node.vm.node_vm_boot_qual"])
             return command, validate.call_args, result
 
     def test_base_profile_does_not_pass_a_disk_size(self):
@@ -452,8 +452,8 @@ class CliTests(unittest.TestCase):
             verified = {"sha256_actual": "a" * 64, "bytes": 7, "bytes_verified": True}
             stdout, stderr = io.StringIO(), io.StringIO()
             with (
-                patch("scripts.node_vm_verify_image.verify_pinned_image", return_value=verified),
-                patch("scripts.node_vm_boot_qual.find_uefi_firmware", return_value=(image, image)),
+                patch("deploy.node.vm.node_vm_verify_image.verify_pinned_image", return_value=verified),
+                patch("deploy.node.vm.node_vm_boot_qual.find_uefi_firmware", return_value=(image, image)),
                 patch.object(acceptance, "run_instance", side_effect=RuntimeError(opaque)),
                 patch.object(acceptance.subprocess, "run", side_effect=FileNotFoundError),
                 contextlib.redirect_stdout(stdout),

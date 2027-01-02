@@ -197,7 +197,7 @@ class VersionAndOwnershipTests(unittest.TestCase):
             ra.assert_no_app_release(VERSION, "vhdx")
 
     def test_build_script_allowlist(self):
-        self.assertEqual(ra.build_script_for("qcow2"), "scripts/build-runtime-qcow2.sh")
+        self.assertEqual(ra.build_script_for("qcow2"), "deploy/node/vm/build-runtime-qcow2.sh")
         self.assertEqual(ra.build_script_for("installer"), "deploy/node/installer/build-runtime-installer.sh")
         for bad in ("vhdx", "vdi", "vmdk", "ova", "bhyve"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
@@ -291,8 +291,10 @@ class BuildStepReachabilityTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt" or shutil.which("bash") is None,
                      "shell entry-point check runs on POSIX with bash")
     def test_wrapper_preflight_shell_entry_points_are_reachable(self):
-        for artifact, wrapper in self.fixture["wrappers"].items():
-            with self.subTest(artifact=artifact):
+        wrappers = list(self.fixture["wrappers"].items())
+        wrappers.append(("qcow2", "scripts/build-runtime-qcow2.sh"))
+        for artifact, wrapper in wrappers:
+            with self.subTest(artifact=artifact, wrapper=wrapper):
                 result = subprocess.run(
                     ["bash", str(ra.ROOT / wrapper), "--preflight"],
                     cwd=str(ra.ROOT), text=True, capture_output=True,

@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 import unittest
 
-from scripts import node_vm_upgrade as upgrade
+from deploy.node.vm import node_vm_upgrade as upgrade
 
-ROOT = Path(__file__).resolve().parent.parent
-POLICY = json.loads((ROOT / "packaging/node-vm/config/upgrade-policy.json").read_text())
+ROOT = Path(__file__).resolve().parents[3]
+POLICY = json.loads((ROOT / "deploy/node/vm/config/upgrade-policy.json").read_text())
 
 
 class UpgradeFixtureTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class UpgradeFixtureTests(unittest.TestCase):
             upgrade.plan_volume_recover(backup, b"corrupt", "/srv/carbon/worlds/restored", POLICY)
 
     def test_fixture_sequence_matches_planner(self):
-        fixture = json.loads((ROOT / "packaging/node-vm/qualification/fixtures/upgrade-sequence.json").read_text())
+        fixture = json.loads((ROOT / "deploy/node/vm/qualification/fixtures/upgrade-sequence.json").read_text())
         plan = upgrade.plan_upgrade(fixture["from_revision"], fixture["to_revision"],
                                     self.old_files, POLICY, fixture["batch_id"])
         self.assertEqual(plan["from_revision"], fixture["from_revision"])

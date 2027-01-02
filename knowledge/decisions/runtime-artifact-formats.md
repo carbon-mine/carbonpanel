@@ -4,7 +4,7 @@ title: Runtime artifact format support
 description: Publish only runtime bundles whose exact manifest has reviewed deployment evidence.
 status: stable
 owners: [oss-runtime]
-code_refs: [scripts/runtime_artifacts.py, scripts/runtime_artifact_qualification.json, scripts/build-runtime-qcow2.sh, scripts/build-runtime-lxc.sh, deploy/node/lxc/build-runtime-lxc.sh, deploy/node/installer/build-runtime-installer.sh, scripts/node_vm_build.py, deploy/node/lxc/build-rootfs.sh, deploy/node/installer/qualify-node-installer-systemd.sh, .github/workflows/runtime-artifacts.yml]
+code_refs: [scripts/runtime_artifacts.py, scripts/runtime_artifact_qualification.json, scripts/build-runtime-qcow2.sh, deploy/node/vm/build-runtime-qcow2.sh, scripts/build-runtime-lxc.sh, deploy/node/lxc/build-runtime-lxc.sh, deploy/node/installer/build-runtime-installer.sh, deploy/node/vm/node_vm_build.py, deploy/node/lxc/build-rootfs.sh, deploy/node/installer/qualify-node-installer-systemd.sh, .github/workflows/runtime-artifacts.yml]
 sources:
   - title: Home-hypervisor format evidence
     resource: ../../docs/node-runtime/home-hypervisor-formats.md

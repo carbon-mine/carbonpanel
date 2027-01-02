@@ -22,12 +22,12 @@ offline fixtures, not a published image.
 1. **One owned VM per node.** The artifact is a dedicated QCOW2 guest image
    with a NoCloud cloud-init seed. Each VM has a unique instance-id, domain
    UUID and MAC; no identity is shared across VMs. Isolation properties and
-   their limits are documented in `packaging/node-vm/docs/isolation.md`; no
+   their limits are documented in `deploy/node/vm/docs/isolation.md`; no
    proven-isolation claim is made.
 
 2. **Pinned, verified provenance.** The base image is pinned to an **immutable
    dated** upstream release entry, never a moving path: Ubuntu 24.04 LTS
-   `release-20261017` for amd64 and arm64. `packaging/node-vm/provenance/base-images.json`
+   `release-20261017` for amd64 and arm64. `deploy/node/vm/provenance/base-images.json`
    records the exact image URLs, real non-placeholder SHA256 values from the
    upstream GPG-signed `SHA256SUMS`, the signing key fingerprint
    `D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81`, and direct-retrieval evidence in
@@ -39,7 +39,7 @@ offline fixtures, not a published image.
    evidence. A real build must still download the image and recompute its
    SHA256 against the signed checksum before the guarded apply boundary acts;
    no fallback to another image or a host image is permitted. Supported
-   platform/version targets are recorded in `packaging/node-vm/MATRIX.md`.
+   platform/version targets are recorded in `deploy/node/vm/MATRIX.md`.
 
 3. **Deterministic content, honest byte boundary.** Cloud-init seed files,
    checksum manifest, CycloneDX 1.5 SBOM and build plan are produced from pinned
@@ -63,7 +63,7 @@ offline fixtures, not a published image.
    comma-joined proto capability names and the channel context, with no
    trailing separator, no client nonce and no canonical-JSON step. Signing is
    Ed25519-only. A golden produced from the shared package is checked in at
-   `packaging/node-vm/qualification/fixtures/claim-context-shared.json`; VM
+   `deploy/node/vm/qualification/fixtures/claim-context-shared.json`; VM
    fixtures assert byte-for-byte equality and that a canonical-JSON-signed
    claim is refused. Guest Python cannot import a Go package, so the VM
    generator reproduces the single encoder for fixtures only; any production
@@ -83,7 +83,7 @@ offline fixtures, not a published image.
    material is embedded in any artifact. ADR 0010/0033 publication gates remain
    untouched.
 
-7. **Fixture-only qualification.** `packaging/node-vm/qualification/` records
+7. **Fixture-only qualification.** `deploy/node/vm/qualification/` records
    the disposable owned-VM acceptance design and synthetic fixtures. Success is
    not claimed from an unimplemented handler, an offline parse or a fixture.
    Live install/network/enrollment/upgrade evidence belongs to future owned
@@ -91,9 +91,9 @@ offline fixtures, not a published image.
 
 ## Consequences
 
-- `packaging/node-vm/` is a new top-level `packaging` area governed by the
-  `node-vm-artifact` architecture concept; build logic stays in
-  `scripts/node_vm_*.py` following the existing script/test convention.
+- `deploy/node/vm/` groups the build definition, drivers and tests governed
+  by the `node-vm-artifact` architecture concept. Operator commands remain
+  under `scripts/`. See the [current checks](../../deploy/node/vm/README.md#build--verify-offline-only).
 - Runtime fixture inputs are synthetic; no real key, token, endpoint, host path
   or world data is checked in. `digest_status: fixture-placeholder` is a hard
   stop for artifact mode, not a permission. The **base-image digests and URLs
@@ -127,7 +127,7 @@ Suggested index row (for the orchestrator-owned index):
   (fingerprint `D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81`, fetched from the
   Ubuntu keyserver by the signature's own issuer fingerprint). Both image URLs
   returned HTTP 200 on HEAD. Exact evidence and limits:
-  `packaging/node-vm/provenance/RETRIEVAL-EVIDENCE.md`.
+  `deploy/node/vm/provenance/RETRIEVAL-EVIDENCE.md`.
 - `python scripts/node_vm_build.py --profile artifact --check`: accepted only
   with the real verified pins; `verify_artifact_provenance()` refuses fixture
   digests and moving URLs. Fixture mode is used by the offline tests below.
@@ -136,7 +136,7 @@ Suggested index row (for the orchestrator-owned index):
   by running `internal/noderuntime/enroll.ClaimContextRaw` from PR532 head
   `fc998875` in an owned temporary worktree; the VM first boot reproduces those
   exact bytes and refuses the previous canonical-JSON form. Golden inputs and
-  bytes are in `packaging/node-vm/qualification/fixtures/claim-context-shared.json`.
+  bytes are in `deploy/node/vm/qualification/fixtures/claim-context-shared.json`.
   No shared writer worktree was edited.
 - `python -m py_compile` on all `scripts/node_vm_*.py`, `scripts/test_node_vm_*.py`
   and the guest first-boot module: clean.
