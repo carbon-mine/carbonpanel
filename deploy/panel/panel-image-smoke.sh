@@ -95,10 +95,14 @@ for SMOKE_IMAGE in "${panel_image}" "${release_image}"; do
 	fi
 	for service in default custom; do
 		container="$(compose ps -q "$service")"
-		# Neither service gets extra privileges or any writable host mount.
-		effective="$(docker inspect --format '{{.HostConfig.Privileged}} {{if .HostConfig.CapAdd}}extra{{else}}none{{end}}{{range .Mounts}}{{if eq .Type "bind"}} {{.Destination}}:{{.RW}}{{end}}{{end}}' "$container")"
-		expected="false none"
-		[ "$service" = custom ] && expected+=" /etc/panel/custom.yaml:false"
+		# Compose tmpfs may appear in HostConfig.Tmpfs or as an explicit mount.
+		# List it first regardless of mount order, then allow only the custom config bind.
+		effective="$(docker inspect --format '{{.HostConfig.Privileged}} {{if .HostConfig.CapAdd}}extra{{else}}none{{end}}
+			{{- range $path, $_ := .HostConfig.Tmpfs}} tmpfs:{{$path}}{{end}}
+			{{- range .Mounts}}{{if eq .Type "tmpfs"}} tmpfs:{{.Destination}}{{end}}{{end}}
+			{{- range .Mounts}}{{if ne .Type "tmpfs"}} {{.Type}}:{{.Destination}}:{{.RW}}{{end}}{{end}}' "$container")"
+		expected="false none tmpfs:/app/data"
+		[ "$service" = custom ] && expected+=" bind:/etc/panel/custom.yaml:false"
 		if [ "$effective" != "$expected" ]; then
 			echo "FAIL unexpected ${label} ${service} privileges or mounts: $effective" >&2
 			exit 1
