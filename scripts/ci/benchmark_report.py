@@ -121,7 +121,10 @@ def replica(raw, parents, partial):
                 'invalid job conclusion or labels')
         pool = next((label for label in labels if label in POOLS), 'unknown')
         created, start, end = (timestamp(job[k]) for k in ('created_at', 'started_at', 'completed_at'))
-        chronological(submitted, workflow, attempt, created, start, end)
+        # Skipped checks consume no runner interval. GitHub can stamp the
+        # placeholder start *after* completion (e.g. queue run 53272357253).
+        if result != 'skipped':
+            chronological(submitted, workflow, attempt, created, start, end)
         jobs[name] = dict(name=name, conclusion=result, pool=pool, created_at=created, started_at=start,
                           completed_at=end, execution_s=None if result == 'skipped' else seconds(end, start))
     full = jobs.keys() == parents.keys()

@@ -107,6 +107,8 @@ class BenchmarkReportTests(unittest.TestCase):
                 first = stopped['replicas'][0]
                 first['conclusion'] = conclusion
                 first['jobs'][0]['conclusion'] = gate
+                if gate == 'skipped':
+                    first['jobs'][0].update(started_at=iso(61), completed_at=iso(60))
                 data = report.compare([stopped, receipt(size=2)])
                 self.assertEqual(data['grid'][4]['medians']['batch_s'], 18)
                 self.assertEqual(data['grid'][4]['batches'], 1)
