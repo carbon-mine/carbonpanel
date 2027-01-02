@@ -3019,6 +3019,7 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 		keepData = detach || disposition.Mode == storage.DispositionKeepData
 		// A restart can observe that the world disposition was already recorded
 		// and only the panel row remains. Do not delete the world again.
+		recoveryDelete := scanned != nil
 		if disposition.Phase != storage.DispositionDataSettled {
 			var dockerCli *docker.Client
 			if server.ContainerID != "" && !detach {
@@ -3044,6 +3045,8 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 					var childErr error
 					if keepData {
 						childErr = s.moduleManager.ForgetModule(ctx, mod.ID)
+					} else if recoveryDelete {
+						childErr = s.moduleManager.DeleteModuleForRecovery(ctx, mod.ID)
 					} else {
 						childErr = s.moduleManager.DeleteModule(ctx, mod.ID)
 					}
@@ -3057,7 +3060,14 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 			// Stop and remove the server container before deleting its database row
 			// or data directory. A failed removal must not orphan a live container.
 			if server.ContainerID != "" && !detach {
-				if _, stopErr := dockerCli.StopContainer(ctx, server.ContainerID); stopErr != nil {
+				if recoveryDelete {
+					if stopErr := dockerCli.StopContainerForShutdown(ctx, server.ContainerID); stopErr != nil && !errdefs.IsNotFound(stopErr) {
+						return false, fmt.Errorf("failed to confirm server container %s stopped during recovery: %w", server.ContainerID, stopErr)
+					}
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return false, fmt.Errorf("recovery cancelled before removing stopped server container %s: %w", server.ContainerID, ctxErr)
+					}
+				} else if _, stopErr := dockerCli.StopContainer(ctx, server.ContainerID); stopErr != nil {
 					s.log.Warn("Failed to stop container %s during deletion; removal will still be attempted: %v", server.ContainerID, stopErr)
 				}
 				if rmErr := dockerCli.RemoveContainer(ctx, server.ContainerID); rmErr != nil && !errdefs.IsNotFound(rmErr) {

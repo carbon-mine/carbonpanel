@@ -8,11 +8,13 @@ package module
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
@@ -222,6 +224,88 @@ func TestDeleteModuleRemovesEveryContainerOwnedByTheModule(t *testing.T) {
 		if removed[id] {
 			t.Errorf("DeleteModule removed foreign container %q", id)
 		}
+	}
+}
+
+func TestDeleteModuleForRecoveryCancellationDuringStopDoesNotKillOrRemove(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var mu sync.Mutex
+	stops, kills, removes := 0, 0, 0
+	dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/recovery-module/stop"):
+			mu.Lock()
+			stops++
+			mu.Unlock()
+			cancel()
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(10 * time.Millisecond):
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/recovery-module/kill"):
+			mu.Lock()
+			kills++
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/containers/recovery-module"):
+			mu.Lock()
+			removes++
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(r.URL.Path, "/containers/json"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("[]"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer dockerAPI.Close()
+
+	store := setupTestStore(t)
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Errorf("close store: %v", err)
+		}
+	})
+	dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := dockerClient.Close(); err != nil {
+			t.Errorf("close Docker client: %v", err)
+		}
+	})
+	manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
+	module := &storage.Module{
+		ID: "module-recovery-stop", Name: "recovery-stop", ServerID: "server-recovery-stop",
+		NodeID: "local", ContainerID: "recovery-module", Status: storage.ModuleStatusRunning,
+	}
+	if err := store.DB().Create(module).Error; err != nil {
+		t.Fatalf("create module fixture: %v", err)
+	}
+
+	if err := manager.DeleteModuleForRecovery(ctx, module.ID); err == nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("DeleteModuleForRecovery error = %v, want context.Canceled", err)
+	}
+	mu.Lock()
+	gotStops, gotKills, gotRemoves := stops, kills, removes
+	mu.Unlock()
+	if gotStops != 1 {
+		t.Fatalf("stop calls = %d, want 1", gotStops)
+	}
+	if gotKills != 0 {
+		t.Fatalf("startup cancellation sent /kill %d time(s)", gotKills)
+	}
+	if gotRemoves != 0 {
+		t.Fatalf("cancelled recovery force-removed the module container %d time(s)", gotRemoves)
+	}
+	if _, err := store.GetModule(context.Background(), module.ID); err != nil {
+		t.Fatalf("cancelled recovery removed module row: %v", err)
 	}
 }
 

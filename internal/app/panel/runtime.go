@@ -240,7 +240,10 @@ func startRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, rt *run
 	}
 	// A failed start may still have opened direct-knock listeners.
 	life.deferClose(func() { _ = rt.proxyManager.Stop() })
-	if err := rt.proxyManager.Start(); err != nil {
+	if err := rt.proxyManager.StartContext(ctx); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		log.Error("Failed to start proxy manager: %v", err)
 	}
 	rt.deepSleepMgr.Start(ctx, 60*time.Second)

@@ -176,7 +176,7 @@ func (m *Manager) InitDirectKnocks() {
 		}
 		return
 	}
-	m.initDirectKnocksLocked(servers)
+	m.initDirectKnocksLocked(context.Background(), servers)
 }
 
 // StopDirectKnock stops any active direct knock listener for a server.
@@ -199,24 +199,27 @@ func isDirectPortServer(server *db.Server, proxyEnabled bool) bool {
 	return !proxyEnabled || server.ProxyHostname == "" || server.ProxyPort == 0 || server.ProxyListenerID == ""
 }
 
-func (m *Manager) isLocalServer(server *db.Server) bool {
+func (m *Manager) isLocalServer(ctx context.Context, server *db.Server) bool {
 	if server == nil || server.NodeID == "" || m.store == nil {
 		return true
 	}
-	node, err := m.store.GetNode(context.Background(), server.NodeID)
+	node, err := m.store.GetNode(ctx, server.NodeID)
 	if err != nil || node == nil {
 		return true
 	}
 	return isLocalNode(node)
 }
 
-func (m *Manager) initDirectKnocksLocked(servers []*db.Server) {
+func (m *Manager) initDirectKnocksLocked(ctx context.Context, servers []*db.Server) {
 	if m.directKnocks == nil {
 		return
 	}
 	for _, server := range servers {
+		if ctx.Err() != nil {
+			return
+		}
 		if isDirectPortServer(server, m.config.Enabled) && server.Status == db.StatusDeepSleep {
-			if !m.isLocalServer(server) {
+			if !m.isLocalServer(ctx, server) || ctx.Err() != nil {
 				continue
 			}
 			_ = m.directKnocks.StartKnock(server)
@@ -226,22 +229,37 @@ func (m *Manager) initDirectKnocksLocked(servers []*db.Server) {
 
 // Start initializes and starts the proxy if enabled
 func (m *Manager) Start() error {
+	return m.StartContext(context.Background())
+}
+
+// StartContext restores routes and starts listeners within the startup context.
+// Call Stop even on failure to close any listeners already opened.
+func (m *Manager) StartContext(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	// Read one routing snapshot before either type of listener is opened.
 	var servers []*db.Server
 	if m.store != nil {
 		var err error
-		servers, err = m.store.ListServersForStartup(context.Background())
+		servers, err = m.store.ListServersForStartup(ctx)
 		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			if m.config.Enabled {
 				return fmt.Errorf("failed to load servers for proxy startup: %w", err)
 			}
 			m.logger.Warn("Failed to load servers for direct knock initialization: %v", err)
 		}
 	}
-	m.initDirectKnocksLocked(servers)
+	m.initDirectKnocksLocked(ctx, servers)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	if !m.config.Enabled {
 		m.logger.Info("Proxy is disabled in configuration")
@@ -249,18 +267,26 @@ func (m *Manager) Start() error {
 	}
 
 	// Ensure a default listener exists when proxy is enabled
-	if _, err := m.ensureDefaultListenerLocked(); err != nil {
+	if _, err := m.ensureDefaultListenerLocked(ctx); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		m.logger.Error("Failed to ensure default listener: %v", err)
 	}
 
 	// Get all proxy listeners from database
-	listeners, err := m.store.GetProxyListeners(context.Background())
+	listeners, err := m.store.GetProxyListeners(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to load proxy listeners: %w", err)
 	}
 
 	// Create a proxy instance for each enabled listener
+	listenerMap := make(map[string]*db.ProxyListener)
 	for _, listener := range listeners {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		listenerMap[listener.ID] = listener
 		if !listener.Enabled {
 			continue
 		}
@@ -283,13 +309,10 @@ func (m *Manager) Start() error {
 		m.logger.Info("Created Minecraft proxy for listener %s on port %d", listener.Name, listener.Port)
 	}
 
-	// Map to track which listener each server uses
-	listenerMap := make(map[string]*db.ProxyListener)
-	for _, listener := range listeners {
-		listenerMap[listener.ID] = listener
-	}
-
 	for _, server := range servers {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		// Add routes for servers with proxy hostname that are either running, paused, deeply asleep, or have a container
 		if server.ProxyHostname != "" && server.ProxyListenerID != "" && (server.ContainerID != "" || server.Status == db.StatusRunning || server.Status == db.StatusPaused || server.Status == db.StatusDeepSleep || server.NodeID != "") {
 			// Find which listener this server uses
@@ -306,7 +329,10 @@ func (m *Manager) Start() error {
 				continue
 			}
 
-			backendHost, backendPort, err := m.resolveBackend(server)
+			backendHost, backendPort, err := m.resolveBackend(ctx, server)
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			if err != nil {
 				// A deeply-asleep backend has no address (stopped container,
 				// no IP) — retain a down route for MOTD + wake-on-login.
@@ -337,11 +363,17 @@ func (m *Manager) Start() error {
 
 	// Start all proxy instances
 	for port, proxy := range m.proxies {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err := proxy.Start(); err != nil {
 			return fmt.Errorf("failed to start proxy on port %d: %w", port, err)
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	m.logger.Info("Proxy manager started")
 	return nil
 }
@@ -422,7 +454,7 @@ func (m *Manager) planInput(server *db.Server) PlanInput {
 		return in
 	}
 	if isRoutableStatus(server.Status) && server.ProxyHostname != "" {
-		in.Backend.Host, in.Backend.Port, in.BackendErr = m.resolveBackendFor(server, in.Node)
+		in.Backend.Host, in.Backend.Port, in.BackendErr = m.resolveBackendFor(context.Background(), server, in.Node)
 	}
 	return in
 }
@@ -605,15 +637,18 @@ func isLocalDockerNode(node *db.Node) bool {
 	return node.Host == "" || strings.HasPrefix(node.Host, "unix://")
 }
 
-func (m *Manager) resolveBackend(server *db.Server) (string, int, error) {
+func (m *Manager) resolveBackend(ctx context.Context, server *db.Server) (string, int, error) {
 	var node *db.Node
 	if server.NodeID != "" && m.store != nil {
-		node, _ = m.store.GetNode(context.Background(), server.NodeID)
+		node, _ = m.store.GetNode(ctx, server.NodeID)
+		if err := ctx.Err(); err != nil {
+			return "", 0, err
+		}
 	}
-	return m.resolveBackendFor(server, node)
+	return m.resolveBackendFor(ctx, server, node)
 }
 
-func (m *Manager) resolveBackendFor(server *db.Server, node *db.Node) (string, int, error) {
+func (m *Manager) resolveBackendFor(ctx context.Context, server *db.Server, node *db.Node) (string, int, error) {
 	if node != nil && !isLocalDockerNode(node) {
 		backendHost := node.AdvertisedIP
 		if backendHost == "" {
@@ -632,7 +667,7 @@ func (m *Manager) resolveBackendFor(server *db.Server, node *db.Node) (string, i
 		return "", 0, fmt.Errorf("server %s has no container ID", server.Name)
 	}
 
-	containerIP, err := m.GetContainerIP(server.ContainerID)
+	containerIP, err := GetContainerIPContext(ctx, m.dockerClient, server.ContainerID, m.networkName)
 	if err != nil {
 		return "", 0, fmt.Errorf("failed to get container IP for %s: %w", server.Name, err)
 	}
@@ -1136,13 +1171,11 @@ func (m *Manager) EnsureDefaultListener() (*db.ProxyListener, error) {
 	if !m.config.Enabled {
 		return nil, nil
 	}
-	return m.ensureDefaultListenerLocked()
+	return m.ensureDefaultListenerLocked(context.Background())
 }
 
 // Assumes caller has already verified proxy is enabled
-func (m *Manager) ensureDefaultListenerLocked() (*db.ProxyListener, error) {
-	ctx := context.Background()
-
+func (m *Manager) ensureDefaultListenerLocked(ctx context.Context) (*db.ProxyListener, error) {
 	// Check if any listeners exist
 	listeners, err := m.store.GetProxyListeners(ctx)
 	if err != nil {

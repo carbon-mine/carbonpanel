@@ -66,6 +66,11 @@ func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDispositi
 		Order("created_at desc").
 		First(&existing).Error
 	if err == nil {
+		// Unknown phases have no valid outcome transition. Refuse before
+		// reusing the choice or removing any container or world.
+		if existing.Phase != DispositionPending && existing.Phase != DispositionDataSettled {
+			return nil, errors.New("unsupported server disposition phase")
+		}
 		existing.Name = row.Name
 		existing.NodeID = row.NodeID
 		existing.ContainerID = row.ContainerID

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"gorm.io/gorm"
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
@@ -959,6 +960,62 @@ func TestListBindingsReportsConfiguredWorldWithoutCreatingLibraryEntry(t *testin
 	if err != nil || len(res.Msg.Entries) != 0 {
 		t.Fatalf("library changed on observation: %v %v", res, err)
 	}
+}
+
+func TestNodeGenerationForServerUsesStrictRecoveryNode(t *testing.T) {
+	ctx := context.Background()
+	newServer := func(t *testing.T, store *storage.Store, nodeID string) *storage.Server {
+		t.Helper()
+		server := &storage.Server{ID: "srv-generation", Name: "Generation", NodeID: nodeID, DataPath: t.TempDir(), Status: storage.StatusStopped}
+		if err := store.CreateServer(ctx, server); err != nil {
+			t.Fatal(err)
+		}
+		return server
+	}
+
+	t.Run("legacy local alias without row keeps generation one", func(t *testing.T) {
+		store := newWorldRPCStore(t)
+		server := newServer(t, store, "local")
+		svc := &WorldService{store: store}
+		generation, err := svc.nodeGenerationForServer(ctx, server)
+		if err != nil || generation != 1 {
+			t.Fatalf("generation = %d, %v; want legacy generation 1", generation, err)
+		}
+	})
+
+	t.Run("stored legacy alias without endpoint generation is stale", func(t *testing.T) {
+		store := newWorldRPCStore(t)
+		server := newServer(t, store, "local")
+		if err := store.CreateNode(ctx, &storage.Node{ID: "local", Name: "local", IsLocal: true, Enabled: true, EndpointGeneration: -1}); err != nil {
+			t.Fatal(err)
+		}
+		svc := &WorldService{store: store}
+		_, err := svc.nodeGenerationForServer(ctx, server)
+		if !errors.Is(err, worldlib.ErrStaleGeneration) || !strings.Contains(err.Error(), "no endpoint generation") {
+			t.Fatalf("stored local alias generation = %v, want ErrStaleGeneration", err)
+		}
+	})
+
+	t.Run("node read failure is surfaced", func(t *testing.T) {
+		store := newWorldRPCStore(t)
+		server := newServer(t, store, "local")
+		if err := store.CreateNode(ctx, &storage.Node{ID: "local", Name: "local", IsLocal: true, Enabled: true, EndpointGeneration: 7}); err != nil {
+			t.Fatal(err)
+		}
+		cause := errors.New("database is locked")
+		if err := store.DB().Callback().Query().Before("gorm:query").Register("test:fail-node-read", func(tx *gorm.DB) {
+			if tx.Statement.Table == "nodes" {
+				_ = tx.AddError(cause)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		svc := &WorldService{store: store}
+		_, err := svc.nodeGenerationForServer(ctx, server)
+		if !errors.Is(err, worldlib.ErrRecoveryStore) || !strings.Contains(err.Error(), cause.Error()) {
+			t.Fatalf("node read error = %v, want ErrRecoveryStore with cause", err)
+		}
+	})
 }
 
 // TestBindWorldUsesRealNodeGeneration proves a bind succeeds end to end at the

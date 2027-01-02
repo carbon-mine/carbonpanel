@@ -336,19 +336,29 @@ func TestResolveOperationPreservesSafeDeletionRetries(t *testing.T) {
 	}
 }
 
+func TestDeleteServerRejectsUnknownDispositionBeforeRemoval(t *testing.T) {
+	f := newDeletionFixture(t, "unknown", "malformed", true)
+	marker := writeServerMarker(t, f.dataPath)
+	attempted := false
+	f.svc.removeData = func(string) error { attempted = true; return os.ErrPermission }
+	require.Error(t, f.delete(t.Context()))
+	require.False(t, attempted, "unknown phase authorized world removal")
+	require.FileExists(t, marker)
+	require.True(t, f.serverStored(t))
+	f.requirePhase(t, "malformed")
+}
+
 func TestDeleteServerRefusesResolutionAfterDispositionClaim(t *testing.T) {
 	ctx := t.Context()
 	f := newDeletionFixture(t, "live-claimed", db.DispositionPending, true)
 	marker := writeServerMarker(t, f.dataPath)
-	f.svc.removeData = func(path string) error { return os.RemoveAll(path) }
 	store := f.svc.store
 	operator := NewOperationService(store, f.svc.log)
+	worlds := newWorldRPCService(t, store, t.TempDir(), &worldTestLifecycle{})
 	resolved := false
-	var resolveErr error
-	require.NoError(t, store.DB().Callback().Update().After("gorm:commit_or_rollback_transaction").Register("test:resolve-after-claim", func(tx *gorm.DB) {
-		if tx.Statement.Table != "server_dispositions" || resolved {
-			return
-		}
+	var resolveErr, worldErr error
+	// The disposition claim has committed, but no world bytes are gone yet.
+	f.svc.removeData = func(path string) error {
 		active, err := store.ListActiveServerOperations(ctx)
 		require.NoError(t, err)
 		require.Len(t, active, 1)
@@ -356,10 +366,14 @@ func TestDeleteServerRefusesResolutionAfterDispositionClaim(t *testing.T) {
 			ServerId: f.serverID, OperationId: active[0].ID,
 		}))
 		resolved = true
-	}))
-	require.NoError(t, f.delete(ctx))
+		_, worldErr = worlds.ResolveWorldOperation(ctx, connect.NewRequest(&v1.ResolveWorldOperationRequest{ServerId: f.serverID, OperationId: active[0].ID}))
+		return os.RemoveAll(path)
+	}
+	deleteErr := f.delete(ctx)
 	require.True(t, resolved)
 	require.Equal(t, connect.CodeAborted, connect.CodeOf(resolveErr))
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(worldErr), "world resolution bypassed live delete")
+	require.NoError(t, deleteErr)
 	requireDisposition(t, f.svc, f.serverID, db.DispositionDelete, db.DispositionSettled, f.dataPath)
 	require.NoFileExists(t, marker)
 }

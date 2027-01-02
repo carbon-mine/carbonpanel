@@ -46,8 +46,9 @@ rather than relying on the previous deletion request.
 An interrupted restore may require review even if the panel starts. Check the
 server's operation and backup history before retrying. If a world binding
 cannot be confirmed, preserve both the live and retained files and verify
-the owning node before deciding which copy to use. Start admission refuses
-invalid endpoint generations. Do not start a container manually to recreate
+the owning node before deciding which copy to use. An invalid stored endpoint
+generation prevents starting that server or binding a new world, but does
+not by itself prevent the panel from serving other servers. Do not start a container manually to recreate
 a missing world.
 
 If a backup was interrupted while the game was running, verify that saves

@@ -24,7 +24,9 @@ scan, worker launch or planner installation in a route factory.
    Record removal even after cancellation; a failed write retains the lock.
    Resolution retires a pending full delete as `settled` / `operator_released`,
    not a successful deletion. Older recovery scans skip it. Only a fresh
-   explicit choice can start a new deletion.
+   explicit choice can start a new deletion. Both resolution RPCs must
+   respect live lifecycle transitions. Refuse unknown phases before mutation.
+   Startup cancellation must not escalate parent or child stops to kills.
 2. Reconcile interrupted restores without clearing active world locks.
 3. Check retained world bindings on the owning endpoint. Ambiguous state
    requires operator review, not an automatic repeat of the mutation.
@@ -33,9 +35,10 @@ A failed mandatory scan or cancelled start does not admit traffic. Close the
 instance and start a fresh one; concurrent starts share the first attempt.
 After recovery, start transfer cleanup, file and player workers and the hub.
 The panel then starts runtime producers, scheduling, metrics and serving.
-Keep the startup signal watcher active through module route restoration and
-synchronous scheduler recovery. Missing endpoint generations block both
-start admission and reconciler recreation; do not create replacement worlds.
+Keep the startup signal watcher active through proxy and module route restoration
+and synchronous scheduler recovery. An invalid stored endpoint generation
+blocks the affected server's start, world bind and reconciler recreation,
+not panel startup. Never create a replacement world to bypass recovery.
 
 On shutdown, fence new work, end hijacked connections and stream sessions,
 drain admitted requests before retiring player adapters, then join the jobs

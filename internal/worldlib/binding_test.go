@@ -117,6 +117,29 @@ func (l *levelBarrierLifecycle) BeginTransition(serverID string) (func(), error)
 	return func() {}, nil
 }
 
+// generationBarrierLifecycle changes the owning node generation exactly once,
+// inside the shared server transition, to simulate startup admission changing
+// after bind captured the request generation.
+type generationBarrierLifecycle struct {
+	fakeLifecycle
+	store      *storage.Store
+	nodeID     string
+	generation int64
+	fired      bool
+}
+
+func (l *generationBarrierLifecycle) BeginTransition(serverID string) (func(), error) {
+	if !l.fired {
+		l.fired = true
+		ctx := context.Background()
+		if err := l.store.DB().WithContext(ctx).Model(&storage.Node{}).Where("id = ?", l.nodeID).
+			Update("endpoint_generation", l.generation).Error; err != nil {
+			return nil, err
+		}
+	}
+	return func() {}, nil
+}
+
 func TestCompletedReplaySurvivesLevelChangeButNewWorkUsesConfiguredLevel(t *testing.T) {
 	ctx := context.Background()
 	store := newWorldTestStore(t)
@@ -361,6 +384,70 @@ func TestBindRechecksLevelAfterScheduledBatchWinsPreflight(t *testing.T) {
 	if err != nil || len(ops) != 2 || ops[0].Kind != "apply-batch" || ops[0].Phase != storage.ServerOperationComplete ||
 		ops[1].Kind != "world-bind" || ops[1].Phase != storage.ServerOperationFailed || ops[1].ActiveServer != nil {
 		t.Fatalf("journal = %+v, %v", ops, err)
+	}
+}
+
+func TestBindRechecksNodeGenerationAfterTransitionBeforeMutation(t *testing.T) {
+	ctx := context.Background()
+	store := newWorldTestStore(t)
+	root := t.TempDir()
+	dataRoot := filepath.Join(root, "data")
+	libraryRoot := filepath.Join(root, "library")
+	if err := os.MkdirAll(libraryRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	original := filepath.Join(dataRoot, "world", "level.dat")
+	if err := os.MkdirAll(filepath.Dir(original), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(original, []byte("existing world"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(libraryRoot, "rev.zip")
+	if err := os.WriteFile(archive, multiFamilyTestArchive(t, []string{"world"}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	server := seedWorldServer(t, store, dataRoot)
+	level := "world"
+	if err := store.SaveServerConfig(ctx, &storage.ServerConfig{ID: server.ID, ServerID: server.ID, Level: &level}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateNode(ctx, &storage.Node{
+		ID: "local", Name: "local", Host: "unix:///var/run/docker.sock",
+		Enabled: true, IsLocal: true, EndpointGeneration: 3,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rev := seedRevision(t, store, "wld_generation_recheck", archive, strings.Repeat("b", 64))
+	life := &generationBarrierLifecycle{
+		fakeLifecycle: fakeLifecycle{running: true},
+		store:         store,
+		nodeID:        server.NodeID,
+		generation:    -1,
+	}
+	binder := NewBinder(store, logger.New(), nodestorage.NewResolver(nil), nil, life, libraryRoot)
+	if _, err := binder.Bind(ctx, BindRequest{ServerID: server.ID, RevisionID: rev.ID, RequestID: "bind-generation-recheck"}); !errors.Is(err, ErrStaleGeneration) ||
+		!strings.Contains(err.Error(), "no endpoint generation") {
+		t.Fatalf("bind after node generation change = %v, want ErrStaleGeneration", err)
+	}
+	if life.stops != 0 || life.starts != 0 {
+		t.Fatalf("refused bind mutated lifecycle: %+v", life)
+	}
+	if got, err := os.ReadFile(original); err != nil || string(got) != "existing world" {
+		t.Fatalf("old world = %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dataRoot, ".world-library")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("refused bind created recovery trees: %v", err)
+	}
+	if _, err := store.GetWorldBinding(ctx, server.ID, level); err == nil {
+		t.Fatal("refused bind created a binding")
+	}
+	ops, err := store.ListServerOperations(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 0 {
+		t.Fatalf("refused bind created journal rows: %+v", ops)
 	}
 }
 

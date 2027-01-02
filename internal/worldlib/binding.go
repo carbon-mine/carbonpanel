@@ -547,12 +547,11 @@ func (b *Binder) replayBind(ctx context.Context, server *storage.Server, req Bin
 	}
 }
 
-// resolveNode reads locality and endpoint generation from the same node row.
-// World binding only uses direct local storage for the controller's own daemon.
-// Legacy aliases keep generation 1 when no usable node row exists.
+// resolveNode uses the same strict node resolution as bind recovery and the
+// startup reconciler. Only a confirmed absent legacy local alias may default to
+// generation one; malformed rows and store failures stop before mutation.
 func (b *Binder) resolveNode(ctx context.Context, nodeID string) (nodestorage.NodeInfo, int64, error) {
-	node, err := b.store.GetNode(ctx, nodeID)
-	return bindingNode(nodeID, node, err)
+	return RecoveryNode(ctx, b.store, nodeID)
 }
 
 func bindingNode(nodeID string, node *storage.Node, err error) (nodestorage.NodeInfo, int64, error) {

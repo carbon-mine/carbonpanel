@@ -1364,6 +1364,16 @@ func (m *Manager) recreateModule(ctx context.Context, moduleID string) error {
 
 // DeleteModule stops and removes a module and its container under the gate.
 func (m *Manager) DeleteModule(ctx context.Context, moduleID string) error {
+	return m.deleteModuleWithGate(ctx, moduleID, requestedStop, false)
+}
+
+// DeleteModuleForRecovery resumes an admitted parent delete without letting
+// startup cancellation turn a child stop into a kill or forced removal.
+func (m *Manager) DeleteModuleForRecovery(ctx context.Context, moduleID string) error {
+	return m.deleteModuleWithGate(ctx, moduleID, workerStop, true)
+}
+
+func (m *Manager) deleteModuleWithGate(ctx context.Context, moduleID string, stopMode moduleStopMode, requireConfirmedStop bool) error {
 	module, err := m.store.GetModule(ctx, moduleID)
 	if err != nil {
 		return fmt.Errorf("failed to get module: %w", err)
@@ -1373,10 +1383,10 @@ func (m *Manager) DeleteModule(ctx context.Context, moduleID string) error {
 		return err
 	}
 	defer transition.Release()
-	return m.deleteModule(ctx, moduleID)
+	return m.deleteModule(ctx, moduleID, stopMode, requireConfirmedStop)
 }
 
-func (m *Manager) deleteModule(ctx context.Context, moduleID string) error {
+func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode moduleStopMode, requireConfirmedStop bool) error {
 	module, err := m.store.GetModule(ctx, moduleID)
 	if err != nil {
 		return fmt.Errorf("failed to get module: %w", err)
@@ -1391,8 +1401,11 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string) error {
 
 	// Stop if running
 	if module.Status == storage.ModuleStatusRunning && module.ContainerID != "" {
-		if err := m.stopModule(ctx, moduleID); err != nil {
+		if err := m.stopModuleUnderGate(ctx, moduleID, stopMode); err != nil {
 			m.logger.Error("Failed to stop module for deletion: %v", err)
+			if requireConfirmedStop {
+				return err
+			}
 			// If the removal below works but reports an error, reconciliation
 			// must not take the module for one that runs and create it again.
 			if errors.Is(err, errStopUnconfirmed) {
@@ -1400,6 +1413,11 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string) error {
 					m.logger.Error("Failed to record the deletion of module %s: %v", module.Name, err)
 				}
 			}
+		}
+	}
+	if requireConfirmedStop {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("recovery cancelled before removing module container %s: %w", module.ContainerID, ctxErr)
 		}
 	}
 
