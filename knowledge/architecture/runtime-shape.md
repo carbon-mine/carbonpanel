@@ -23,7 +23,7 @@ TLS before runtime assembly. `buildRuntime` recovers interrupted operations and 
 storage resolver. A missing worker image leaves transport-only storage unavailable.
 One [node admission coordinator](server-lifecycle-policy.md) serves the runtime,
 RPC services and reconciler. `rpc.NewServer` checks its required inputs before
-service recovery. Even a disabled proxy needs its manager for configuration;
+[RPC recovery](rpc-startup.md). Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
 The panel attaches handlers with the prepared credentials before `startRuntime`.
 Losing NodeControl leaves the panel available. Only [orderly shutdown](../../docs/operations/runbook-server-operations.md#stop-the-panel) stops managed workloads.

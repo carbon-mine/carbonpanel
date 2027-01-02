@@ -40,6 +40,8 @@ class RaceCITests(unittest.TestCase):
             self.assertIn("./internal/integration/routing/", discovery)
             self.assertIn("./internal/platform/logger/", discovery)
             self.assertIn("./internal/operation/", discovery)
+            for package in ("worldlib", "playeradapters", "platform/download", "platform/upload"):
+                self.assertIn(f"./internal/{package}/", discovery)
             command.assert_called_once_with(["go", "test", "-race", "-timeout", "35m", "-count=1",
                                              "panel/internal/rpc", "panel/internal/rpc/services/sub",
                                              "panel/internal/app/panel"], check=True)

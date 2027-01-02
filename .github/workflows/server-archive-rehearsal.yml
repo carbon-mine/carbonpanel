@@ -55,6 +55,7 @@ on:
       - 'internal/rpc/handlers/upload.go'
       - 'internal/rpc/handlers/download.go'
       - 'internal/rpc/server.go'
+      - 'internal/rpc/startup.go'
       - 'internal/db/archive_import.go'
       - 'internal/db/store.go'
       - 'internal/docker/**'

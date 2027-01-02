@@ -1,0 +1,35 @@
+---
+type: Architecture
+title: Panel RPC startup and recovery
+description: Service assembly and route registration are separate from interrupted deletion, restore and world binding recovery.
+status: stable
+owners: [oss-runtime]
+code_refs: [internal/app/panel, internal/rpc/server.go, internal/rpc/startup.go, internal/rpc/services, internal/platform/download, internal/platform/upload, internal/ws, internal/playeradapters, internal/worldlib]
+sources:
+  - title: Operator recovery
+    resource: ../../docs/operations/runbook-server-operations.md
+---
+# Panel RPC startup and recovery
+
+The panel owns the store, client pool and scheduler. It binds the configured
+listeners without serving, checks TLS, and runs runtime recovery before RPC
+construction. `rpc.NewServer` initializes authentication and builds one service
+graph. Mounting routes only attaches adapters to those instances. Do not put a
+scan, worker launch or planner installation in a route factory.
+
+`Server.Start` checks database readiness and runs the following once:
+
+1. Resume unfinished server dispositions using their recorded data policy.
+2. Reconcile interrupted restores without clearing active world locks.
+3. Check retained world bindings on the owning endpoint. Ambiguous state
+   requires operator review, not an automatic repeat of the mutation.
+
+A failed mandatory scan or cancelled start does not admit traffic. Close the
+instance and start a fresh one; concurrent starts share the first attempt.
+After recovery, start transfer cleanup, file and player workers and the hub.
+The panel then starts runtime producers, scheduling, metrics and serving.
+
+On shutdown, fence new work, end hijacked connections and stream sessions,
+drain admitted requests and join the jobs they launched. Release transfer
+managers and log followers before closing the pool or database. A deadline
+is not evidence that a worker has exited.

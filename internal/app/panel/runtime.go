@@ -66,9 +66,18 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	boot.poolOwnsClient = true
 	life.deferClose(func() { _ = rt.clientPool.Close() })
 	locator := docker.NewLocator(rt.clientPool, dockerClient, store)
-	rt.nodeObserver, rt.reviewIDs = recoverOperations(ctx, boot, locator)
-	reconcileContainers(ctx, boot)
+	var err error
+	rt.nodeObserver, rt.reviewIDs, err = recoverOperations(ctx, boot, locator)
+	if err != nil {
+		return nil, err
+	}
+	if err := reconcileContainers(ctx, boot); err != nil {
+		return nil, err
+	}
 	loadProxyConfig(ctx, boot)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rt.clientPool.SetProxyEnabled(cfg.Proxy.Enabled)
 
 	// A missing worker image leaves transport-only nodes unavailable. Shared
@@ -79,7 +88,9 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	}
 	rt.storageResolver = nodestorage.NewResolver(storageTransport)
 	rt.sender = command.NewSender(store, cfg, dockerClient, rt.clientPool)
-	recoverStagingAndBackups(ctx, boot, rt)
+	if err := recoverStagingAndBackups(ctx, boot, rt); err != nil {
+		return nil, err
+	}
 
 	rt.eventBus = events.NewBus(log)
 	rt.metricsCollector = metrics.NewCollectorWithPool(store, dockerClient, rt.clientPool, rt.sender, cfg, rt.eventBus, log)
@@ -99,6 +110,9 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	rt.taskScheduler.SetModuleRecreator(rt.moduleManager.RecreateModule)
 	rt.eventBus.Subscribe(rt.moduleManager.HandleServerEvent)
 	rt.placementEngine = docker.NewPlacementEngine(store)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return rt, nil
 }
 

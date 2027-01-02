@@ -30,6 +30,18 @@ An **unknown** outcome with reason code `executing_stale` or
 blindly. Check the container and world on the node first, then use **Release
 lock** (or `-operations resolve`) if the lock still needs releasing.
 
+## When startup cannot finish recovery
+
+The panel checks unfinished deletions, interrupted restores and world bindings
+before accepting requests. A failed database scan prevents startup. Check the
+database path, permissions and availability, then restart one panel instance.
+Do not run a second recovery process or clear the journal to bypass the check.
+
+An interrupted restore may require review even if the panel starts. Check the
+server's operation and backup history before retrying. If a world binding
+cannot be confirmed, preserve both the live and retained files and verify
+the owning node before deciding which copy to use.
+
 ## Stop the panel
 
 Before planned maintenance, stop managed servers in the panel and wait for their

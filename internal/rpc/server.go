@@ -445,7 +445,7 @@ func (s *Server) assembleServices() {
 	// Player management uses the injected node resolver for read-only deep data
 	// and the node-scoped command sender for the exec fallback. The skin cache
 	// lives under the configured data directory, never a workstation path.
-	playerService := services.NewConfiguredPlayerService(
+	playerService := services.NewUnstartedConfiguredPlayerService(
 		s.store, s.config, s.sender, s.storageResolver, s.metricsCollector, s.log,
 		filepath.Join(s.config.Storage.DataDir, "player-skin-cache"),
 	)
