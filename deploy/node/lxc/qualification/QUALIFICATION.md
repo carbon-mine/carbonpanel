@@ -11,7 +11,7 @@
   and inspected for canonical layout/`os-release`/`metadata.yaml` version and
   architecture. See [SIGNED-ARCHIVE-EVIDENCE.md](SIGNED-ARCHIVE-EVIDENCE.md).
   This is byte-level artifact evidence, not boot evidence. Its original
-  commands and relative links describe the checkout used for verification.
+  commands describe the checkout used for verification.
   Use `deploy/node/lxc/` and the [current mode guide](../../../../docs/deployment/node-lxc-mode.md)
   for this checkout.
 - **Offline artifact behavior.** The disposable fixture suite covers signed

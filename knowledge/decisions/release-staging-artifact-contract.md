@@ -26,7 +26,8 @@ sources:
   candidate as a separate image.
 - Hash and, for raw contexts, build with the same staged product recipe.
   Accept the old `docker/Dockerfile.release` only for pre-move checkouts;
-  mixed or incomplete layouts must not fall back to a different recipe.
+  reject linked recipes or parent directories within the checkout. Mixed or
+  incomplete layouts must not fall back to a different recipe.
 - The fixture writes only to the disposable runner's loopback registry.
 
 # Read next

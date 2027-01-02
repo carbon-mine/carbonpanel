@@ -43,4 +43,21 @@ rm "$legacy"
 [[ $(select_recipe) == "$current" ]]
 : > "$current"
 refuse 'empty recipe'
+
+# Git Bash may copy directories instead of creating links. Linux CI must
+# exercise real symlinks for each component beneath the staged checkout.
+if [[ $OSTYPE == linux* ]]; then
+  for parent in docker deploy deploy/release; do
+    stage="$work/linked-${parent//\//-}"
+    mkdir -p "$(dirname "$stage/$parent")" "$work/target"
+    ln -s "$work/target" "$stage/$parent"
+    case $parent in
+      docker) path=docker ;;
+      *) path=deploy/release ;;
+    esac
+    mkdir -p "$stage/$path"
+    printf 'FROM scratch\n' > "$stage/$path/Dockerfile.release"
+    refuse "linked $parent"
+  done
+fi
 echo 'PASS: standalone and source bundles, historical and current staged recipes'
