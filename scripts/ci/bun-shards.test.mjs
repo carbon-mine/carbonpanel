@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { verify } from './bun-shards.mjs';
+import { timingFiles, verify } from './bun-shards.mjs';
 
 function fixture() {
 	const dir = mkdtempSync(join(tmpdir(), 'bun-shard-fixture-'));
@@ -29,6 +29,19 @@ function fixture() {
 	}
 	return { dir, write, run, success, report };
 }
+
+test('production snapshot parses without freezing inventory or durations', () => {
+	const files = timingFiles(join(import.meta.dir, 'bun-timings.json'));
+	assert(files.length > 0);
+	const paths = files.map(({ path }) => path);
+	assert.equal(new Set(paths).size, paths.length);
+	assert.deepEqual(paths, [...paths].sort());
+	for (const { path, ms } of files) {
+		assert.equal(typeof path, 'string');
+		assert(path);
+		assert(Number.isSafeInteger(ms) && ms >= 0);
+	}
+});
 
 test('real Bun discovery and weighted execution match the isolated browser control exactly once', () => {
 	const { dir, write, report, success } = fixture();
@@ -62,6 +75,18 @@ test('real Bun discovery and weighted execution match the isolated browser contr
 		assert.deepEqual(names(report('2', 'repeat.json')), names(second));
 		assert.equal(readFileSync(join(dir, 'bun-timings.json'), 'utf8'), JSON.stringify(weights));
 		success('verify', 'all.json', 'one.json', 'two.json');
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test('timingFiles refuses malformed shapes and negative durations', () => {
+	const { dir, write } = fixture();
+	try {
+		write('malformed.json', JSON.stringify({ version: 1, files: [] }));
+		write('negative.json', JSON.stringify({ version: 1, files: { 'a.test.js': -1 } }));
+		assert.throws(() => timingFiles(join(dir, 'malformed.json')), /invalid Bun timings/);
+		assert.throws(() => timingFiles(join(dir, 'negative.json')), /invalid file durations/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

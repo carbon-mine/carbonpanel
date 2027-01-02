@@ -30,6 +30,9 @@ This does not prove direct or proxy fetches or downstream builds required by
 
 # Bun discovery
 
+Keep quality sequential: the [paired trial](../../docs/research/bun-sharding.md)
+shortened the group but did not improve full gate time.
+
 The [opt-in weighted Bun split](../../scripts/ci/bun-shards.md) keeps
 `--conditions=browser --isolate` and lets Bun discover files in `web/`,
 including the skipped browser spec. Compare both execution manifests with an

@@ -10,7 +10,7 @@ const snapshot = join(import.meta.dir, 'bun-timings.json');
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 
-function timingFiles(path) {
+export function timingFiles(path) {
 	const { version, files } = read(path);
 	assert(version === 1 && files && typeof files === 'object' && !Array.isArray(files), 'invalid Bun timings');
 	const paths = Object.keys(files).sort();
