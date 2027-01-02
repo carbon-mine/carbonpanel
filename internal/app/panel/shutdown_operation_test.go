@@ -252,6 +252,9 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 				}
 				return
 			}
+			if tc.inspection == "" && (stopErr == nil || !strings.Contains(ops[0].LastError, stopErr.Error())) {
+				t.Fatalf("scan expiry lost the post-dispatch error: %q, want %v", ops[0].LastError, stopErr)
+			}
 			if stopErr == nil || view.Kind != "stop" || !view.HoldsLock || view.Phase != storage.ServerOperationExecuting ||
 				view.Outcome != operation.OutcomeUnknown || view.ReasonCode != operation.ReasonUncertainEffect || view.NextAction != operation.ActionResolve {
 				t.Fatalf("unconfirmed stop = %+v, %v", view, stopErr)
