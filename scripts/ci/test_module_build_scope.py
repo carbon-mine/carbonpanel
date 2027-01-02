@@ -96,8 +96,25 @@ class ModuleBuildScopeTests(unittest.TestCase):
                     f"{recipe(name, legacy).relative_to(directory).as_posix()} --tag local/{name}:v1.2.3 ."
                     for name in ("geyser", "status")
                 ])
+                owners = ("docker",) if legacy else ("deploy", "deploy/geyser", "deploy/status")
+                links = [Path(directory, owner) for owner in owners] + [recipe("status", legacy)]
+                for link in links:
+                    with self.subTest(link=link):
+                        target = link.rename(link.with_name("linked"))
+                        link.symlink_to(target.name, target_is_directory=target.is_dir())
+                        result = rehearse()
+                        link.unlink()
+                        target.rename(link)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertNotIn("CALL ", result.stdout)
                 other = recipe("status", not legacy)
                 other.parent.mkdir(parents=True, exist_ok=True)
+                with self.subTest(dangling=other):
+                    other.symlink_to("missing")
+                    result = rehearse()
+                    other.unlink()
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn("CALL ", result.stdout)
                 other.touch()
                 result = rehearse()
                 self.assertNotEqual(result.returncode, 0)

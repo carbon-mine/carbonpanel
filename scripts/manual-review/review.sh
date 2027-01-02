@@ -143,11 +143,15 @@ build_image() {
     return 0
   fi
   local recipe="$dir/src/deploy/panel/Dockerfile.carbon-panel"
-  if [ -f "$dir/src/docker/Dockerfile.carbon-panel" ]; then
+  local legacy="$dir/src/docker/Dockerfile.carbon-panel" path
+  for path in "$dir/src" "$dir/src/docker" "$dir/src/deploy" "$dir/src/deploy/panel" "$recipe" "$legacy"; do
+    [ ! -L "$path" ] || die "linked panel recipe path in $sha: $path"
+  done
+  if [ -e "$legacy" ]; then
     [ ! -e "$recipe" ] || die "ambiguous panel recipe in $sha"
-    recipe="$dir/src/docker/Dockerfile.carbon-panel"
+    recipe=$legacy
   fi
-  [ -f "$recipe" ] && [ ! -L "$recipe" ] || die "missing or invalid panel recipe in $sha"
+  [ -f "$recipe" ] || die "missing or invalid panel recipe in $sha"
   log "building $tag (proto + frontend + backend; first run can take several minutes)"
   docker build \
     --build-arg APP_VERSION="review-${sha:0:12}" \

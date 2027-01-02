@@ -56,6 +56,8 @@ def build_base(work, base):
         files.extractall(source, filter="data")
     # Only the previous revision may still have the pre-move layout.
     recipes = [source / owner / "Dockerfile.carbon-panel" for owner in ("deploy/panel", "docker")]
+    for path in (source / "docker", source / "deploy", source / "deploy/panel", *recipes):
+        require(not path.is_symlink(), f"linked base recipe path: {path}")
     recipe, = [path for path in recipes if path.is_file()]
     tag = "carbon-panel:base-" + secrets.token_hex(8)
     subprocess.run(["docker", "buildx", "build", "--load", "--platform", "linux/amd64", "--tag", tag,

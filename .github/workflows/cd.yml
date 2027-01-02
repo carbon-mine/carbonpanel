@@ -197,12 +197,15 @@ jobs:
         id: recipe
         run: |
           file=deploy/panel/Dockerfile.carbon-panel
-          if [ -e docker/Dockerfile.carbon-panel ]; then
+          legacy=docker/Dockerfile.carbon-panel
+          for path in docker deploy deploy/panel "$file" "$legacy"; do
+            test ! -L "$path"
+          done
+          if [ -e "$legacy" ]; then
             test ! -e "$file"
-            file=docker/Dockerfile.carbon-panel
+            file=$legacy
           fi
           test -f "$file"
-          test ! -L "$file"
           echo "file=$file" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx

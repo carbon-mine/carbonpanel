@@ -135,14 +135,15 @@ jobs:
           : > dist/module-digests.txt
           # Check the entire set before building or publishing the first module.
           recipes=(deploy/geyser/Dockerfile.geyser deploy/status/Dockerfile.status)
-          if [ -e docker/Dockerfile.geyser ] || [ -e docker/Dockerfile.status ]; then
-            for file in "${recipes[@]}"; do test ! -e "$file"; done
-            recipes=(docker/Dockerfile.geyser docker/Dockerfile.status)
-          fi
-          for file in "${recipes[@]}"; do
-            test -f "$file"
-            test ! -L "$file"
+          legacy=(docker/Dockerfile.geyser docker/Dockerfile.status)
+          for path in docker deploy deploy/geyser deploy/status "${recipes[@]}" "${legacy[@]}"; do
+            test ! -L "$path"
           done
+          if [ -e "${legacy[0]}" ] || [ -e "${legacy[1]}" ]; then
+            for file in "${recipes[@]}"; do test ! -e "$file"; done
+            recipes=("${legacy[@]}")
+          fi
+          for file in "${recipes[@]}"; do test -f "$file"; done
           for dockerfile in "${recipes[@]}"; do
             name=${dockerfile##*.}
             IMAGE="${DOCKER_HUB_PREFIX}${name}"

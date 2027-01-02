@@ -131,16 +131,19 @@ jobs:
         run: |
           panel=deploy/panel/Dockerfile.carbon-panel
           release=deploy/release/Dockerfile.release
-          if [ -e docker/Dockerfile.carbon-panel ] || [ -e docker/Dockerfile.release ]; then
+          legacy_panel=docker/Dockerfile.carbon-panel
+          legacy_release=docker/Dockerfile.release
+          for path in docker deploy deploy/panel deploy/release "$panel" "$release" "$legacy_panel" "$legacy_release"; do
+            test ! -L "$path"
+          done
+          if [ -e "$legacy_panel" ] || [ -e "$legacy_release" ]; then
             test ! -e "$panel"
             test ! -e "$release"
-            panel=docker/Dockerfile.carbon-panel
-            release=docker/Dockerfile.release
+            panel=$legacy_panel
+            release=$legacy_release
           fi
-          for file in "$panel" "$release"; do
-            test -f "$file"
-            test ! -L "$file"
-          done
+          test -f "$panel"
+          test -f "$release"
           echo "panel=$panel" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
       - name: Check release tooling
