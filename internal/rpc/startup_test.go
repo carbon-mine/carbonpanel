@@ -38,8 +38,10 @@ func TestMountDoesNotRecoverOrReplaceServices(t *testing.T) {
 	files, player, servers := srv.fileService, srv.playerService, srv.serverService
 	for range 2 {
 		mux := &recordingMux{inner: http.NewServeMux()}
-		srv.registerServices(mux, nil)
-		require.Len(t, mux.patterns, len(RegisteredConnectServices))
+		srv.routes.Mount(mux)
+		require.Greater(t, len(mux.patterns), len(RegisteredConnectServices))
+		require.Contains(t, mux.patterns, "/healthz")
+		require.Contains(t, mux.patterns, "/ws")
 	}
 	require.Zero(t, writes.Load(), "mounting must not replay a backup restore")
 	require.Same(t, files, srv.fileService)

@@ -7,14 +7,21 @@ package rpc
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"carbonmine.dev/panel/internal/config"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
-// recordingMux captures every pattern registerServices mounts while still
+// recordingMux captures every pattern the public registry mounts while still
 // forwarding to a real ServeMux, so the drift guard sees the actual handler
 // registrations rather than a second hand-written list.
 type recordingMux struct {
@@ -25,6 +32,31 @@ type recordingMux struct {
 func (m *recordingMux) Handle(pattern string, handler http.Handler) {
 	m.patterns = append(m.patterns, pattern)
 	m.inner.Handle(pattern, handler)
+}
+
+func TestMountedPanelRoutesKeepAuthenticationAndFallback(t *testing.T) {
+	srv, err := newRPCServerFixtureWithAuth(t, newTestStore(t), http.NotFoundHandler(), serverruntime.NewAdmissionCoordinator(),
+		config.AuthConfig{Local: config.LocalConfig{Enabled: true}})
+	require.NoError(t, err)
+	require.NoError(t, srv.Start(t.Context()))
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{
+		{"/carbonpanel.v1.AuthService/GetAuthStatus", http.StatusOK},
+		{"/carbonpanel.v1.ServerService/ListServers", http.StatusUnauthorized},
+		{"/carbonpanel.v1.ServerService/NoSuchMethod", http.StatusNotFound},
+		{"/carbonpanel.v1.NodeControlService/ReportStatus", http.StatusNotFound},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader("{}"))
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(w, r)
+			require.Equal(t, tc.status, w.Code)
+			require.NotContains(t, w.Header().Get("Content-Type"), "text/html")
+		})
+	}
 }
 
 func sortedUnique(names []string) []string {
@@ -56,7 +88,7 @@ func TestRegisteredConnectServicesMatchesMountedHandlers(t *testing.T) {
 	}
 	mux := &recordingMux{inner: http.NewServeMux()}
 	s.assembleServices()
-	s.registerServices(mux, nil)
+	s.connectRoutes.Mount(mux)
 	t.Cleanup(s.Close)
 
 	var mounted []string
@@ -64,6 +96,24 @@ func TestRegisteredConnectServicesMatchesMountedHandlers(t *testing.T) {
 		if name, ok := connectServiceNameFromPath(pattern); ok {
 			mounted = append(mounted, name)
 		}
+	}
+
+	// Discover generated services without using the reflection list as input.
+	var descriptors []string
+	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
+		if fd.Package() == "carbonpanel.v1" {
+			for i := 0; i < fd.Services().Len(); i++ {
+				name := string(fd.Services().Get(i).FullName())
+				if name != "carbonpanel.v1.NodeControlService" {
+					descriptors = append(descriptors, name)
+				}
+			}
+		}
+		return true
+	})
+	sort.Strings(descriptors)
+	if len(descriptors) == 0 || !slices.Equal(descriptors, sortedUnique(mounted)) {
+		t.Fatalf("generated panel descriptors %v differ from mounts %v", descriptors, mounted)
 	}
 
 	want := sortedUnique(RegisteredConnectServices)

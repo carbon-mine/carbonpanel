@@ -35,12 +35,17 @@ import (
 
 func newRPCServerFixture(t *testing.T, store *db.Store, daemon http.Handler, admission *serverruntime.AdmissionCoordinator) (*Server, error) {
 	t.Helper()
+	return newRPCServerFixtureWithAuth(t, store, daemon, admission, config.AuthConfig{AllowNoAuth: true})
+}
+
+func newRPCServerFixtureWithAuth(t *testing.T, store *db.Store, daemon http.Handler, admission *serverruntime.AdmissionCoordinator, authConfig config.AuthConfig) (*Server, error) {
+	t.Helper()
 	api := httptest.NewServer(daemon)
 	t.Cleanup(api.Close)
 	log := logger.New()
 	cfg := &config.Config{
 		Storage: config.StorageConfig{DataDir: t.TempDir(), TempDir: t.TempDir()},
-		Auth:    config.AuthConfig{AllowNoAuth: true},
+		Auth:    authConfig,
 	}
 	cfg.Upload.SessionTTL = 10
 	cfg.Docker.Host = "tcp://" + strings.TrimPrefix(api.URL, "http://")
