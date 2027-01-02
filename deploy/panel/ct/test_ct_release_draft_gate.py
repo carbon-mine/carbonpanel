@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Narrow regression for attaching CT assets to an existing Stable product release."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
-from scripts import ct_release_draft_gate as gate
+from deploy.panel.ct import ct_release_draft_gate as gate
 
 PRODUCT_TAG = "carbonpanel-v2.2.1"
 PRODUCT_COMMIT = "50867b0f8776c3b724abae1a0b7b80c9e273d69d"
@@ -57,6 +61,17 @@ class PlanUploadTests(unittest.TestCase):
     def assets_text(self, items=None):
         items = self.expected if items is None else items
         return "\n".join(f"{name} {digest}" for name, digest in items.items())
+
+    def test_launcher_propagates_refusal_outside_checkout(self):
+        launcher = Path(__file__).resolve().parents[3] / "scripts/ct_release_draft_gate.py"
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run([
+                sys.executable, launcher, "plan-uploads", "--assets", self.assets_text(),
+                "--archive-sha", "f" * 64, "--checksum-sha", self.checksum,
+                "--receipt-sha", self.receipt,
+            ], cwd=directory, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("existing release asset digest mismatch", result.stderr)
 
     def test_missing_assets_are_planned(self):
         plan = gate.plan_ct_asset_uploads("", self.archive, self.checksum, self.receipt)

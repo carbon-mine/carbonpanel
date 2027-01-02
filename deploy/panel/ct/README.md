@@ -13,7 +13,7 @@ systemd unit. Upstream `/usr/share/doc/*/copyright` metadata is retained and a
 checksum-bound package/receipt is embedded under
 `/usr/share/carbon-panel/`. No database, world, secret, SSH host key or machine
 ID is baked in. The controller image is pinned by immutable digest from an
-explicit versioned approved pin (`packaging/proxmox-controller-ct/approved-pins/`)
+explicit versioned approved pin (`deploy/panel/ct/approved-pins/`)
 that must match the live canonical Stable contract (`docs/version-index.json`)
 before publication.
 

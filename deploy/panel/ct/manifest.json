@@ -23,18 +23,18 @@
     "channel": "stable",
     "version": "2.2.1",
     "commit": "50867b0f8776c3b724abae1a0b7b80c9e273d69d",
-    "source": "packaging/proxmox-controller-ct/approved-pins/2.2.1.json",
+    "source": "deploy/panel/ct/approved-pins/2.2.1.json",
     "image": "atharvnaphade/carbonpanel@sha256:cb8b7d76ec318bbaf0c290795863fe34c0c82200c1ec12753ec1c6617f952174",
     "ghcr_digest": "sha256:cb8b7d76ec318bbaf0c290795863fe34c0c82200c1ec12753ec1c6617f952174",
     "amd64_manifest_digest": "sha256:f0c7417d8cb0ffa8fbe7923f2765765bf6afce50db1ce3e709660d59d109f5b6"
   },
-  "approved_pin": "packaging/proxmox-controller-ct/approved-pins/2.2.1.json",
+  "approved_pin": "deploy/panel/ct/approved-pins/2.2.1.json",
   "runtime": {
     "apt_repo": "https://download.docker.com/linux/debian",
     "apt_suite": "trixie",
     "apt_key_url": "https://download.docker.com/linux/debian/gpg",
     "apt_key_fingerprint": "9DC858229FC7DD38854AE2D88D81803C0EBFCD88",
-    "packages_file": "packaging/proxmox-controller-ct/docker-packages.json"
+    "packages_file": "deploy/panel/ct/docker-packages.json"
   },
   "archive": {
     "filename": "carbonpanel-controller-ct.tar.zst",

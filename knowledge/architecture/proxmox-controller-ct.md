@@ -4,10 +4,10 @@ title: "Proxmox controller CT"
 description: "Importable Debian 13 system CT rootfs for the Carbon Panel controller"
 status: stable
 owners: [oss-runtime]
-code_refs: [packaging/proxmox-controller-ct, scripts/proxmox_controller_ct.py, scripts/test_proxmox_controller_ct.py, .github/workflows/proxmox-controller-ct.yml]
+code_refs: [deploy/panel/ct, scripts/proxmox_controller_ct.py, scripts/ct_release_draft_gate.py, .github/workflows/proxmox-controller-ct.yml]
 sources:
   - title: Artifact runbook
-    resource: ../../packaging/proxmox-controller-ct/README.md
+    resource: ../../deploy/panel/ct/README.md
 ---
 # Shape
 

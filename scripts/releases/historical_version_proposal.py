@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 _ROOT = Path(__file__).resolve().parents[2]
 if not __package__:
     sys.path.insert(0, str(_ROOT))
-from scripts import proxmox_controller_ct
+from deploy.panel.ct import proxmox_controller_ct
 
 ROOT = _ROOT
 PROPOSAL_PATH = "docs/plans/historical-version-replacement.json"
@@ -34,7 +34,8 @@ PLAN_PATH = "docs/plans/historical-version-replacement.md"
 CATALOG_PATH = "docs/release-history.json"
 CONTRACT_PATH = "docs/website-source.json"
 INDEX_PATH = "docs/version-index.json"
-CT_MANIFEST_PATH = "packaging/proxmox-controller-ct/manifest.json"
+CT_MANIFEST_PATH = "deploy/panel/ct/manifest.json"
+LEGACY_CT_MANIFEST_PATH = "packaging/proxmox-controller-ct/manifest.json"
 CHANGELOG_PATH = "CHANGELOG.md"
 CHANGELOG_SOURCE_PATH = "docs/changelog-source.json"
 EXCLUDED = ("1.0.38", "3.0.0-beta.4", "2.0.15", "3.0.0-beta.3")
@@ -85,6 +86,17 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
                     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$")
+
+
+def _ct_manifest_path(root):
+    # --root can point at a pre-move checkout. Ignore leftover bytecode, but
+    # never let an old manifest mask a partial or mixed deployment package.
+    if not (Path(root) / LEGACY_CT_MANIFEST_PATH).is_file():
+        return CT_MANIFEST_PATH
+    current = (Path(root) / CT_MANIFEST_PATH).parent
+    if current.exists() and any(p.name != "__pycache__" for p in current.iterdir()):
+        raise ValueError("mixed controller CT layouts in audited checkout")
+    return LEGACY_CT_MANIFEST_PATH
 
 
 def _read(root, relative):
@@ -374,7 +386,7 @@ def validate(proposal, root=ROOT, tags=None, catalog=None, contract=None,
     contract = contract if contract is not None else json.loads(_read(root, CONTRACT_PATH))
     index = index if index is not None else json.loads(_read(root, INDEX_PATH))
     ct_manifest = (ct_manifest if ct_manifest is not None
-                   else json.loads(_read(root, CT_MANIFEST_PATH)))
+                   else json.loads(_read(root, _ct_manifest_path(root))))
     by_name = _catalog_by_name(catalog)
     stable = _stable(contract)
 
@@ -624,7 +636,8 @@ def ct_source_errors(root, manifest, index):
     controller = manifest.get("controller") or {}
     if manifest.get("approved_pin"):
         version = controller.get("version") or ""
-        pinned_path = f"packaging/proxmox-controller-ct/approved-pins/{version}.json"
+        directory = Path(_ct_manifest_path(root)).parent.as_posix()
+        pinned_path = f"{directory}/approved-pins/{version}.json"
         if (proxmox_controller_ct.PRODUCT_VERSION.fullmatch(version) is None
                 or controller.get("source") != pinned_path or manifest["approved_pin"] != pinned_path):
             return ["CT controller source does not match its versioned approved pin"]
@@ -655,6 +668,8 @@ def _rollback_references(root):
     packaged = any((Path(root) / "scripts/releases").glob("*.py"))
     rollback_references = {}
     for relative in ROLLBACK_REFERENCE_FILES:
+        if relative == CT_MANIFEST_PATH:
+            relative = _ct_manifest_path(root)
         if packaged and relative.startswith("scripts/"):
             relative = "scripts/releases/" + Path(relative).name
         text = _read(root, relative)
@@ -672,7 +687,8 @@ def audit(root=ROOT):
     catalog = json.loads(_read(root, CATALOG_PATH))
     contract = json.loads(_read(root, CONTRACT_PATH))
     index = json.loads(_read(root, INDEX_PATH))
-    ct_manifest = json.loads(_read(root, CT_MANIFEST_PATH))
+    ct_manifest_path = _ct_manifest_path(root)
+    ct_manifest = json.loads(_read(root, ct_manifest_path))
     by_name = _catalog_by_name(catalog)
     stable = _stable(contract)
     tags = {}
@@ -790,8 +806,8 @@ def audit(root=ROOT):
                 "release_notes": notes,
             },
             "proxmox_controller_ct": {
-                "path": CT_MANIFEST_PATH,
-                "sha256": _sha256(root / CT_MANIFEST_PATH),
+                "path": ct_manifest_path,
+                "sha256": _sha256(root / ct_manifest_path),
                 "controller": c,
             },
         },
@@ -896,7 +912,7 @@ def rollback_manifest(root=ROOT):
     index = json.loads(_read(root, INDEX_PATH))
     stable = _stable(contract)
     files = {}
-    for relative in (CONTRACT_PATH, INDEX_PATH, CT_MANIFEST_PATH,
+    for relative in (CONTRACT_PATH, INDEX_PATH, _ct_manifest_path(root),
                      *PUBLIC_TIMELINE_FILES):
         files[relative] = {
             "sha256": _sha256(root / relative),

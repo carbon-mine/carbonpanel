@@ -5,15 +5,28 @@ import copy
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import types
 import unittest
 from pathlib import Path
 
-from scripts import proxmox_controller_ct as ct
+from deploy.panel.ct import proxmox_controller_ct as ct
 
 
 class ProvenanceTests(unittest.TestCase):
+    def test_launcher_resolves_manifest_and_inputs_outside_checkout(self):
+        command = [sys.executable, ct.ROOT / "scripts/proxmox_controller_ct.py", "verify-manifest"]
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=True)
+        manifest = ct.load_manifest()
+        pin = json.loads(result.stdout)["approved_pin"]
+        self.assertEqual(pin, manifest["controller"]["source"])
+        self.assertEqual(ct.ROOT / pin, ct.APPROVED_PINS / (manifest["controller"]["version"] + ".json"))
+        self.assertEqual(ct.ROOT / manifest["runtime"]["packages_file"], ct.PACKAGES)
+        self.assertTrue(ct.PACKAGES.is_file())
+
     def test_manifest_matches_trusted_sources(self):
         m = ct.load_manifest()
         result = ct.verify_manifest_against_repo(m)
