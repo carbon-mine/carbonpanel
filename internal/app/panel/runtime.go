@@ -88,7 +88,7 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	}
 	rt.storageResolver = nodestorage.NewResolver(storageTransport)
 	rt.sender = command.NewSender(store, cfg, dockerClient, rt.clientPool)
-	if err := recoverStagingAndBackups(ctx, boot, rt); err != nil {
+	if err := recoverBackupsAndStaging(ctx, boot, rt); err != nil {
 		return nil, err
 	}
 
