@@ -47,6 +47,6 @@ the declared/staged cap, terminates the session and closes the handle rather
 than returning a retryable error at an advanced offset. A bounded reaper evicts
 expired sessions; `Server.Shutdown -> FileService.BeginShutdown` cancels
 session contexts before waiting on in-flight reads so shutdown unblocks a
-blocked remote frame. After HTTP drain, `JoinJobs` calls `FileService.Stop`
-to release handles and join the reaper. The registry lock is never held across a storage read;
+blocked remote frame. `StopStreams` releases handles before HTTP drain;
+`JoinJobs` then calls `FileService.Stop` to join the reaper. The registry lock is never held across a storage read;
 only the affected session is serialized.

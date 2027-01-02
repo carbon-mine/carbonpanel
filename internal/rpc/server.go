@@ -125,6 +125,7 @@ type Server struct {
 // still needs a manager for configuration changes. Freeze and deep sleep
 // report Unavailable until their optional managers are attached.
 func NewServer(
+	ctx context.Context,
 	store *storage.Store,
 	dockerCli *docker.Client,
 	sender *command.Sender,
@@ -196,7 +197,10 @@ func NewServer(
 
 	// OIDC discovery is optional. Disable its routes on failure without
 	// relaxing the configured authentication policy.
-	oidcHandler, err := auth.NewOIDCHandler(authManager, store, &cfg.Auth.OIDC, log)
+	oidcHandler, err := auth.NewOIDCHandlerContext(ctx, authManager, store, &cfg.Auth.OIDC, log)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		log.Warn("Failed to initialize OIDC handler: %v", err)
 		oidcHandler, _ = auth.NewOIDCHandler(authManager, store, &config.OIDCConfig{}, log)
@@ -648,12 +652,21 @@ func (s *Server) Shutdown() {
 		s.startup.stop()
 		if s.fileService != nil {
 			s.fileService.BeginShutdown()
+			s.fileService.StopStreams()
 		}
 		if s.wsHub != nil {
 			s.wsHub.Stop()
 			s.wsLoop.Wait()
 		}
 	})
+}
+
+// CancelFileJobs interrupts service-owned I/O only after HTTP grace expires.
+// The transport must still wait for handlers and call JoinJobs.
+func (s *Server) CancelFileJobs() {
+	if s.fileService != nil {
+		s.fileService.CancelJobs()
+	}
 }
 
 // JoinJobs is called after both HTTP listeners drain. No more handlers can

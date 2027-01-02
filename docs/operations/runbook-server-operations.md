@@ -40,7 +40,14 @@ Do not run a second recovery process or clear the journal to bypass the check.
 An interrupted restore may require review even if the panel starts. Check the
 server's operation and backup history before retrying. If a world binding
 cannot be confirmed, preserve both the live and retained files and verify
-the owning node before deciding which copy to use.
+the owning node before deciding which copy to use. Start admission refuses
+invalid endpoint generations. Do not start a container manually to recreate
+a missing world.
+
+If a backup was interrupted while the game was running, verify that saves
+are enabled. The panel needs a verified container inventory before it can
+resume saves safely. An inventory failure may leave saving disabled even
+if the JVM is still running.
 
 ## Stop the panel
 

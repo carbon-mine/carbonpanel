@@ -186,9 +186,8 @@ type Scheduler struct {
 	// the manual review-and-apply RPC uses, so a schedule cannot fork policy.
 	modUpdatePlanner ModUpdatePlanner
 
-	// recoverPublications is the staged-publication recovery entry point used by
-	// the bounded retry. The counters are driven only by Start and the single
-	// runLoop goroutine.
+	// Startup and bounded retries share the same publication recovery pass.
+	// Only StartContext and the single runLoop goroutine drive the counters.
 	recoverPublications        publicationRecoveryFunc
 	publicationRecoveryRetries int
 	publicationRecoveryNext    time.Time
@@ -390,8 +389,14 @@ func (s *Scheduler) retryStagedPublications(ctx context.Context, now time.Time) 
 	}
 }
 
-// Start begins the scheduler loop
+// Start begins the scheduler loop using a background context for recovery.
 func (s *Scheduler) Start() error {
+	return s.StartContext(context.Background())
+}
+
+// StartContext uses ctx for synchronous recovery only. After a successful
+// start, Stop joins the loop and its workers even if ctx is cancelled.
+func (s *Scheduler) StartContext(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -401,12 +406,15 @@ func (s *Scheduler) Start() error {
 	if s.shuttingDown() {
 		return fmt.Errorf("scheduler is shutting down")
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
-	// Recover orphaned executions left in running state by a prior abnormal process exit.
+	// Clear orphaned executions before dispatch. Unlike a locked staged
+	// publication, a running task row has no recovery retry in the loop.
 	if s.store != nil {
-		ctx := context.Background()
 		if count, err := s.store.FailOrphanedTaskExecutions(ctx, "interrupted by panel restart; run the task again after the server is idle"); err != nil {
-			s.log.Error("Failed to recover orphaned task executions: %v", err)
+			return fmt.Errorf("recover orphaned task executions: %w", err)
 		} else if count > 0 {
 			s.log.Warn("Recovered %d orphaned task execution(s) from prior session", count)
 		}
@@ -415,7 +423,10 @@ func (s *Scheduler) Start() error {
 		// Observe the canonical container identity before the first sweep can
 		// complete the batch or compensate it for a safe retry.
 		if s.docker != nil || s.clientPool != nil {
-			summary, err := staging.RecoverInterruptedPublications(ctx, s.store, newNodePublicationObserver(s.store, s.clientPool, s.docker), s.log, s.storageResolver)
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			summary, err := s.recoverStagedPublications(ctx, newNodePublicationObserver(s.store, s.clientPool, s.docker))
 			if err != nil {
 				s.log.Error("Failed to recover interrupted staged publications: %v", err)
 			} else if summary.Scanned > 0 {
@@ -426,6 +437,9 @@ func (s *Scheduler) Start() error {
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.running = true
 
 	s.wg.Add(1)

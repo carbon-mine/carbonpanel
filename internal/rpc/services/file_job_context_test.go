@@ -48,6 +48,79 @@ func TestFileServiceStopWaitsForWriteRelease(t *testing.T) {
 	})
 }
 
+func TestFileServiceCancelJobsDoesNotWaitForWrites(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := NewFileService(nil, nil, nil, nil, nil)
+		defer svc.Stop()
+		release, err := svc.beginServerDataWrite(uuid.NewString())
+		require.NoError(t, err)
+		defer release()
+		svc.BeginShutdown()
+		returned := false
+		go func() {
+			svc.CancelJobs()
+			svc.CancelJobs()
+			returned = true
+		}()
+		synctest.Wait()
+		require.True(t, returned, "CancelJobs waited for the admitted write")
+		require.ErrorIs(t, svc.jobCtx.Err(), context.Canceled)
+	})
+}
+
+func TestFileServiceCancelJobsInterruptsSynchronousOpen(t *testing.T) {
+	t.Setenv("DISCO_ALLOW_LOOPBACK_TEST", "1")
+	for _, tc := range []struct {
+		name string
+		call func(context.Context, *FileService, string) error
+	}{
+		{"UpdateFile", func(ctx context.Context, svc *FileService, id string) error {
+			_, err := svc.UpdateFile(ctx, connect.NewRequest(&v1.UpdateFileRequest{ServerId: id, Path: "server.properties", Content: []byte("replacement")}))
+			return err
+		}},
+		{"ExtractArchive", func(ctx context.Context, svc *FileService, id string) error {
+			_, err := svc.ExtractArchive(ctx, connect.NewRequest(&v1.ExtractArchiveRequest{ServerId: id, Path: "archive.zip"}))
+			return err
+		}},
+		{"DownloadRemoteArchive", func(ctx context.Context, svc *FileService, id string) error {
+			_, err := svc.DownloadRemoteArchive(ctx, connect.NewRequest(&v1.DownloadRemoteArchiveRequest{ServerId: id, Url: "http://127.0.0.1:1/archive.zip"}))
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, server, svc, _, _, phantomRoot, cleanup := transportOnlyFixture(t)
+			defer cleanup()
+			started := make(chan struct{})
+			svc.SetStorageResolver(nodestorage.NewResolver(&cancelledFileTransport{started: started}))
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			done := make(chan error, 1)
+			go func() { done <- tc.call(ctx, svc, server.ID) }()
+			select {
+			case <-started:
+			case err := <-done:
+				t.Fatalf("RPC returned before transport open: %v", err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("transport open did not start")
+			}
+			svc.BeginShutdown()
+			require.NoError(t, svc.jobCtx.Err(), "graceful drain canceled the open")
+			svc.CancelJobs()
+			select {
+			case err := <-done:
+				require.ErrorIs(t, err, context.Canceled)
+				require.Equal(t, connect.CodeCanceled, connect.CodeOf(err))
+			case <-time.After(5 * time.Second):
+				t.Fatal("RPC did not return before Stop")
+			}
+			fence, err := module.TryBeginServerModuleArchive(server.ID)
+			require.NoError(t, err, "canceled RPC left the write lease held")
+			fence.Release()
+			assertNoControllerLocalTree(t, phantomRoot, server.DataPath)
+		})
+	}
+}
+
 // Pause a real staged write before the first byte. The previous version of
 // the file must survive shutdown, and a client disconnect must not abort it.
 type pausedArchiveWrite struct {

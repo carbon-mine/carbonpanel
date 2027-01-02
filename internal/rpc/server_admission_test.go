@@ -56,7 +56,7 @@ func newRPCServerFixture(t *testing.T, store *db.Store, daemon http.Handler, adm
 	resolver := nodestorage.NewResolver(nil)
 	sched := scheduler.NewScheduler(store, cli, sender, cfg, collector, log, scheduler.Config{Admission: admission, StorageResolver: resolver})
 	modules := module.NewManagerWithPool(store, cli, pool, sender, cfg, router, log)
-	s, err := NewServer(store, cli, sender, cfg, router, sched, collector, modules, bus, log, pool, docker.NewPlacementEngine(store), resolver, admission)
+	s, err := NewServer(t.Context(), store, cli, sender, cfg, router, sched, collector, modules, bus, log, pool, docker.NewPlacementEngine(store), resolver, admission)
 	if s != nil {
 		t.Cleanup(s.Close)
 	}

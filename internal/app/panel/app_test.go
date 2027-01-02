@@ -232,9 +232,9 @@ func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, seco
 func TestStartupInstallsModUpdatePlannerBeforeEventProducers(t *testing.T) {
 	positions := assemblyCallPositions(t)
 	requireCallBefore(t, positions, "rpc.NewServer", "rpcServer.Start")
-	requireCallBefore(t, positions, "rpcServer.Start", "taskScheduler.Start")
-	requireCallBefore(t, positions, "taskScheduler.Start", "subscribe-task-scheduler")
-	requireCallBefore(t, positions, "taskScheduler.Start", "metricsCollector.Start")
+	requireCallBefore(t, positions, "rpcServer.Start", "taskScheduler.StartContext")
+	requireCallBefore(t, positions, "taskScheduler.StartContext", "subscribe-task-scheduler")
+	requireCallBefore(t, positions, "taskScheduler.StartContext", "metricsCollector.Start")
 	requireCallBefore(t, positions, "rpc.NewServer", "subscribe-task-scheduler")
 	requireCallBefore(t, positions, "rpc.NewServer", "metricsCollector.Start")
 }

@@ -198,6 +198,11 @@ func oidcInsecureSkipVerify(requested bool) bool {
 }
 
 func NewOIDCHandler(manager *Manager, store *db.Store, cfg *config.OIDCConfig, log *logger.Logger) (*OIDCHandler, error) {
+	return NewOIDCHandlerContext(context.Background(), manager, store, cfg, log)
+}
+
+// NewOIDCHandlerContext bounds discovery without limiting later sign-ins.
+func NewOIDCHandlerContext(parent context.Context, manager *Manager, store *db.Store, cfg *config.OIDCConfig, log *logger.Logger) (*OIDCHandler, error) {
 	h := &OIDCHandler{manager: manager, store: store, config: cfg, log: log}
 	h.ensureStores()
 	if !cfg.Enabled {
@@ -216,7 +221,8 @@ func NewOIDCHandler(manager *Manager, store *db.Store, cfg *config.OIDCConfig, l
 		log.Warn("OIDC skip_tls_verify is set but ignored; set CARBON_ALLOW_INSECURE_OIDC_TLS=1 to honor it")
 	}
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	defer cancel()
 	if httpClient != nil {
 		ctx = oidc.ClientContext(ctx, httpClient)
 	}

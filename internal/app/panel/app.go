@@ -54,11 +54,15 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		return err
 	}
 
+	// Hooks and delayed init are process work, not workloads. Fence them
+	// even when startup fails before the serving loop takes ownership.
+	closeModuleWorkers := sync.OnceFunc(rt.moduleManager.CloseWorkers)
+	life.deferClose(closeModuleWorkers)
 	cfg, log := boot.cfg, boot.log
 	taskScheduler, metricsCollector, eventBus := rt.taskScheduler, rt.metricsCollector, rt.eventBus
 	// NewServer installs the shared mod-update planner before the scheduler
 	// can see a persisted policy, a lifecycle event or a metrics sample.
-	rpcServer, err := rpc.NewServer(boot.store, boot.dockerClient, rt.sender, cfg, rt.proxyManager,
+	rpcServer, err := rpc.NewServer(startupCtx, boot.store, boot.dockerClient, rt.sender, cfg, rt.proxyManager,
 		taskScheduler, metricsCollector, rt.moduleManager, eventBus, log, rt.clientPool,
 		rt.placementEngine, rt.storageResolver, admission)
 	if err != nil {
@@ -88,7 +92,6 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		return fmt.Errorf("start RPC services: %w", err)
 	}
 
-	finishStartup()
 	if err := startupCtx.Err(); err != nil {
 		return err
 	}
@@ -107,8 +110,12 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	// drain admitted handlers and join producers before the last server scan.
 	var workers lifecycle
 	life.deferClose(workers.close)
-	startRuntime(ctx, &workers, boot, rt)
-	if err := taskScheduler.Start(); err != nil {
+	startRuntime(startupCtx, &workers, boot, rt)
+	workers.deferClose(closeModuleWorkers)
+	if err := startupCtx.Err(); err != nil {
+		return err
+	}
+	if err := taskScheduler.StartContext(startupCtx); err != nil {
 		return fmt.Errorf("start task scheduler: %w", err)
 	}
 	workers.deferClose(func() {
@@ -116,6 +123,9 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 			log.Error("Failed to stop task scheduler: %v", err)
 		}
 	})
+	if err := startupCtx.Err(); err != nil {
+		return err
+	}
 	eventBus.Subscribe(taskScheduler.HandleServerEvent)
 	if err := metricsCollector.Start(); err != nil {
 		return fmt.Errorf("start metrics collector: %w", err)
@@ -125,7 +135,7 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	// Stop producers and join reconciliation before deliberate container
 	// stops. An early return uses the same teardown without stopping worlds.
 	var producers lifecycle
-	producerCtx, cancelProducers := context.WithCancel(ctx)
+	producerCtx, cancelProducers := context.WithCancel(startupCtx)
 	beginShutdown := sync.OnceFunc(func() {
 		taskScheduler.BeginShutdown()
 		rt.stopReview()
@@ -135,12 +145,17 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		if rt.stopRouteSync != nil {
 			rt.stopRouteSync()
 		}
+		closeModuleWorkers()
 		producers.close()
 	})
 	life.deferClose(beginShutdown)
 	startReconciliation(producerCtx, &producers, boot, rt, engine)
 	startSessionCleanup(producerCtx, &producers, boot)
 	startBootServers(producerCtx, &producers, boot, rt, rpcServer)
+	finishStartup()
+	if err := startupCtx.Err(); err != nil {
+		return err
+	}
 	return listeners.serve(ctx, log, boot.store, rt.clientPool, func(requested bool) {
 		orderly = requested
 		beginShutdown()

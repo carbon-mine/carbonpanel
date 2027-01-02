@@ -158,7 +158,7 @@ type FileService struct {
 	stopOnce    sync.Once
 
 	// Stream reads are interrupted before HTTP drain. Mapped writes and
-	// detached archive jobs keep their service context until Stop.
+	// detached archive jobs keep their context until grace expires or Stop.
 	streamCtx    context.Context
 	streamCancel context.CancelFunc
 	jobCtx       context.Context
@@ -240,12 +240,19 @@ func (s *FileService) BeginShutdown() {
 	s.streamCancel()
 }
 
+// CancelJobs interrupts service-owned I/O without waiting for writes to finish.
+// After BeginShutdown, call it if HTTP grace expires: handlers may still be
+// opening storage with the job context. Stop must still run after drain.
+func (s *FileService) CancelJobs() {
+	s.jobCancel()
+}
+
 // Stop cancels remaining service work after HTTP drain and joins both cleanup
 // loops and all admitted writes, including jobs that outlived their RPCs.
 func (s *FileService) Stop() {
 	s.stopOnce.Do(func() {
 		s.BeginShutdown()
-		s.jobCancel()
+		s.CancelJobs()
 		s.StopStreams()
 		if s.cleanupDone != nil {
 			<-s.cleanupDone

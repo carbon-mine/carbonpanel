@@ -2994,7 +2994,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 	// refuses the delete before any of those are touched. A server whose
 	// container is already gone still takes the lock, so its world cannot be
 	// removed while another job owns it.
-	if err := s.runJournaledMutation(ctx, server, "delete", requestID, func() error {
+	if _, err := operation.RunJournaledOutcome(ctx, s.store, s.log, server, "delete", requestID, "", func(ctx context.Context) (bool, error) {
 		// Startup resumes these records, so only the admitted operation can
 		// create or update one. Persist its choice before touching any resource.
 		disposition, err := s.store.BeginServerDisposition(ctx, &storage.ServerDisposition{
@@ -3003,7 +3003,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			Mode: mode,
 		})
 		if err != nil {
-			return connect.NewError(connect.CodeInternal, fmt.Errorf("failed to record deletion disposition: %w", err))
+			return false, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to record deletion disposition: %w", err))
 		}
 		// Once the world outcome is recorded, a retry can make the row keep
 		// more and never less. The row delete, the port lease, the snapshots
@@ -3018,7 +3018,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 				var cliErr error
 				dockerCli, cliErr = s.getDockerClientStrict(server.NodeID)
 				if cliErr != nil {
-					return connect.NewError(connect.CodeUnavailable, fmt.Errorf("docker node %q unavailable during deletion: %w", server.NodeID, cliErr))
+					return false, connect.NewError(connect.CodeUnavailable, fmt.Errorf("docker node %q unavailable during deletion: %w", server.NodeID, cliErr))
 				}
 			}
 
@@ -3031,7 +3031,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			if s.moduleManager != nil && !detach {
 				modules, listErr := s.store.ListServerModules(ctx, server.ID)
 				if listErr != nil {
-					return fmt.Errorf("failed to list server modules before deletion: %w", listErr)
+					return false, fmt.Errorf("failed to list server modules before deletion: %w", listErr)
 				}
 				for _, mod := range modules {
 					var childErr error
@@ -3042,7 +3042,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 					}
 					if childErr != nil {
 						s.log.Error("Failed to settle module %s during deletion: %v", mod.ID, childErr)
-						return fmt.Errorf("failed to settle module %s: %w", mod.ID, childErr)
+						return false, fmt.Errorf("failed to settle module %s: %w", mod.ID, childErr)
 					}
 				}
 			}
@@ -3054,7 +3054,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 					s.log.Warn("Failed to stop container %s during deletion; removal will still be attempted: %v", server.ContainerID, stopErr)
 				}
 				if rmErr := dockerCli.RemoveContainer(ctx, server.ContainerID); rmErr != nil && !errdefs.IsNotFound(rmErr) {
-					return fmt.Errorf("failed to remove server container %s: %w", server.ContainerID, rmErr)
+					return false, fmt.Errorf("failed to remove server container %s: %w", server.ContainerID, rmErr)
 				}
 			}
 
@@ -3066,7 +3066,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			if s.proxy != nil && !detach {
 				if server.ProxyHostname != "" {
 					if routeErr := s.proxy.RemoveServerRoute(server.ID); routeErr != nil {
-						return fmt.Errorf("failed to remove server proxy route: %w", routeErr)
+						return false, fmt.Errorf("failed to remove server proxy route: %w", routeErr)
 					}
 				} else {
 					s.proxy.StopDirectKnock(server.ID)
@@ -3076,6 +3076,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			// Remove the data directory before the row. A failure leaves the server
 			// addressable so the same delete can be retried. keep_data and detach
 			// leave the world directory in place and still remove the panel record.
+			recordCtx := ctx
 			if !keepData {
 				// A world that is not there to remove, for example on a volume
 				// that is not mounted, is not recorded as removed.
@@ -3087,11 +3088,19 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 					if nodestorage.IsUnavailable(rmErr) {
 						code = connect.CodeUnavailable
 					}
-					return connect.NewError(code, fmt.Errorf("failed to delete server data: %w", rmErr))
+					return false, connect.NewError(code, fmt.Errorf("failed to delete server data: %w", rmErr))
 				}
+				// A cancelled caller cannot undo a successful removal. Detach only
+				// the outcome write, not the row delete or the rest of recovery.
+				var cancel context.CancelFunc
+				recordCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), detachedWriteBudget)
+				defer cancel()
 			}
-			if phaseErr := s.store.RecordServerDispositionData(ctx, disposition.ID, disposition.WorldRemoved); phaseErr != nil {
-				return fmt.Errorf("failed to record data disposition: %w", phaseErr)
+			if phaseErr := s.store.RecordServerDispositionData(recordCtx, disposition.ID, disposition.WorldRemoved); phaseErr != nil {
+				// A pending full delete would remove whatever is at the path on
+				// restart. Keep its durable executing lock for operator review,
+				// even if the journal's uncertainty note cannot be written.
+				return !keepData, fmt.Errorf("failed to record data disposition: %w", phaseErr)
 			}
 		}
 
@@ -3103,7 +3112,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 		}
 		if delErr := deleteRecord(ctx, req.Msg.Id); delErr != nil {
 			s.log.Error("Failed to delete server: %v", delErr)
-			return fmt.Errorf("failed to delete server")
+			return false, fmt.Errorf("failed to delete server")
 		}
 		// The snapshots go only after the row, and only when the row records
 		// that a full delete removed the world and nothing is at the world's
@@ -3126,7 +3135,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			}
 			cancel()
 		}
-		return s.store.SetServerDispositionPhase(ctx, disposition.ID, storage.DispositionSettled)
+		return false, s.store.SetServerDispositionPhase(ctx, disposition.ID, storage.DispositionSettled)
 	}); err != nil {
 		if errors.Is(err, storage.ErrActiveOperation) || errors.Is(err, operation.ErrInProgress) {
 			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("delete refused while another operation owns the server: %w", err))

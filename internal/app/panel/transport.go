@@ -43,9 +43,10 @@ type boundServer struct {
 	server   *http.Server
 	listener net.Listener
 
-	mu       sync.Mutex
-	stopping bool
-	handlers sync.WaitGroup
+	mu            sync.Mutex
+	stopping      bool
+	handlers      sync.WaitGroup
+	interruptJobs func()
 }
 
 func bindServer(ctx context.Context, life *lifecycle, server *http.Server) (*boundServer, error) {
@@ -161,6 +162,7 @@ func (t *transport) prepare(rpcServer *rpc.Server) error {
 		t.node.listener = tls.NewListener(t.node.listener, tlsConfig)
 	}
 	t.panel.server.Handler = rpcServer.Handler()
+	t.panel.interruptJobs = rpcServer.CancelFileJobs
 	return nil
 }
 
@@ -199,6 +201,17 @@ func (b *boundServer) stopAdmission() {
 }
 
 func (b *boundServer) drain(ctx context.Context) error {
+	// Forced connection closure cannot interrupt a handler waiting on
+	// service-owned I/O. Cancel that work only after its grace period.
+	if b.interruptJobs != nil {
+		done := make(chan struct{})
+		stop := context.AfterFunc(ctx, func() { defer close(done); b.interruptJobs() })
+		defer func() {
+			if !stop() {
+				<-done
+			}
+		}()
+	}
 	// Close interrupts connections, not handlers doing local work. Their
 	// dependencies must outlive them even when graceful shutdown times out.
 	defer b.handlers.Wait()

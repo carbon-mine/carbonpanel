@@ -6,6 +6,7 @@
 package scheduler
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,10 +15,134 @@ import (
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/events"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func newSchedulerWithOrphan(t *testing.T) (*Scheduler, *storage.Store) {
+	t.Helper()
+	s, store := newTriggerTestScheduler(t)
+	pool := docker.NewClientPool(store, nil, s.log)
+	t.Cleanup(func() { _ = pool.Close() })
+	s.SetClientPool(pool)
+	require.NoError(t, store.CreateTaskExecution(t.Context(), &storage.TaskExecution{
+		ID: "orphan", TaskID: "task", ServerID: "srv",
+		Status: storage.ExecutionStatusRunning, StartedAt: time.Now(),
+	}))
+	return s, store
+}
+
+func TestSchedulerStartContextCancelsRecoveryBeforeDispatch(t *testing.T) {
+	for _, phase := range []string{"before", "orphan", "after orphan", "publication"} {
+		t.Run(phase, func(t *testing.T) {
+			s, store := newSchedulerWithOrphan(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var orphanAttempted, scanned bool
+			require.NoError(t, store.DB().Callback().Update().Before("*").Register("test:cancel-orphan", func(tx *gorm.DB) {
+				if tx.Statement.Table == "task_executions" {
+					orphanAttempted = true
+					if phase == "orphan" {
+						cancel()
+					}
+				}
+			}))
+			if phase == "after orphan" {
+				require.NoError(t, store.DB().Callback().Update().After("*").Register("test:cancel-after-commit", func(tx *gorm.DB) {
+					if tx.Statement.Table == "task_executions" {
+						cancel()
+					}
+				}))
+			}
+			// Even a successful last query can race the startup interrupt.
+			require.NoError(t, store.DB().Callback().Query().After("gorm:query").Register("test:cancel-publication", func(tx *gorm.DB) {
+				if tx.Statement.Table == "server_operations" {
+					scanned = true
+					cancel()
+					if tx.Statement.Context.Err() == nil {
+						t.Error("publication recovery ignored startup cancellation")
+					}
+				}
+			}))
+			if phase == "before" {
+				cancel()
+			}
+			err := s.StartContext(ctx)
+			running := s.IsRunning()
+			require.NoError(t, s.Stop())
+			require.NoError(t, s.Stop())
+			require.ErrorIs(t, err, context.Canceled)
+			require.False(t, running)
+			require.True(t, s.lastCheck.IsZero())
+			require.Equal(t, phase != "before", orphanAttempted)
+			require.Equal(t, phase == "publication", scanned)
+			got, err := store.GetTaskExecution(t.Context(), "orphan")
+			require.NoError(t, err)
+			if phase == "after orphan" || phase == "publication" {
+				require.Equal(t, storage.ExecutionStatusFailed, got.Status)
+			} else {
+				require.Equal(t, storage.ExecutionStatusRunning, got.Status)
+			}
+		})
+	}
+}
+
+func TestSchedulerStartContextRequiresOrphanRecoveryButRetriesLockedPublications(t *testing.T) {
+	ctx := t.Context()
+	s, store := newSchedulerWithOrphan(t)
+	op, _, err := store.BeginServerOperation(ctx, "srv", "", "original", "key", "apply-batch", "digest")
+	require.NoError(t, err)
+	require.NoError(t, store.DB().Exec(`CREATE TRIGGER refuse_orphans BEFORE UPDATE ON task_executions
+		BEGIN SELECT RAISE(ABORT, 'task_executions update refused'); END`).Error)
+	defer func() { _ = s.Stop() }()
+	require.ErrorContains(t, s.StartContext(ctx), "task_executions update refused")
+	require.NoError(t, ctx.Err())
+	require.False(t, s.IsRunning())
+	require.Zero(t, s.publicationRecoveryRetries)
+
+	// After the table is available again, an unresolved publication still
+	// holds its own journal lock and can be retried by the scheduler.
+	require.NoError(t, store.DB().Exec("DROP TRIGGER refuse_orphans").Error)
+	require.NoError(t, s.Start())
+	require.NoError(t, s.Stop())
+	got, err := store.GetTaskExecution(ctx, "orphan")
+	require.NoError(t, err)
+	require.Equal(t, storage.ExecutionStatusFailed, got.Status)
+	require.Equal(t, publicationRecoveryMaxRetries, s.publicationRecoveryRetries)
+	active, err := store.ListActiveServerOperations(ctx)
+	require.NoError(t, err)
+	require.Len(t, active, 1)
+	require.Equal(t, op.ID, active[0].ID)
+}
+
+func TestSchedulerStartContextDoesNotOwnAdmittedWork(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, store := newTriggerTestScheduler(t)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		server := &storage.Server{ID: "srv", Name: "srv", Status: storage.StatusRunning, ContainerID: "container"}
+		require.NoError(t, store.CreateServer(t.Context(), server))
+		task := mkTask(server.ID, "due", storage.TaskTypeCommand)
+		past := time.Now().Add(-time.Minute)
+		task.NextRun, task.Config = &past, `{"command":"say hi"}`
+		require.NoError(t, store.CreateScheduledTask(t.Context(), task))
+		s.sender = &leavingSender{leave: cancel}
+		require.NoError(t, s.StartContext(ctx))
+		defer func() { _ = s.Stop() }()
+		synctest.Wait()
+		require.ErrorIs(t, ctx.Err(), context.Canceled)
+		runs, err := store.ListTaskExecutions(t.Context(), task.ID, 10)
+		require.NoError(t, err)
+		require.Len(t, runs, 1)
+		require.Equal(t, storage.ExecutionStatusCompleted, runs[0].Status)
+		first := s.lastCheck
+		time.Sleep(s.checkInterval)
+		synctest.Wait()
+		require.True(t, s.lastCheck.After(first), "loop stopped with startup context")
+	})
+}
 
 func TestSchedulerBeginShutdownFencesDueStart(t *testing.T) {
 	for _, phase := range []string{"normal", "selected", "claimed"} {
