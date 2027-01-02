@@ -40,6 +40,9 @@ on:
       - 'scripts/docker-cd.sh'
       - 'deploy/panel/docker-cd.sh'
       - 'cmd/carbon-panel/healthcheck.go'
+      - 'deploy/panel/compose/rehearse_panel_image.py'
+      - 'deploy/panel/compose/snapshot-panel-db.sh'
+      - 'deploy/panel/compose/compose-upgrade-rollback.sh'
       # Not in the push list: cd.yml builds the main tip once CI passes.
       - 'scripts/web-build.sh'
       - 'cmd/geyser/**'
@@ -259,9 +262,15 @@ jobs:
       - name: Checkout Repository (Blacksmith)
         if: startsWith(runner.name, 'blacksmith-')
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Checkout Repository
         if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Setup Blacksmith Builder
         if: startsWith(runner.name, 'blacksmith-')
         uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
@@ -272,3 +281,7 @@ jobs:
         run: docker buildx build --load --tag carbon-panel:smoke --platform linux/amd64 --file deploy/panel/Dockerfile.carbon-panel .
       - name: Start the panel and release images with the native probe
         run: bash scripts/panel-image-smoke.sh carbon-panel:smoke
+      - name: Recreate the panel on seeded PR-base storage
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        timeout-minutes: 30
+        run: python3 -m deploy.panel.compose.rehearse_panel_image
