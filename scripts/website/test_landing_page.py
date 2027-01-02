@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import unittest
 
 from scripts.releases import release
+from scripts.website import check_website_headers
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website/src/pages"
@@ -207,7 +208,8 @@ class LandingPageTests(unittest.TestCase):
 
     def test_homepage_resource_policy_matches_the_edge_policy(self):
         page = HOMEPAGE.read_text(encoding="utf-8")
-        rule_file = ROOT / "packaging/website/cloudflare-response-rules.json"
+        rule_file = ROOT / "deploy/website/cloudflare-response-rules.json"
+        self.assertEqual(check_website_headers.POLICY, rule_file)
         rules = json.loads(rule_file.read_text(encoding="utf-8"))["rules"]
         edge_policy = rules[1]["action_parameters"]["headers"]["content-security-policy"]["value"]
         meta = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', page)
@@ -216,7 +218,7 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn('http.host eq "carbonpanel.dev"', rules[0]["expression"])
 
     def test_docs_csp_pilot_is_disabled_report_only_and_path_scoped(self):
-        pilot = ROOT / "packaging/website/cloudflare-docs-csp-report-only.json"
+        pilot = ROOT / "deploy/website/cloudflare-docs-csp-report-only.json"
         phase = json.loads(pilot.read_text(encoding="utf-8"))
         self.assertEqual(phase["phase"], "http_response_headers_transform")
         (rule,) = phase["rules"]

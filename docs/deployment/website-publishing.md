@@ -449,7 +449,7 @@ See ADR 0052 and [release operations](../releases/README.md).
 ## Public website response policy
 
 GitHub Pages serves the website behind Cloudflare. Apply the two rules in
-[the response policy](../../packaging/website/cloudflare-response-rules.json)
+[the response policy](../../deploy/website/cloudflare-response-rules.json)
 to the zone's response header transform phase. Use a scoped credential with
 Zone Transform Rules write access. Add or update the rules by their references
 and retain the existing rules in the phase. The expressions cover
@@ -460,7 +460,7 @@ The baseline starts HSTS at one day on this host. The homepage also embeds
 a resource CSP in its HTML and uses same-origin scripts, fonts and images.
 The HTTP policy adds the framing directive because browsers ignore
 `frame-ancestors` in a meta policy. Docs pages have their own generated
-scripts. The disabled [docs CSP pilot](../../packaging/website/cloudflare-docs-csp-report-only.json)
+scripts. The disabled [docs CSP pilot](../../deploy/website/cloudflare-docs-csp-report-only.json)
 is a separate response transform for eight exact Stable and Nightly HTML
 routes. It stages `Content-Security-Policy-Report-Only`. It allows same-origin
 scripts, hashes the approved inline script blocks and permits WebAssembly
@@ -513,7 +513,7 @@ homepage navigation and footer link to the roadmap. The public page
 uses the dashboard snapshot for an epic status pie, monthly completions, and
 status groups. The Jira dashboard stays private.
 
-The [roadmap Worker](../../packaging/website/roadmap-worker/) runs on
+The [roadmap Worker](../../deploy/website/roadmap-worker/) runs on
 `*/15 * * * *` and answers only GET and HEAD at the two fixed API routes. Next Stable uses
 `/api/roadmap/next-stable`. Public requests read the stored snapshot. The
 scheduled task queries Jira Cloud v3 enhanced search with only the status field
@@ -531,12 +531,13 @@ responses out of logs, storage, and every preview or production Pages artifact.
 ### Preview and production setup
 
 - Use a dedicated D1 database for each environment. Copy
-  `packaging/website/roadmap-worker/wrangler.example.json` to an untracked
-  config and replace the placeholder database ID. Keep it next to
-  `worker.mjs` or resolve its entry point and migration directory relative
-  to the config. Apply the migration with
+  `deploy/website/roadmap-worker/wrangler.example.json` to an untracked
+  config and replace the placeholder database ID. If you already have a
+  config, keep it and its database binding. Place the config next to
+  `worker.mjs` or resolve its entry point, migration directory and asset
+  directory relative to the config. Apply the migrations with
   `wrangler d1 migrations apply ROADMAP_DB --remote --config <config>`.
-  Run `node --test packaging/website/roadmap-worker/worker.test.mjs`.
+  Run `node --test deploy/website/roadmap-worker/worker.test.mjs`.
 - Scope an expiring Atlassian token to the endpoint read permissions in
   [enhanced search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/#api-rest-api-3-search-jql-get)
   and [version issue counts](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-project-versions/#api-rest-api-3-version-id-relatedissuecounts-get).
@@ -589,7 +590,7 @@ as not started, in progress, or done in the past 30 days. The monthly chart
 uses all project epics and aggregates their Jira resolution dates by UTC month.
 
 To add an epic, review user-facing copy in
-`packaging/website/roadmap-worker/epics.json`. Set `ROADMAP_EPIC_MAP` on the
+`deploy/website/roadmap-worker/epics.json`. Set `ROADMAP_EPIC_MAP` on the
 private writer as a secret JSON object mapping Jira numeric issue IDs to those
 catalog slugs. Remove mappings for epics deleted from Jira or moved to another
 scope. New Jira epics contribute to the completion chart automatically.
