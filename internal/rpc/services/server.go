@@ -74,6 +74,7 @@ func (s *ServerService) SetStorageResolver(resolver *nodestorage.Resolver) {
 
 // ServerService implements the Server service
 type ServerService struct {
+	jobs             sync.WaitGroup
 	store            *storage.Store
 	docker           *docker.Client
 	storageResolver  *nodestorage.Resolver
@@ -126,6 +127,14 @@ type ServerService struct {
 	// destination.
 	archiveSubmissionMu keyedMutex
 }
+
+// WaitForJobs joins admitted container creations after RPC handlers drain.
+func (s *ServerService) WaitForJobs() {
+	s.jobs.Wait()
+}
+
+// Container provisioning can include a cold image pull for a server or module.
+const containerProvisionTimeout = 15 * time.Minute
 
 // beginServerLifecycleTransition claims the lifecycle transition for a server
 // id coming straight from a request. A missing id is an invalid argument, not a
@@ -2076,19 +2085,38 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[v
 		}
 	}
 
+	s.startContainerCreation(server, serverConfig, msg.StartImmediately, transition, requestID)
+	transitionHeld = false // ownership transferred to the asynchronous task
+
+	peerIP := req.Peer().Addr
+	s.auditServerLifecycle(ctx, peerIP, activity.EventServerCreate, server.ID, requestID)
+	if docker.IsPrivilegedDockerOverride(msg.DockerOverrides) {
+		s.auditPrivilegedOverrides(ctx, peerIP, server.ID, msg.DockerOverrides)
+	}
+
+	// Return immediately with the server in its recorded provisioning state:
+	// creating when a start was requested, otherwise the safe stopped state.
+	return connect.NewResponse(&v1.CreateServerResponse{
+		Server: s.toProtoServer(ctx, server),
+	}), nil
+}
+
+func (s *ServerService) startContainerCreation(source *storage.Server, serverConfig *storage.ServerConfig,
+	startImmediately bool, transition *docker.Transition, requestID string,
+) {
 	// The create task can outlive this RPC. Give it a private snapshot and use
 	// targeted writes for its lifecycle fields so a later UpdateServer cannot
 	// be overwritten by a stale full-row Save from this goroutine.
-	createServer := *server
-	startImmediately := msg.StartImmediately
-	go func(server *storage.Server, startImmediately bool, transition *docker.Transition) {
+	snapshot := *source
+	s.jobs.Go(func() {
 		defer transition.Release()
-		bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		server := &snapshot
+		bgCtx, cancel := context.WithTimeout(context.Background(), containerProvisionTimeout)
 		defer cancel()
 		s.log.Info("Starting async Docker container creation for server %s", server.ID)
 
 		s.prepareServerConfig(bgCtx, server, serverConfig)
-		dockerCli, err := s.getDockerClientStrict(server.NodeID)
+		dockerCli, err := docker.NewLocator(s.pool, s.docker, s.store).For(bgCtx, server.NodeID)
 		if err != nil {
 			s.log.Error("Failed to get docker client for node %q: %v", server.NodeID, err)
 			if updateErr := s.store.UpdateServerStatus(bgCtx, server.ID, storage.StatusError); updateErr != nil {
@@ -2166,20 +2194,7 @@ func (s *ServerService) CreateServer(ctx context.Context, req *connect.Request[v
 			}
 			s.log.Info("Server %s created but not started immediately", server.ID)
 		}
-	}(&createServer, startImmediately, transition)
-	transitionHeld = false // ownership transferred to the asynchronous task
-
-	peerIP := req.Peer().Addr
-	s.auditServerLifecycle(ctx, peerIP, activity.EventServerCreate, server.ID, requestID)
-	if docker.IsPrivilegedDockerOverride(msg.DockerOverrides) {
-		s.auditPrivilegedOverrides(ctx, peerIP, server.ID, msg.DockerOverrides)
-	}
-
-	// Return immediately with the server in its recorded provisioning state:
-	// creating when a start was requested, otherwise the safe stopped state.
-	return connect.NewResponse(&v1.CreateServerResponse{
-		Server: s.toProtoServer(ctx, server),
-	}), nil
+	})
 }
 
 // preflightReviewedModRuntimeTarget refuses an UpdateServer that would move the

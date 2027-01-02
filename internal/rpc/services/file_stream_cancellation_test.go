@@ -306,25 +306,22 @@ func TestControllerStreamStopReleasesEverything(t *testing.T) {
 	}
 }
 
-// TestProductionShutdownStopsFileService guards the real production wiring:
-// the controller's Shutdown must call FileService.Stop so OSS-387 sessions,
-// handles and the reaper are not left behind on a normal server shutdown.
+// Stream admission ends before HTTP drain; jobs are joined afterwards.
 func TestProductionShutdownStopsFileService(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "server.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := strings.Index(string(src), "func (s *Server) Shutdown()")
-	if start < 0 {
-		t.Fatal("Server.Shutdown not found")
-	}
-	end := strings.Index(string(src[start:]), "\n}")
-	if end < 0 {
-		t.Fatal("end of Shutdown not found")
-	}
-	body := string(src[start : start+end])
-	if !strings.Contains(body, "s.fileService.Stop()") {
-		t.Fatal("production Server.Shutdown does not stop the FileService (stream sessions/reaper would leak)")
+	for method, call := range map[string]string{
+		"Shutdown": "s.fileService.BeginShutdown()",
+		"JoinJobs": "s.fileService.Stop()",
+		"Close":    "s.JoinJobs()",
+	} {
+		_, tail, ok := strings.Cut(string(src), "func (s *Server) "+method+"()")
+		body, _, end := strings.Cut(tail, "\n}")
+		if !ok || !end || !strings.Contains(body, call) {
+			t.Errorf("production Server.%s must call %s", method, call)
+		}
 	}
 }
 

@@ -44,6 +44,7 @@ var _ carbonpanelv1connect.ModuleServiceHandler = (*ModuleService)(nil)
 
 // ModuleService implements the Module service
 type ModuleService struct {
+	jobs            sync.WaitGroup
 	store           *storage.Store
 	docker          *docker.Client
 	moduleManager   *module.Manager
@@ -62,6 +63,11 @@ type ModuleService struct {
 	blueMapInstallMu      sync.Mutex
 	blueMapStarting       map[string]string // server ID to committed module ID, under blueMapInstallMu
 	blueMapStartupTimeout time.Duration     // when zero, use the managed startup default
+}
+
+// WaitForJobs joins admitted module creates and recreates after RPC handlers drain.
+func (s *ModuleService) WaitForJobs() {
+	s.jobs.Wait()
 }
 
 // ModuleAuthorizer is the mapped RBAC seam used for managed-install create and
@@ -953,19 +959,20 @@ func (s *ModuleService) CreateModule(ctx context.Context, req *connect.Request[v
 	} else {
 		reservation := moduleReservation
 		moduleReservation = nil
-		go s.createModuleContainer(module.ID, msg.StartImmediately, reservation)
+		startImmediately := msg.StartImmediately
+		s.jobs.Go(func() {
+			bgCtx, cancel := context.WithTimeout(context.Background(), containerProvisionTimeout)
+			defer cancel()
+			if err := s.moduleManager.CreateAndStartModuleReserved(bgCtx, moduleID, startImmediately, reservation); err != nil {
+				s.log.Error("Failed to create module container: %v", err)
+			}
+		})
 	}
 
 	createdByUsername := s.resolveCreatedByUsername(ctx, module.CreatedBy)
 	return connect.NewResponse(&v1.CreateModuleResponse{
 		Module: dbModuleToProto(module, server.Name, template.Name, server.ProxyHostname, createdByUsername),
 	}), nil
-}
-
-func (s *ModuleService) createModuleContainer(moduleID string, startImmediately bool, reservation *moduleLifecycleReservation) {
-	if err := s.moduleManager.CreateAndStartModuleReserved(context.Background(), moduleID, startImmediately, reservation); err != nil {
-		s.log.Error("Failed to create module container: %v", err)
-	}
 }
 
 // moduleLifecycleError maps the manager's fail-closed gate refusals onto
@@ -1238,18 +1245,19 @@ func (s *ModuleService) UpdateModule(ctx context.Context, req *connect.Request[v
 		transition = nil
 		reservation := moduleReservation
 		moduleReservation = nil
-		go func(moduleID string) {
+		moduleID := module.ID
+		s.jobs.Go(func() {
 			defer workerTransition.Release()
-			bgCtx := context.Background()
+			timeout := containerProvisionTimeout
 			if workerTransition != nil {
-				var cancel context.CancelFunc
-				bgCtx, cancel = context.WithTimeout(bgCtx, s.managedBlueMapTimeout())
-				defer cancel()
+				timeout = s.managedBlueMapTimeout()
 			}
+			bgCtx, cancel := context.WithTimeout(context.Background(), timeout)
+			defer cancel()
 			if err := s.moduleManager.RecreateModuleReserved(bgCtx, moduleID, reservation); err != nil {
 				s.log.Error("Failed to recreate module container: %v", err)
 			}
-		}(module.ID)
+		})
 	}
 
 	// Get enrichment data

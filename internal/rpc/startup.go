@@ -100,6 +100,7 @@ func (s *Server) Start(ctx context.Context) error {
 	if err == nil {
 		s.uploadManager.Start()
 		s.downloadManager.Start()
+		s.fileService.Start()
 		s.playerService.Start()
 		s.wsLoop.Go(s.wsHub.Run)
 		st.ready.Store(true)

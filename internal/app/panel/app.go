@@ -144,5 +144,8 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	return listeners.serve(ctx, log, boot.store, rt.clientPool, func(requested bool) {
 		orderly = requested
 		beginShutdown()
-	}, shutdownRPC, workers.close)
+	}, shutdownRPC, func() {
+		rpcServer.JoinJobs()
+		workers.close()
+	})
 }

@@ -113,6 +113,8 @@ type Server struct {
 
 	// serverService receives the optional freeze and deep-sleep managers.
 	serverService    *services.ServerService
+	moduleService    *services.ModuleService
+	joinOnce         sync.Once
 	registerServices func(connectHandlerMux, []connect.HandlerOption)
 	startup          serverStartup
 	shutdownOnce     sync.Once
@@ -378,7 +380,7 @@ func (s *Server) assembleServices() {
 	configService := services.NewConfigService(s.store, s.config, s.docker, s.clientPool, s.log, s.admission)
 	configService.SetStorageResolver(s.storageResolver)
 	configService.SetEnforcer(s.enforcer)
-	fileService := services.NewFileService(s.store, s.docker, s.uploadManager, s.downloadManager, s.log)
+	fileService := services.NewUnstartedFileService(s.store, s.docker, s.uploadManager, s.downloadManager, s.log)
 	fileService.SetStorageResolver(s.storageResolver)
 	fileService.SetAllowPrivateArchiveEgress(s.config != nil && s.config.Security.AllowPrivateArchiveEgress)
 	s.fileService = fileService
@@ -439,6 +441,7 @@ func (s *Server) assembleServices() {
 	userService.SetEnforcer(s.enforcer)
 	roleService := services.NewRoleService(s.store, s.enforcer, s.log)
 	moduleService := services.NewModuleService(s.store, s.docker, s.moduleManager, s.proxyManager, s.authManager, s.config, s.logStreamer, s.log)
+	s.moduleService = moduleService
 	moduleService.SetEnforcer(s.enforcer)
 	moduleService.SetStorageResolver(s.storageResolver)
 	uploadService := services.NewUploadService(s.uploadManager, s.config, s.log)
@@ -643,6 +646,9 @@ func (s *Server) authInterceptor() connect.UnaryInterceptorFunc {
 func (s *Server) Shutdown() {
 	s.shutdownOnce.Do(func() {
 		s.startup.stop()
+		if s.fileService != nil {
+			s.fileService.BeginShutdown()
+		}
 		if s.wsHub != nil {
 			s.wsHub.Stop()
 			s.wsLoop.Wait()
@@ -650,8 +656,23 @@ func (s *Server) Shutdown() {
 		if s.playerService != nil {
 			s.playerService.Stop()
 		}
+	})
+}
+
+// JoinJobs is called after both HTTP listeners drain. No more handlers can
+// hand a reservation to a background job. Wait for every admitted mutation
+// to settle before the final workload scan and pool teardown.
+func (s *Server) JoinJobs() {
+	s.Shutdown()
+	s.joinOnce.Do(func() {
 		if s.fileService != nil {
 			s.fileService.Stop()
+		}
+		if s.serverService != nil {
+			s.serverService.WaitForJobs()
+		}
+		if s.moduleService != nil {
+			s.moduleService.WaitForJobs()
 		}
 	})
 }
@@ -660,7 +681,7 @@ func (s *Server) Shutdown() {
 // before the controller disposes of the Docker pool. It is also safe on
 // startup failure before serving.
 func (s *Server) Close() {
-	s.Shutdown()
+	s.JoinJobs()
 	s.closeOnce.Do(func() {
 		if s.logStreamer != nil {
 			s.logStreamer.Close()
