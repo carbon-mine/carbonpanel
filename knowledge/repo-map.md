@@ -1,10 +1,10 @@
 ---
 type: Overview
 title: Repository map
-description: Top-level directories and the subsystem each one owns.
+description: Top-level directory owners and locations for operations runbooks, acceptance matrices and publication data.
 status: stable
 owners: [oss-runtime]
-code_refs: [.agents, cmd, internal, pkg, proto, web, docs, docker, scripts, oidc, packaging]
+code_refs: [.agents, cmd, go.mod, internal, gen/go, proto, web, website, docs, deploy, scripts]
 sources:
   - title: Design specification
     resource: ../DESIGN.md
@@ -20,21 +20,22 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | Path | Owns |
 | --- | --- |
 | `.agents/skills` | Procedures for coding agents, one folder each, with test prompts in `evals.json`. Rules stay in the documents they link to. `AGENTS.md` lists the skills for agents that do not load this folder |
-| `cmd/carbon-panel` | Daemon entrypoint, lifecycle, embedded frontend |
+| `cmd/carbon-panel` | Daemon entrypoint and lifecycle |
 | `cmd/carbon-fault-harness` | Fault-injection harness for tests |
 | `cmd/carbon-storage` | Worldstore JSON worker and nodestorage accessor mode for remote transport |
 | `cmd/carbonpanel-mcp` | stdio MCP server binary for bounded operator workflows |
 | `cmd/geyser`, `cmd/status` | Auxiliary binaries |
-| `internal` | Controllers and subsystems (see the architecture concepts); `internal/mcp` owns the MCP tool catalog and typed Connect clients |
-| `pkg` | Public shared packages with independent release compatibility: `download`, `files`, `logger`, `mcstatus`, `routing`, `runtimeprofile`, `strmatch`, `upload`, `utils`, plus the generated protobuf clients under `pkg/proto` |
+| `internal` | Private controllers and subsystems; `internal/mcp` owns the MCP tool catalog and typed Connect clients |
+| `gen/go/carbonpanel/v1` | Generated protobuf types and `carbonpanelv1connect` clients and handlers for `carbonmine.dev/panel`; see [Go module boundary](decisions/go-module-boundary.md) |
 | `proto/carbonpanel/v1` | Connect-RPC contracts |
-| `web/carbon-panel` | SvelteKit console, standalone demo profile and marketing homepage fragments |
-| `docs` | Website source, ADRs, audits, testing notes, plans, research and runbooks |
-| `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
-| `scripts/review/fixtures` | Reusable qualification fixtures, including the disposable rootless Docker rehearsal |
-| `packaging` | Reproducible deployment artifacts (node VM QCOW2/cloud-init build definitions) |
-| `packaging/node-lxc` | Unprivileged LXC rootfs artifact lane (see [Node LXC artifact](architecture/node-lxc-artifact.md)) |
-| `packaging/proxmox-controller-ct` | Debian 13 unprivileged system CT rootfs for the controller (see [Proxmox controller CT](architecture/proxmox-controller-ct.md)) |
+| `web` | SvelteKit console, Go embed package, standalone demo profile, generated TypeScript in `web/src/lib/proto` and marketing homepage fragments |
+| `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
+| `docs` | [Documentation map](../docs/README.md), design system and backports. Use `operations/` for runbooks, `deployment/` for installation and publishing, `development/` and `releases/` for contributor workflows, `testing/` for acceptance matrices and action inventories |
+| [Deployment map](../deploy/README.md) | Product recipes, distribution checks and `deploy/examples/oidc`; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
+| [Script index](../scripts/README.md) | Command owners and supported launchers; import family packages instead. `scripts/review/fixtures` holds qualification fixtures including the disposable rootless Docker rehearsal. |
+| `deploy/node` | Node installer and VM QCOW2/cloud-init build definitions |
+| `deploy/node/lxc` | Unprivileged LXC rootfs artifact lane (see [Node LXC artifact](architecture/node-lxc-artifact.md)) |
+| `deploy/panel/ct` | Debian 13 unprivileged system CT rootfs for the controller (see [Proxmox controller CT](architecture/proxmox-controller-ct.md)) |
 
 # Rule
 
@@ -46,10 +47,10 @@ Internal packages must have a runtime caller or an explicitly supported tool
 or test seam. Keep unimplemented feature requirements in Jira; an uncalled
 placeholder that returns synthetic credentials is not a provisioned capability.
 
-Documentation ownership is mapped in [docs/README.md](../docs/README.md):
-Starlight holds user guides, runbooks hold operations, ADRs hold accepted design,
-and knowledge holds concise governing concepts. Jira owns current work and
-status. Dated plans and research retain their recorded scope; handoff prompts,
+Keep the release catalog (`release-history.json`), website pins (`website-source.json`)
+and `maintained-guides.json` at the `docs/` root. Starlight holds user guides,
+ADRs hold accepted design and knowledge holds governing concepts. Jira owns current work and status.
+Dated plans, audits and research retain their recorded scope; handoff prompts,
 checkout ledgers and workstation configuration are not durable project context.
 
 # Read next

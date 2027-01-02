@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func TestStartAdmissionUsesPersistedActiveMemoryWithoutMutation(t *testing.T) {

@@ -5,11 +5,11 @@ description: The toast viewport lifts above the floating save/undo bar at every 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/lib/components/ui/sonner/sonner.svelte
-  - web/carbon-panel/src/lib/components/ui/sonner/sonner-styles.test.ts
-  - web/carbon-panel/src/lib/public-demo/DemoBanner.svelte
-  - web/carbon-panel/src/routes/servers/scheduling-ui.contract.test.ts
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/lib/components/ui/sonner/sonner.svelte
+  - web/src/lib/components/ui/sonner/sonner-styles.test.ts
+  - web/src/lib/public-demo/DemoBanner.svelte
+  - web/src/routes/servers/scheduling-ui.contract.test.ts
 sources:
   - title: Frontend change
     resource: ../workflows/frontend-change.md

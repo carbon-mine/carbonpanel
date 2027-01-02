@@ -5,9 +5,9 @@ description: Compatibility approval is tuple-bound, binding outcomes keep their 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/server-world
-  - web/carbon-panel/src/lib/components/server-ui/ServerWorld.svelte
-  - web/carbon-panel/src/lib/features/world-library/presentation.ts
+  - web/src/lib/features/server-world
+  - web/src/lib/components/server-ui/ServerWorld.svelte
+  - web/src/lib/features/world-library/presentation.ts
   - scripts/manual-review/e2e/server-world-tab-check.mjs
 sources:
   - title: Server detail World tab

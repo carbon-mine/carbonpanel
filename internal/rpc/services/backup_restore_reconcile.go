@@ -10,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // ReconcileInterruptedRestores settles backup rows left in "restoring" by a

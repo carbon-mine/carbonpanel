@@ -10,7 +10,7 @@ import (
 	"errors"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 )

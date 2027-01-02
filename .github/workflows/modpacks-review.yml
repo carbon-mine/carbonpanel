@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/modpacks-review.yml'
       - 'docker/Dockerfile.carbon-panel'
+      - 'deploy/panel/Dockerfile.carbon-panel'
       - 'go.mod'
       - 'go.sum'
       - 'internal/indexers/**'
@@ -14,17 +15,19 @@ on:
       - 'scripts/manual-review/e2e/bun.lock'
       - 'scripts/manual-review/e2e/package.json'
       - 'scripts/review/**'
-      - 'web/carbon-panel/bun.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/src/lib/**'
-      - 'web/carbon-panel/src/routes/+layout.*'
-      - 'web/carbon-panel/src/routes/login/**'
-      - 'web/carbon-panel/src/routes/modpacks/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
+      - 'web/bun.lock'
+      - 'web/package.json'
+      - 'web/src/lib/**'
+      - 'web/src/routes/+layout.*'
+      - 'web/src/routes/login/**'
+      - 'web/src/routes/modpacks/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/modpacks-review.yml'
       - 'docker/Dockerfile.carbon-panel'
+      - 'deploy/panel/Dockerfile.carbon-panel'
       - 'go.mod'
       - 'go.sum'
       - 'internal/indexers/**'
@@ -33,12 +36,13 @@ on:
       - 'scripts/manual-review/e2e/bun.lock'
       - 'scripts/manual-review/e2e/package.json'
       - 'scripts/review/**'
-      - 'web/carbon-panel/bun.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/src/lib/**'
-      - 'web/carbon-panel/src/routes/+layout.*'
-      - 'web/carbon-panel/src/routes/login/**'
-      - 'web/carbon-panel/src/routes/modpacks/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
+      - 'web/bun.lock'
+      - 'web/package.json'
+      - 'web/src/lib/**'
+      - 'web/src/routes/+layout.*'
+      - 'web/src/routes/login/**'
+      - 'web/src/routes/modpacks/**'
 
 permissions:
   contents: read

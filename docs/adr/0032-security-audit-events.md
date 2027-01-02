@@ -2,9 +2,11 @@
 
 Status: accepted (partial implementation).
 
-The immutable activity log already records successful login, logout, server
-lifecycle, exports and privileged Docker overrides
-(`internal/activity/activity.go`, `docs/issues/017-SEC-3-...`). The gap was
+The [activity event catalog](../../internal/activity/activity.go) already
+included login, logout, server lifecycle and export events. The
+[privileged override tests](../../internal/rpc/services/server_docker_privilege_test.go)
+check that server creation and updates record privileged Docker overrides
+and that benign overrides on creation do not produce that event. The gap was
 that failed authentication and break-glass recovery had no durable trail.
 
 New events: `auth.login_failed`, `auth.denied`, `auth.recovery_used` and

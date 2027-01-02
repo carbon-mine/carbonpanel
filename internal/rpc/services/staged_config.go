@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc/handlers"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/rpc/handlers"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // StagedConfigService exposes the generated contract for staged config rollout.

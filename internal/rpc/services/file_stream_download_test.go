@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
 	"connectrpc.com/connect"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // TestControllerStagedDownloadStream exercises the typed OpenStream extension

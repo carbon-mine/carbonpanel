@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT AND MPL-2.0
+# This file includes DiscoPanel material under the MIT License,
+# Copyright (c) 2025 Nicholas W. Heyer. The MIT license text is in LICENSE
+# and still applies to that inherited material.
+# Maintainer changes are licensed under the Mozilla Public License, v. 2.0.
+# If a copy of the MPL was not distributed with this file, You can obtain
+# one at https://mozilla.org/MPL/2.0/.
+
+
+ARG APP_VERSION=dev
+ARG GO_IMAGE=golang:1.26.12-alpine
+ARG BUN_IMAGE=oven/bun:1.4.2-alpine
+
+# Generate protobuf code using buf
+ARG BUF_IMAGE=bufbuild/buf:1.50.0
+FROM --platform=$BUILDPLATFORM ${BUF_IMAGE} AS proto-builder
+WORKDIR /app
+COPY buf.yaml buf.gen.yaml buf.lock ./
+COPY proto/ ./proto/
+RUN mkdir -p web/static gen/go web/src/lib/proto && buf generate
+
+FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS frontend-builder
+
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
+# web-build.sh requires bash, which the alpine bun image does not ship
+RUN apk add --no-cache bash
+
+WORKDIR /app/web
+
+COPY web/package.json web/bun.lock ./
+RUN bun install --frozen-lockfile
+
+COPY web/ ./
+COPY scripts/web-build.sh /app/scripts/web-build.sh
+COPY --from=proto-builder /app/web/src/lib/proto ./src/lib/proto/
+COPY --from=proto-builder /app/web/static/schemav1.yaml ./static/
+
+RUN bun run build
+
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS backend-builder
+
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+ENV GOTOOLCHAIN=local
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i), retrying"; sleep $((i*5)); done; exit 1
+
+COPY . .
+COPY --from=proto-builder /app/gen/go ./gen/go/
+COPY --from=frontend-builder /app/web/build ./web/build
+
+ARG TARGETOS
+ARG TARGETARCH
+ARG APP_COMMIT=unknown
+ARG BUILD_DATE=unknown
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X carbonmine.dev/panel/internal/buildinfo.Version=$APP_VERSION -X carbonmine.dev/panel/internal/buildinfo.Commit=$APP_COMMIT -X carbonmine.dev/panel/internal/buildinfo.Date=$BUILD_DATE" \
+    -o carbon-panel ./cmd/carbon-panel
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags="-s -w -X carbonmine.dev/panel/internal/buildinfo.Version=$APP_VERSION -X carbonmine.dev/panel/internal/buildinfo.Commit=$APP_COMMIT -X carbonmine.dev/panel/internal/buildinfo.Date=$BUILD_DATE" \
+    -o carbon-storage ./cmd/carbon-storage
+
+# distroless/static has CA certificates and tzdata, but no shell or package
+# manager. It is pinned by digest, which Dependabot refreshes.
+FROM gcr.io/distroless/static-debian13:latest@sha256:4c2cd1dee442c9a99924a378c7c126fac8fef14771579ef567c3f2bdd7a5122a
+
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
+WORKDIR /app
+
+COPY --from=backend-builder /app/carbon-panel .
+COPY --from=backend-builder /app/carbon-storage /usr/local/bin/carbon-storage
+COPY config.example.yaml ./
+
+EXPOSE 8080
+
+CMD ["./carbon-panel"]

@@ -6,11 +6,11 @@ main, merge-group or publication policy is simulated. Run from the repository
 root with Python 3.10+ (standard library; JSON to stdout, no network):
 
 ```sh
-python scripts/ci_simulator.py --raw
-python scripts/ci_simulator.py --workload full
-python scripts/ci_simulator.py --workload eligible --stagger --constrained --cold
-python scripts/ci_simulator.py --workload presentation --cancel-at 120
-python -m unittest scripts.test_ci_simulator
+python scripts/ci/ci_simulator.py --raw
+python scripts/ci/ci_simulator.py --workload full
+python scripts/ci/ci_simulator.py --workload eligible --stagger --constrained --cold
+python scripts/ci/ci_simulator.py --workload presentation --cancel-at 120
+python -m unittest scripts.ci.test_ci_simulator
 ```
 
 ## Observations and control
@@ -22,7 +22,7 @@ race setup-go cache hits on all nine lanes. Gate seconds from attempt start:
 (median 5,140). Variance persists despite cache hits. The per-job duration
 medians sum to 5,007s, **not** the median total.
 
-To reproduce [the CSV](../../scripts/testdata/ci_timings.csv), for run/attempt
+To reproduce [the CSV](../../scripts/ci/testdata/ci_timings.csv), for run/attempt
 `53149802894/{1,2,3}` and `53147495907/1` read these two endpoints (example):
 
 ```sh

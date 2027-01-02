@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/rpc/handlers"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rpc/handlers"
 )
 
 type httpRouteClass string

@@ -52,5 +52,5 @@ there were no service examples or fuzz targets in this binary. Each attempt
 matched [OSS-590](https://github.com/carbon-mine/carbonpanel/actions/runs/53149802894/attempts/1)
 on all 2,573 outcomes, including the five explicit skips. Package assignments
 matched OSS-595 attempt 3. The temporary harness was reverted. The opt-in
-[runner](../../scripts/race_timings.md) uses `split services INDEX COUNT` for
+[runner](../../scripts/ci/race_timings.md) uses `split services INDEX COUNT` for
 weighted lanes and `services-1` / `services-2` for the original halves.

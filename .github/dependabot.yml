@@ -20,7 +20,7 @@ multi-ecosystem-groups:
 # therefore carries its own `applies-to: security-updates` group here. Keep
 # these entries and their directories in sync when a new manifest is added.
 # Advisories with no patched release are tracked by the recurring review in
-# docs/dependency-security-review.md, not by an update group that cannot exist.
+# docs/development/dependency-security-review.md, not by an update group that cannot exist.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -34,7 +34,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "docker"
-    directory: "/docker"
+    directories: ["/deploy/panel", "/deploy/release", "/deploy/status", "/deploy/mcp", "/deploy/geyser", "/scripts/review/fixtures/mcp"]
     schedule:
       interval: "weekly"
     patterns: ["*"]
@@ -54,7 +54,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "bun"
-    directory: "/web/carbon-panel"
+    directory: "/web"
     schedule:
       interval: "weekly"
     patterns: ["*"]
@@ -64,13 +64,13 @@ updates:
         applies-to: "security-updates"
         patterns: ["*"]
     # TypeScript 7+ is not supported by SvelteKit/svelte-check yet (OSS-482).
-    # Exit condition: docs/dependency-security-review.md.
+    # Exit condition: docs/development/dependency-security-review.md.
     ignore:
       - dependency-name: "typescript"
         versions: [">=7.0.0"]
 
   - package-ecosystem: "npm"
-    directory: "/docs/carbon-panel"
+    directory: "/website"
     schedule:
       interval: "weekly"
     patterns: ["*"]
@@ -90,7 +90,7 @@ updates:
       security-e2e-bun:
         applies-to: "security-updates"
         patterns: ["*"]
-    # Keep Playwright aligned with the pinned CI container image (docs/dependency-security-review.md).
+    # Keep Playwright aligned with the pinned CI container image (docs/development/dependency-security-review.md).
     # v1.66.1-resolute and v1.66.1-noble both dropped unzip and python3.
     ignore:
       - dependency-name: "playwright"

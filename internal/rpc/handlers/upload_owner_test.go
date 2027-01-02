@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/upload"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
 )
 
 // The raw streaming endpoint must enforce the upload session's owner binding

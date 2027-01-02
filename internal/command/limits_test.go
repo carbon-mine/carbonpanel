@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
+	"carbonmine.dev/panel/internal/auth"
 )
 
 // Oversized commands are refused before any transport is touched.

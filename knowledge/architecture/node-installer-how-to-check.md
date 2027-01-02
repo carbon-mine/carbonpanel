@@ -4,7 +4,7 @@ title: "Portable node installer — How to check + Read next"
 description: "go test ./internal/nodeinstall/... and"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/nodeinstall, internal/noderuntime/enroll, cmd/carbon-node-installer, scripts/install-node.sh, scripts/qualify-node-installer-systemd.sh, internal/rpc/enrollment_integration_test.go, docs/node-installer.md]
+code_refs: [internal/nodeinstall, internal/noderuntime/enroll, cmd/carbon-node-installer, deploy/node/installer, scripts/install-node.sh, scripts/qualify-node-installer-systemd.sh, internal/rpc/enrollment_integration_test.go, docs/deployment/node-installer.md]
 sources:
   - title: Parent concept
     resource: node-installer.md
@@ -12,7 +12,11 @@ sources:
 # How to check
 
 - `go test ./internal/nodeinstall/...` and
-  `python scripts/test_node_installer_fixture.py` (offline, synthetic keys only).
+  `python -m deploy.node.installer.test_node_installer_fixture` (offline,
+  synthetic keys only). Run the module directly, not through unittest.
+- Edit `deploy/node/installer/install-node.sh` and refresh the standalone
+  `bash scripts/install-node.sh` for guests using `CARBON_NODE_INSTALLER_BIN`.
+  Only the checkout depth in `ROOT` differs; the fixture compares the bytes.
 - Confirm no exported function writes outside its supplied directories and no
   generated metadata contains the secret, private key or credential.
 - Confirm `render-daemon` only prints strings, never writes a unit or starts a
@@ -33,4 +37,4 @@ sources:
 
 - [Node control protocol](node-control-protocol.md)
 - [Deployment modes](../operations/deployment-modes.md)
-- [Portable node installer](../../docs/node-installer.md)
+- [Portable node installer](../../docs/deployment/node-installer.md)

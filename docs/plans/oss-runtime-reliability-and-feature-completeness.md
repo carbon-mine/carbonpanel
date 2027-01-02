@@ -4,7 +4,7 @@
 - **Status:** source-backed implementation handoff, 2026-10-22. Application fixes, tests and deployments were not performed by this audit.
 - **Snapshot:** Carbon Panel HEAD `4cd35359616ffc58602349a61868f763e27f1fb2` plus inspected working tree. `internal/rpc/services/server.go` already has an uncommitted port-probe change; preserve it. Line numbers below are snapshot entry points; refresh source/function context before implementation.
 - **Research:** [Docker failure semantics and recovery](../research/docker-failure-semantics-and-recovery.md).
-- **Completeness:** [32-feature UI → RPC → runtime/storage matrix](oss-feature-completeness-matrix.md).
+- **Completeness:** [32-feature UI → RPC → runtime/storage matrix](../testing/oss-feature-completeness-matrix.md).
 
 ## 1. Intended outcome
 
@@ -775,7 +775,7 @@ Each item below is an actionable handoff, not a record that implementation or re
 
 **Priority:** P1 / high. **Evidence:** Portability and release evidence gap; no deployment changes in this audit.
 
-**Source:** `.github/workflows/ci.yml`; `scripts/web-build.sh`; `docker/Dockerfile.carbon-panel`; `docker-compose.yml`; `scripts/docker-cd.sh`; `docs/plans/reliability-hardening.md`; `docs/adr/0003-sqlite-durability.md`.
+**Source:** `.github/workflows/ci.yml`; `scripts/web-build.sh`; `deploy/panel/Dockerfile.carbon-panel`; `docker-compose.yml`; `scripts/docker-cd.sh`; `docs/plans/reliability-hardening.md`; `docs/adr/0003-sqlite-durability.md`.
 
 **Current protection/behavior:** The project has CI, release/deployment files and earlier cleanup/bootstrap fixes. Their presence does not qualify actual supported Linux/rootless/Desktop/remote paths, real upgrades, full recovery or every effective container override.
 
@@ -810,7 +810,7 @@ Each item below is an actionable handoff, not a record that implementation or re
 
 **Priority:** P2 / medium. **Evidence:** Feature completeness qualification with concrete integration gaps.
 
-**Source:** `README.md advertised features`; `web/carbon-panel/src/routes/servers/[id]/+page.svelte`; `web/carbon-panel/src/routes/servers/new/+page.svelte`; `internal/blueprint/blueprint.go`; `internal/rpc/services`; `docs/plans/oss-feature-completeness-matrix.md`.
+**Source:** `README.md advertised features`; `web/carbon-panel/src/routes/servers/[id]/+page.svelte`; `web/carbon-panel/src/routes/servers/new/+page.svelte`; `internal/blueprint/blueprint.go`; `internal/rpc/services`; `docs/testing/oss-feature-completeness-matrix.md`.
 
 **Current protection/behavior:** OSS has eleven server tabs, broad runtime/content/Studio workflows, roles/API and automation. Source presence is credited. Remote storage/migration, encryption/quota helper wiring, module convergence and blueprint/image creation need integration work; a built-in Bedrock preset or Geyser module is not proof of a complete native Bedrock server flow.
 

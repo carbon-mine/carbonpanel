@@ -41,7 +41,7 @@ that same root. Deleting a server still removes the stored data path. A backup o
 
 Panel database snapshots and the offline restore command are specified in
 [ADR 0007](../../docs/adr/0007-panel-sqlite-snapshots.md) and
-`docs/runbook-panel-db-restore.md`.
+`docs/operations/runbook-panel-db-restore.md`.
 
 Before a controller upgrade, run the named operator script
 `scripts/snapshot-panel-db.sh` (or `make snapshot-panel-db`). It writes

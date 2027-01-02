@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/storageworker"
 	"github.com/containerd/errdefs"
 	stdcopy "github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"

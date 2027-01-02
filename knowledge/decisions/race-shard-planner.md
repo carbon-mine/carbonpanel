@@ -5,13 +5,13 @@ description: Plan opt-in splits from compiled inventory, not a timing snapshot.
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - scripts/race_ci.py
-  - scripts/test_race_ci.py
-  - scripts/race_timings.json
-  - scripts/race_timings.md
+  - scripts/ci/race_ci.py
+  - scripts/ci/test_race_ci.py
+  - scripts/ci/race_timings.json
+  - scripts/ci/race_timings.md
 sources:
   - title: Race splits and timing snapshot
-    resource: ../../scripts/race_timings.md
+    resource: ../../scripts/ci/race_timings.md
 ---
 
 # Decision
@@ -19,10 +19,13 @@ sources:
 - Opt-in race timing reports separate package and top-level test elapsed
   seconds. Do not add overlapping durations or infer zero from missing events.
   The deployed matrix and publication do not depend on timings. Only the
-  [opt-in race planner](../../scripts/race_timings.md) uses reviewed medians.
+  [opt-in race planner](../../scripts/ci/race_timings.md) uses reviewed medians.
   Partition each delegated package's compiled inventory, verify selected
   passes or skips, and exclude only exact delegated paths from whole-package
   execution. Keep all indices on the same revision, build environment and count.
+- Key both weight tables by current full Go import paths. OSS-590 predates
+  the [module migration](../../docs/development/go-module-migration.md); only
+  the module prefix changed, not the package suffixes, tests or measurements.
 - The packages experiment balances whole paths separately from the scheduler
   and rpc test splits. Keep services on their original halves. Require each
   assigned package's terminal result and propagate every child failure, even

@@ -4,7 +4,7 @@ title: RPC contract
 description: Proto definitions are the single API contract for the backend, console and CLI.
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/carbon-panel/src/lib/proto, internal/nodescan]
+code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, gen/go/carbonpanel/v1, web/src/lib/proto, internal/nodescan]
 sources:
   - title: Design specification
     resource: ../../DESIGN.md

@@ -10,29 +10,29 @@
 version: v2
 plugins:
   - remote: buf.build/community/sudorandom-connect-openapi:v0.21.3
-    out: web/carbon-panel/static
+    out: web/static
     opt:
       - path=schemav1.yaml
 
   - remote: buf.build/community/sudorandom-connect-openapi:v0.21.3
-    out: docs/carbon-panel/public
+    out: website/public
     opt:
       - path=schemav1.yaml
 
   # Generate Go code with protoc-gen-go
   #
-  # Pinned to v1.36.12: the version that produced the committed pkg/proto tree.
+  # Pinned to v1.36.12: the version that produced the committed gen/go tree.
   # Leaving this remote unpinned makes every `make proto` reformat the entire
   # generated tree when the plugin is upgraded upstream, burying the real change
   # in thousands of lines of churn (MINE-172).
   - remote: buf.build/protocolbuffers/go:v1.36.12
-    out: pkg/proto
+    out: gen/go
     opt:
       - paths=source_relative
 
-  # Generate Connect-Go (pinned to match go.mod connectrpc.com/connect v1.19.1)
+  # Generate Connect-Go (pinned separately from the Connect runtime)
   - remote: buf.build/connectrpc/go:v1.19.1
-    out: pkg/proto
+    out: gen/go
     opt:
       - paths=source_relative
 
@@ -42,7 +42,7 @@ plugins:
   # runtime has its own version constraint; validate generated code with its
   # actual installed runtime when changing either rather than assuming equality.
   - remote: buf.build/bufbuild/es:v2.15.0
-    out: web/carbon-panel/src/lib/proto
+    out: web/src/lib/proto
     opt:
       - target=ts
       - import_extension=none

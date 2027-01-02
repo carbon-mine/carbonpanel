@@ -5,7 +5,7 @@ description: Overlapping open-batch reads for the same current server share one 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/stores/scheduled-batch.ts
+  - web/src/lib/stores/scheduled-batch.ts
 sources:
   - title: Parent concept
     resource: server-configuration-batch-read-fencing.md

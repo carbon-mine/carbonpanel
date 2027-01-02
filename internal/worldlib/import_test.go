@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 func newImportTestStore(t *testing.T) *db.Store {

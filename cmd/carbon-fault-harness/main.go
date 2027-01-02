@@ -17,7 +17,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/testharness"
+	"carbonmine.dev/panel/internal/testharness"
 )
 
 func main() {

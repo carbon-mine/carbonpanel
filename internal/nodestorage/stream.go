@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 // WriteFrom copies at most limit bytes into an owned transaction and promotes

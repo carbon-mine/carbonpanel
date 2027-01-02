@@ -16,8 +16,8 @@ import zipfile
 from scripts import cloudflare_workers_promotion as promotion
 from scripts import cloudflare_workers_upload_proof as proof
 from scripts import cloudflare_workers_version_upload as upload
-from scripts import public_demo_artifact as artifact
-from scripts import test_public_demo_artifact as fixtures
+from scripts.demo import public_demo_artifact as artifact
+from scripts.demo import test_public_demo_artifact as fixtures
 
 
 ACCOUNT = "0" * 32

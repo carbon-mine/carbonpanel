@@ -16,8 +16,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/bluemapsetup"
-	"github.com/athNdev/carbon-panel/third_party/bluemapweb"
+	"carbonmine.dev/panel/internal/bluemapsetup"
+	"carbonmine.dev/panel/third_party/bluemapweb"
 	"github.com/google/uuid"
 )
 

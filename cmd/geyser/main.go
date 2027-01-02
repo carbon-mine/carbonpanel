@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/cmd/geyser/pin"
+	"carbonmine.dev/panel/cmd/geyser/pin"
 )
 
 const (

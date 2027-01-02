@@ -4,12 +4,12 @@ title: "Module system — Shape + Rules"
 description: "Modules are server-side content units. Hooks run inside the server's runtime;"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/module, internal/packwiz, internal/indexers, internal/blueprint, internal/blueprint/resolve.go, internal/module/hooks.go, internal/module/reconcile.go, internal/docker/client.go, internal/reconciler, internal/rpc/services/server.go, web/carbon-panel/src/lib/features/modules/module-identity.ts, web/carbon-panel/src/routes/modules/ActiveModules.svelte, web/carbon-panel/src/lib/components/server-ui/ServerModules.svelte, web/carbon-panel/src/routes/servers/new/+page.svelte]
+code_refs: [internal/module, internal/packwiz, internal/indexers, internal/blueprint, internal/blueprint/resolve.go, internal/module/hooks.go, internal/module/reconcile.go, internal/docker/client.go, internal/reconciler, internal/rpc/services/server.go, web/src/lib/features/modules/module-identity.ts, web/src/routes/modules/ActiveModules.svelte, web/src/lib/components/server-ui/ServerModules.svelte, web/src/routes/servers/new/+page.svelte]
 sources:
   - title: Parent concept
     resource: module-system.md
   - title: Configure a new server
-    resource: ../../docs/carbon-panel/src/content/docs/guides/server-setup.mdx
+    resource: ../../website/src/content/docs/guides/server-setup.mdx
 ---
 # Shape
 
@@ -50,7 +50,7 @@ describe a server's desired configuration.
 - The built-in BlueMap template's read-only world bind resolves the same active
   level as World View, including Minecraft's default when the Level field is
   unset. It uses a writable server-local resource cache. Explicit mounts are
-  preserved. See [World View](../../docs/world-viewing.md).
+  preserved. See [World View](../../docs/operations/world-viewing.md).
 - Create-path blueprints are Java/tag seeds resolved to image, env and
   protocol. A Bedrock full-image seed is labeled unsupported and is not a
   native edition path. See [blueprint create qualification](../decisions/blueprint-create-qualification.md).

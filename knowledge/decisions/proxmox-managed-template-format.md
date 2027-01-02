@@ -5,12 +5,12 @@ description: A signed archive preserves Canonical rootfs records and stages the 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - packaging/node-lxc/proxmox_template.py
-  - packaging/node-lxc/node_lxc_artifact.py
-  - packaging/node-lxc/tests/test_node_lxc.py
+  - deploy/node/lxc/proxmox_template.py
+  - deploy/node/lxc/node_lxc_artifact.py
+  - deploy/node/lxc/tests/test_node_lxc.py
 sources:
   - title: Native template build and verification
-    resource: ../../packaging/node-lxc/README.md
+    resource: ../../deploy/node/lxc/README.md
   - title: ADR 0036 unprivileged LXC node template
     resource: ../../docs/adr/0036-node-lxc-template.md
 ---

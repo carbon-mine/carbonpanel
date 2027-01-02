@@ -8,7 +8,7 @@ package services
 import (
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 func TestLoaderPinForUpdateClearsAcrossLoaderFamilies(t *testing.T) {

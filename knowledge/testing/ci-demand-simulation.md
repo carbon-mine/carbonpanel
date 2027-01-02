@@ -5,9 +5,9 @@ description: Compare runner costs and gate delays using a pinned trace and expli
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - scripts/ci_simulator.py
-  - scripts/test_ci_simulator.py
-  - scripts/testdata/ci_timings.csv
+  - scripts/ci/ci_simulator.py
+  - scripts/ci/test_ci_simulator.py
+  - scripts/ci/testdata/ci_timings.csv
 sources:
   - title: Offline PR concurrency model and assumptions
     resource: ../../docs/research/ci-simulator.md
@@ -15,7 +15,7 @@ sources:
 
 # Replay
 
-Run `python scripts/ci_simulator.py --raw` to inspect per-job timelines.
+Run `python scripts/ci/ci_simulator.py --raw` to inspect per-job timelines.
 Observed timings start at the attempt, not the PR event; developer wait is unknown.
 Compare the held-out baseline before interpreting forecasts. Refresh timings
 and the dependency model together when the workflow changes.

@@ -1,34 +1,34 @@
 ---
 type: Architecture
 title: "Node VM artifact — Rule"
-description: "The node VM artifact (packaging/node-vm/, drivers in scripts/node_vm_*.py)"
+description: "The node VM artifact (deploy/node/vm/, commands in scripts/node_vm_*.py)"
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-vm, scripts/node_vm_build.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, scripts/test_node_vm_build.py, scripts/test_node_vm_integrity.py, scripts/test_node_vm_upgrade.py, scripts/test_node_vm_enroll.py, scripts/test_node_vm_verify_image.py, packaging/node-vm/qualification/VM-BOOT-QUALIFICATION.md]
+code_refs: [deploy/node/vm, scripts/node_vm_build.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, deploy/node/vm/test_node_vm_build.py, deploy/node/vm/test_node_vm_integrity.py, deploy/node/vm/test_node_vm_upgrade.py, deploy/node/vm/test_node_vm_enroll.py, deploy/node/vm/test_node_vm_verify_image.py, deploy/node/vm/qualification/VM-BOOT-QUALIFICATION.md]
 sources:
   - title: Parent concept
     resource: node-vm-artifact.md
 ---
 # Rule
 
-The node VM artifact (`packaging/node-vm/`, drivers in `scripts/node_vm_*.py`)
+The node VM artifact (`deploy/node/vm/`, commands in `scripts/node_vm_*.py`)
 is the QCOW2 + cloud-init build definition for the VM-isolation option of the
 managed-node runtime. It is packaging only: no live provisioning, no host
 config change, no registry push and no release.
 
 - One owned VM per node. Each VM has a unique instance-id, domain UUID and MAC;
   identities are never shared. The boundary is a separate kernel, not a proven
-  isolation claim ([isolation](../../packaging/node-vm/docs/isolation.md)).
+  isolation claim ([isolation](../../deploy/node/vm/docs/isolation.md)).
 - Base images are pinned to **immutable dated** Ubuntu 24.04 `release-20261017`
   URLs (amd64/arm64) with **real verified SHA256** values from the upstream
   GPG-signed `SHA256SUMS` and the official signing key fingerprint
   `D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81`; retrieval evidence is in
-  `packaging/node-vm/provenance/RETRIEVAL-EVIDENCE.md`. Synthetic placeholders
+  `deploy/node/vm/provenance/RETRIEVAL-EVIDENCE.md`. Synthetic placeholders
   exist only in `base-images.fixture.json` for explicit fixture-mode tests.
   Artifact mode fails closed on placeholder/synthetic digests, moving
   `/release/` or `/current/` URLs, or missing signature evidence; a real build
   must still download and rehash the image. No host or other-image fallback.
-  The target matrix is `packaging/node-vm/MATRIX.md`.
+  The target matrix is `deploy/node/vm/MATRIX.md`.
 - Seed files, checksum manifest, CycloneDX 1.5 SBOM and build plan are
   deterministic from pinned inputs and `SOURCE_DATE_EPOCH`; `--check` asserts
   byte-identical rebuilds. Raw QCOW2 bytes are verified by checksum, not claimed

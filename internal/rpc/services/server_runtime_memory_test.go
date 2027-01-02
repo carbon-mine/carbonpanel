@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/domain/jvmmemory"
 	"connectrpc.com/connect"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 )
@@ -195,8 +195,8 @@ func TestStartServerPublishesStagedMemoryIntoTheDockerRuntime(t *testing.T) {
 
 	hostConfig, ok := body["HostConfig"].(map[string]any)
 	require.True(t, ok)
-	want := utils.CalculateMemoryAllocation(2045)
-	_, wantBytes := utils.EnsureMemoryHeadroom(want.MaxMemoryMB, want.ContainerLimitMB)
+	want := jvmmemory.CalculateMemoryAllocation(2045)
+	_, wantBytes := jvmmemory.EnsureMemoryHeadroom(want.MaxMemoryMB, want.ContainerLimitMB)
 	require.EqualValues(t, wantBytes, hostConfig["Memory"])
 	require.EqualValues(t, wantBytes, hostConfig["MemorySwap"])
 

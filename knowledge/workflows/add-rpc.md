@@ -8,14 +8,15 @@ code_refs:
   - proto/carbonpanel/v1
   - internal/rbac
   - internal/rpc
-  - web/carbon-panel/src/lib/proto
+  - gen/go/carbonpanel/v1
+  - web/src/lib/proto
 ---
 
 # Steps
 
 1. Add the method and messages to the relevant `.proto` file in
    `proto/carbonpanel/v1`.
-2. Run `make proto` to regenerate Go and TypeScript code. A backward-compatible
+2. Run `make proto` to regenerate `gen/go` and `web/src/lib/proto`. A backward-compatible
    field on an existing request message (for example
    `OpenStreamRequest.download_session_id`) reuses that procedure's existing
    permission mapping; it still needs positive and negative coverage at the

@@ -36,7 +36,7 @@ Several current pages are sparse or contain older deployment/version guidance.
 
 Descriptions should contain the problem, target pages, scope, acceptance criteria,
 verification and source references below. Include a link to this plan and
-`docs/website-publishing.md`. Do not copy private infrastructure or workstation
+`docs/deployment/website-publishing.md`. Do not copy private infrastructure or workstation
 details into Jira.
 
 ## Proposed navigation

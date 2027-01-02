@@ -9,7 +9,7 @@ import { launchReviewBrowser } from "../../review/browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = path.join(here, "module-forms");
-const project = path.resolve(here, "../../../web/carbon-panel");
+const project = path.resolve(here, "../../../web");
 const requireFrontend = createRequire(path.join(project, "package.json"));
 const { createServer, build, preview } = await import(
   pathToFileURL(requireFrontend.resolve("vite")).href

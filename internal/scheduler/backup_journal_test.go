@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
 )
 
 func TestBackupJournalIsActiveBeforeTheArchiveStarts(t *testing.T) {

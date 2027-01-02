@@ -8,9 +8,9 @@ package mcp
 import (
 	"context"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"connectrpc.com/connect"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 )
 
 // ListStagedChanges has a filter but no server-side result limit. Bound the

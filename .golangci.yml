@@ -17,7 +17,7 @@ linters:
 
   exclusions:
     paths:
-      - pkg/proto # generated protobuf/connect code
+      - ^gen/go/ # generated protobuf/connect code
 
 issues:
   # Report every finding instead of stopping at golangci-lint's default caps

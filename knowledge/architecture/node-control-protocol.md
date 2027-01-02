@@ -4,7 +4,7 @@ title: Node control protocol
 description: A versioned typed contract for managed nodes; responses carry no secrets and routing never falls back to a legacy endpoint.
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/node_control.proto, pkg/proto/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/rpc/node_control_contract_test.go]
+code_refs: [proto/carbonpanel/v1/node_control.proto, gen/go/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/rpc/node_control_contract_test.go]
 sources:
   - title: ADR 0019 node control contract
     resource: ../../docs/adr/0019-node-control-contract.md

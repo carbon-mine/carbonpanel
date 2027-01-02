@@ -4,7 +4,7 @@ title: Public demo runtime seams
 description: Non-RPC guard policies, canonical fixture IDs and typed refusals keep the public demo navigable but unable to reach a real origin.
 status: draft
 owners: [oss-runtime]
-code_refs: [web/carbon-panel/src/lib/public-demo/guard.ts, web/carbon-panel/src/lib/public-demo/ids.ts, web/carbon-panel/src/lib/public-demo/boot.ts, web/carbon-panel/src/lib/public-demo/content, web/carbon-panel/src/lib/public-demo/fleet, web/carbon-panel/src/lib/public-demo/proxy, web/carbon-panel/src/lib/public-demo/settings, web/carbon-panel/src/lib/public-demo/players, web/carbon-panel/src/lib/public-demo/studio, web/carbon-panel/src/lib/api/auth-persistence.ts, web/carbon-panel/src/lib/components/carbon/CarbonShell.svelte, web/carbon-panel/src/lib/components/server-ui/ServerTabPanel.svelte, "web/carbon-panel/src/routes/servers/[[]id]/+page.svelte", web/carbon-panel/src/routes/docs/api/+page.svelte, scripts/demo-gate/matrix.json]
+code_refs: [web/src/lib/public-demo/guard.ts, web/src/lib/public-demo/ids.ts, web/src/lib/public-demo/boot.ts, web/src/lib/public-demo/content, web/src/lib/public-demo/fleet, web/src/lib/public-demo/proxy, web/src/lib/public-demo/settings, web/src/lib/public-demo/players, web/src/lib/public-demo/studio, web/src/lib/api/auth-persistence.ts, web/src/lib/components/carbon/CarbonShell.svelte, web/src/lib/components/server-ui/ServerTabPanel.svelte, "web/src/routes/servers/[[]id]/+page.svelte", web/src/routes/docs/api/+page.svelte, scripts/demo-gate/matrix.json]
 ---
 
 # Choice

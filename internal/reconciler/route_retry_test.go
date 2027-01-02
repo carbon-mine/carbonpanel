@@ -13,8 +13,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/stretchr/testify/require"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 // refusingProxy serves one hostname and refuses the next refusals updates.

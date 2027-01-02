@@ -13,10 +13,10 @@ code_refs:
   - cmd/carbon-dev-supervisor
   - scripts/testdata/dev-process
   - .air.toml
-  - web/carbon-panel/vite.config.ts
+  - web/vite.config.ts
 sources:
   - title: Development commands
-    resource: ../../docs/development.md
+    resource: ../../docs/development/README.md
 ---
 
 # Procedure
@@ -25,6 +25,10 @@ Use `bun run dev`; shell wrappers and Make delegate to the same launcher.
 It builds the complete Go command package and owns only the process trees it
 starts. Child failure stops its peer. Ctrl+C stops that session; name-based
 machine-wide process cleanup is unsupported.
+
+Air watches edits in `cmd`, `internal` and `gen/go`. Stop the development session
+before installing regenerated bindings, then restart: the generator swaps
+directories and active Windows watchers can block the rename.
 
 Windows commands use a native helper; Windows assigns the suspended root to a
 kill-on-close Job Object during creation, before it resumes. It owns descendants

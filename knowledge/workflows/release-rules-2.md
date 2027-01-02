@@ -9,7 +9,7 @@ sources:
     resource: release.md
 ---
   the exact `mod-vMAJOR.MINOR.PATCH` ref; build uses `git show-ref --verify`,
-  never a glob existence check. The durable release record completes before any
+  not a glob. Match HEAD for staging and publication. The durable release record completes before any
   alias moves; each move re-checks the actual registry alias digest against
   durable digest-to-version evidence and refuses on uncertainty. Main `edge` and
   Pages effects use the same gate: an ordinary verified merge builds and
@@ -23,9 +23,10 @@ sources:
   publication uses a fixed channel-wide non-cancelling group (`cd-publish-edge`
   / `pages-deploy`) with no SHA, so publishes of different commits serialize on
   the moving alias and routine builds cannot cancel an in-flight write. An
-  operator checkbox is never CI evidence. IndexNow notification is deferred
-  because URLs come from a push diff while deployment is dispatch-only. A scoped
-  publish-boundary opt-in needs release-auditor review before held merges.
+  operator checkbox is never CI evidence. A scoped publish-boundary opt-in needs
+  release-auditor review before held merges.
+- After a successful Pages deployment, the workflow may submit mapped URLs to IndexNow (ten-minute cooldown).
+  The diff starts at the previous successful deployment SHA, not necessarily the source of rollback content.
 - Human-readable `build-YYYY-MM-DD-HHMMSS` aliases are immutable additions at
   exact existing digests, not releases or channels, and carry no SHA fragment.
   They are recomputed from the checked-in mapping by

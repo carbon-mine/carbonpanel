@@ -108,7 +108,8 @@ Recommended upgrade workflow:
     scripts/snapshot-panel-db.sh
     scripts/compose-upgrade.sh
     scripts/compose-upgrade-rollback.sh
-  (see docs/getting-started/docker-compose/ and docs/runbook-panel-db-restore.md)
+  (see https://carbonpanel.dev/docs/getting-started/docker-compose/ and
+   docs/operations/runbook-panel-db-restore.md)
 EOF
 }
 

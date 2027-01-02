@@ -19,7 +19,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/athNdev/carbon-panel/internal/noderuntime/agent"
+	"carbonmine.dev/panel/internal/noderuntime/agent"
 )
 
 func runAgent(args []string) error {

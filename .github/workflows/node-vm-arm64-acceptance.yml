@@ -29,14 +29,27 @@ on:
     paths:
       - '.github/workflows/node-vm-arm64-acceptance.yml'
       - 'scripts/node_vm_arm64_acceptance.py'
-      - 'scripts/test_node_vm_arm64_acceptance.py'
+      - 'scripts/__init__.py'
+      - 'scripts/node/__init__.py'
+      - 'scripts/node/node_vm_arm64_acceptance.py'
+      - 'scripts/node/test_node_vm_arm64_acceptance.py'
       - 'scripts/node_vm_boot_qual.py'
-      - 'scripts/test_node_vm_boot_qual.py'
-      - 'scripts/node_vm_gpt.py'
-      - 'scripts/test_node_vm_gpt.py'
       - 'scripts/node_vm_build.py'
       - 'scripts/node_vm_verify_image.py'
-      - 'packaging/node-vm/**'
+      - 'deploy/__init__.py'
+      - 'deploy/node/__init__.py'
+      # Keep the artifact inputs and the existing boot-specific Python scope.
+      - 'deploy/node/vm/**'
+      - '!deploy/node/vm/*.py'
+      - '!deploy/node/vm/build-runtime-qcow2.sh'
+      - 'deploy/node/vm/__init__.py'
+      - 'deploy/node/vm/paths.py'
+      - 'deploy/node/vm/node_vm_boot_qual.py'
+      - 'deploy/node/vm/test_node_vm_boot_qual.py'
+      - 'deploy/node/vm/node_vm_gpt.py'
+      - 'deploy/node/vm/test_node_vm_gpt.py'
+      - 'deploy/node/vm/node_vm_build.py'
+      - 'deploy/node/vm/node_vm_verify_image.py'
 
 permissions:
   contents: read
@@ -108,7 +121,7 @@ jobs:
           DISK_SIZE: ${{ inputs.disk_size }}
         run: |
           set -euo pipefail
-          python3 scripts/node_vm_arm64_acceptance.py \
+          python3 -m scripts.node.node_vm_arm64_acceptance \
             --image "$WORK/inputs/ubuntu-24.04-server-cloudimg-arm64.img" \
             --sha256sums "$WORK/inputs/SHA256SUMS" \
             --workspace "$WORK/run" \

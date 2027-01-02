@@ -11,11 +11,13 @@ on:
   pull_request:
     paths:
       - '.github/workflows/proxmox-controller-ct.yml'
-      - 'packaging/proxmox-controller-ct/**'
+      - 'deploy/__init__.py'
+      - 'deploy/panel/__init__.py'
+      - 'deploy/panel/ct/**'
+      - 'deploy/panel/proxmox/install-carbon-panel.sh'
+      - 'scripts/proxmox/install-carbon-panel.sh'
       - 'scripts/proxmox_controller_ct.py'
-      - 'scripts/test_proxmox_controller_ct.py'
       - 'scripts/ct_release_draft_gate.py'
-      - 'scripts/test_ct_release_draft_gate.py'
       - 'scripts/runtime_artifacts.py'
   workflow_dispatch:
     inputs:
@@ -51,7 +53,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Targeted fixtures (archive/root shape/ownership/startup/refusal/pin/publication/draft gates)
-        run: python3 -m unittest scripts.test_proxmox_controller_ct scripts.test_ct_release_draft_gate -v
+        run: python3 -m unittest deploy.panel.ct.test_proxmox_controller_ct deploy.panel.ct.test_ct_release_draft_gate -v
       - name: Verify manifest against canonical Stable contract
         run: python3 scripts/proxmox_controller_ct.py verify-manifest
       - name: Install base-build tooling and pin the official Debian 13 key
@@ -83,9 +85,9 @@ jobs:
         run: |
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json
-          m = json.load(open("packaging/proxmox-controller-ct/manifest.json"))
+          m = json.load(open("deploy/panel/ct/manifest.json"))
           r = m["runtime"]
-          p = json.load(open("packaging/proxmox-controller-ct/docker-packages.json"))
+          p = json.load(open("deploy/panel/ct/docker-packages.json"))
           print(f"CT_APT_SUITE={r['apt_suite']}")
           print(f"CT_APT_REPO={r['apt_repo']}")
           print(f"CT_KEY_FINGERPRINT={r['apt_key_fingerprint']}")
@@ -101,14 +103,14 @@ jobs:
             "$RUNNER_TEMP/rootfs/etc/apt/trusted.gpg.d/debian-archive-key-13.gpg"
       - name: Provision signed Docker/upstream packages into the rootfs
         run: |
-          curl -fsSL "$(python3 -c 'import json;print(json.load(open("packaging/proxmox-controller-ct/manifest.json"))["runtime"]["apt_key_url"])')" -o "$RUNNER_TEMP/docker.asc"
+          curl -fsSL "$(python3 -c 'import json;print(json.load(open("deploy/panel/ct/manifest.json"))["runtime"]["apt_key_url"])')" -o "$RUNNER_TEMP/docker.asc"
           gpg --show-keys --with-colons "$RUNNER_TEMP/docker.asc" | awk -F: '$1=="fpr"{print $10; exit}' \
             | grep -Fxq "$CT_KEY_FINGERPRINT" || { echo "Docker key fingerprint mismatch"; exit 1; }
           # Docker serves ASCII armor; apt signed-by needs a binary keyring.
           gpg --dearmor < "$RUNNER_TEMP/docker.asc" > "$RUNNER_TEMP/docker.gpg"
           sudo install -d "$RUNNER_TEMP/rootfs/work"
           sudo cp "$RUNNER_TEMP/docker.gpg" "$RUNNER_TEMP/rootfs/work/docker.gpg"
-          sudo cp packaging/proxmox-controller-ct/prepare-packages.sh "$RUNNER_TEMP/rootfs/prepare.sh"
+          sudo cp deploy/panel/ct/prepare-packages.sh "$RUNNER_TEMP/rootfs/prepare.sh"
           sudo tee "$RUNNER_TEMP/rootfs/run-prepare.sh" >/dev/null <<EOF
           #!/bin/bash
           set -euo pipefail
@@ -194,10 +196,10 @@ jobs:
           CI_VERIFIED: ${{ steps.ci.outputs.verified }}
         run: |
           set -euo pipefail
-          PINNED_VERSION=$(jq -er '.controller.version' packaging/proxmox-controller-ct/manifest.json)
-          PINNED_TAG=$(jq -er '.product.tag' "packaging/proxmox-controller-ct/approved-pins/${PINNED_VERSION}.json")
-          PINNED_COMMIT=$(jq -er '.product.commit' "packaging/proxmox-controller-ct/approved-pins/${PINNED_VERSION}.json")
-          PINNED_DIGEST=$(jq -er '.product.stage_digest' "packaging/proxmox-controller-ct/approved-pins/${PINNED_VERSION}.json")
+          PINNED_VERSION=$(jq -er '.controller.version' deploy/panel/ct/manifest.json)
+          PINNED_TAG=$(jq -er '.product.tag' "deploy/panel/ct/approved-pins/${PINNED_VERSION}.json")
+          PINNED_COMMIT=$(jq -er '.product.commit' "deploy/panel/ct/approved-pins/${PINNED_VERSION}.json")
+          PINNED_DIGEST=$(jq -er '.product.stage_digest' "deploy/panel/ct/approved-pins/${PINNED_VERSION}.json")
           test "$VERSION" = "controller-ct-v$PINNED_VERSION"
           identity="oss-runtime $REPOSITORY $RUN_ID $VERSION ${SHA:0:12} ${ART_SHA:0:12}"
           INDEX=$(curl --fail --silent --show-error --retry 3 https://carbonpanel.dev/version-index.json)
@@ -210,7 +212,7 @@ jobs:
           test "$LIVE_STABLE_COMMIT" = "$PINNED_COMMIT"
           test "$LIVE_STABLE_DIGEST" = "$PINNED_DIGEST"
           # Independently verify the public Stable marker and the exact product release record.
-          python3 -c 'import sys; from scripts.release import verify_live_stable; verify_live_stable(*sys.argv[1:])' \
+          python3 -c 'import sys; from scripts.releases.release import verify_live_stable; verify_live_stable(*sys.argv[1:])' \
             "$LIVE_STABLE_TAG" "$LIVE_STABLE_COMMIT" "$LIVE_STABLE_DIGEST"
           python3 scripts/release.py verify-release-record --version "$PINNED_TAG" \
             --commit "$PINNED_COMMIT" --digest "$PINNED_DIGEST"
@@ -218,7 +220,7 @@ jobs:
           skopeo inspect --raw "docker://ghcr.io/${REPOSITORY,,}@$LIVE_STABLE_DIGEST" > "$RUNNER_TEMP/stable-index.json"
           test "sha256:$(sha256sum "$RUNNER_TEMP/stable-index.json" | cut -d' ' -f1)" = "$LIVE_STABLE_DIGEST"
           LIVE_STABLE_AMD64_DIGEST=$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest] | select(length == 1) | .[0]' "$RUNNER_TEMP/stable-index.json")
-          PINNED_AMD64_DIGEST=$(jq -er '.image.amd64_manifest_digest' "packaging/proxmox-controller-ct/approved-pins/${PINNED_VERSION}.json")
+          PINNED_AMD64_DIGEST=$(jq -er '.image.amd64_manifest_digest' "deploy/panel/ct/approved-pins/${PINNED_VERSION}.json")
           test "$LIVE_STABLE_AMD64_DIGEST" = "$PINNED_AMD64_DIGEST"
           args=(--event workflow_dispatch --ref refs/heads/main --trusted-sha "$SHA"
                 --version "$VERSION" --artifact-sha256 "$ART_SHA" --identity "$identity" --publish
@@ -294,7 +296,7 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE="ghcr.io/${REPOSITORY,,}"
-          STABLE_DIGEST=$(jq -er '.controller.ghcr_digest | select(test("^sha256:[0-9a-f]{64}$"))' packaging/proxmox-controller-ct/manifest.json)
+          STABLE_DIGEST=$(jq -er '.controller.ghcr_digest | select(test("^sha256:[0-9a-f]{64}$"))' deploy/panel/ct/manifest.json)
           SUBJECT="$IMAGE@$STABLE_DIGEST"
           TYPE=application/vnd.carbonpanel.proxmox.controller-ct.v1
           MANIFEST="$RUNNER_TEMP/ct-attachment.json"

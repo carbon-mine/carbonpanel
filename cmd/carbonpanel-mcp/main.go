@@ -18,7 +18,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/athNdev/carbon-panel/internal/mcp"
+	"carbonmine.dev/panel/internal/mcp"
 )
 
 // Build metadata. The distribution lane injects these with linker flags:

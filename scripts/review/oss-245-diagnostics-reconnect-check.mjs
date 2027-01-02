@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchReviewBrowser } from './browser.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const project = path.resolve(here, '../../web/carbon-panel');
+const project = path.resolve(here, '../../web');
 const fixture = path.join(project, 'e2e', 'oss-245-diagnostics-reconnect');
 const requireFrontend = createRequire(path.join(project, 'package.json'));
 const { createServer } = await import(pathToFileURL(requireFrontend.resolve('vite')).href);

@@ -4,8 +4,8 @@ title: "Container privileges — Rule + Why + How to check"
 description: "Do not add privileged, broad capabilities, host mounts or a writable Docker"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, pkg/runtimeprofile, docker]
-verified: { by: agent:opencode, at: 2026-11-19 }
+code_refs: [internal/docker, internal/integration/runtimeprofile, internal/testkit/runtimecontract, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
+verified: { by: agent:codex, at: 2027-01-02 }
 sources:
   - title: Parent concept
     resource: container-privileges.md
@@ -25,10 +25,11 @@ host or the Docker socket can escape that boundary.
 # How to check
 
 - Inspect the effective config after overrides, not only the defaults.
-  `docker.PreflightRuntime` runs on the resolved request in
-  `Client.CreateContainer` and refuses a container that cannot boot before the
-  daemon is asked to create anything. The checks themselves are
-  `pkg/runtimeprofile`, which has no panel database, handler, or protobuf types.
+  `Client.CreateContainer` calls `DescribeRuntime` on the resolved request and
+  `PreflightProfile` refuses fatal findings before daemon create. The rules in
+  `internal/integration/runtimeprofile` have no Panel database, handler or
+  protobuf dependency. Keep `internal/testkit/runtimecontract` test-only.
+- Run `go test ./internal/integration/runtimeprofile ./internal/docker -run '^(TestContract|TestRuntimeQualificationMatrix|TestModuleConfinement.*)$'` for the fixtures.
 - A new mount needs a path and a reason; a new capability needs a named
   requirement.
 - Do not copy a hardening exemption from one image to another.

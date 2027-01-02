@@ -1,7 +1,13 @@
 # PR #729 CodeRabbit Review Triage
 
+> Historical review of [PR #729](https://github.com/carbon-mine/carbonpanel/pull/729).
+> The labels below refer to the reviewed branch, not the current backlog.
+> See the [split record](pr729-nightly-stabilization.md) before interpreting
+> the removed mod-update findings.
+
 **PR:** feat: v2.1.1 improvements (#729, `feat/v2.1.1-improvements`)  
-**Source artifacts:** the CodeRabbit review bodies for PR #729 (2 bodies, split by `===SPLIT===`) and the 7 extracted inline actionable comments, fetched from the PR review API into the agent's scratch directory (not tracked, so no workstation path is recorded here).  
+**Source artifacts:** the CodeRabbit review bodies for PR #729 (2 bodies, split by `===SPLIT===`) and the 7 extracted inline actionable comments from the PR review API.
+
 **Triage date:** 2026-11-23  
 **Scope note:** The first review body explicitly states "5 more major findings are in follow-up comments..." and "48 more minor findings are in follow-up comments..." that are not present in the provided review-body artifact. This triage covers the 7 extracted inline comments, the outside-diff comment, and actionable findings visible in the provided review bodies. It does **not** fabricate dispositions for follow-up comments absent from the artifacts.
 
@@ -96,15 +102,15 @@
 
 | Item | Status | Evidence / notes |
 |---|---|---|
-| A1 | **ACCEPTED (independent review)** | Nether heightmap/storage-logical split fixed in `internal/worldlib/chunk_surface.go`, `chunk_surface_test.go`, `internal/worldterrain/dimension.go`; knowledge updated. Reviewer `ses_df70b23e8ffe0CR8xiLX9uKTzg`. |
-| A2/A3/A5 | **ACCEPTED (independent review)** | Publish-time digest precheck, retryability/transient staging propagation, publish-time mod candidate recheck + server version/loader gate. Reviewer `ses_df6ce6d6cffeJ2n9EqEqJ54LuA` applied a small fix: removed `StagedContentChange.BeforeCreate` lock-regression hook and added lock-tolerant best-effort server reload in `stage_content.go`; targeted db/staging/services checks reported passing. |
-| A4 | **IN REVIEW** | SSRF/egress fix implemented by `ses_df6cd4069ffeUGERFD0L32t68e` (guarded egress client, redirect/initial validation, proxy bypass closed, regression tests). Independent review pending. |
-| A6/A11/A13/A14/A15 | **ACCEPTED (independent review)** | Frontend mod-update/dependency/install-context fixes; svelte-check 0/0, targeted browser tests 40/40, prettier/eslint/knowledge-lint pass. Reviewer `ses_df6f236d6ffez93Wy0oc2cd248`. |
-| A7/A8/A9/A10 | **ACCEPTED (independent review)** | Scheduler claim/persistence/timezone fixes; scheduler tests and knowledge-lint pass. Reviewer `ses_df753c3f7ffeZhmc4BgQh7CxoF`. |
-| A12/A16/A17/A18 | **ACCEPTED (independent re-review)** | Mod compatibility fail-closed/normalization/pre-release/dependency fixes; `ImportUploadedMod` intentionally staging-only with regression test; MCP/web descriptions updated. Reviewer `ses_df7035f4bffeFLAkM0L7KNKOCK`. Proto `mod.pb.go`/`mod_pb.ts` regenerated. |
+| A1 | **ACCEPTED (independent review)** | Nether heightmap/storage-logical split fixed in `internal/worldlib/chunk_surface.go`, `chunk_surface_test.go`, `internal/worldterrain/dimension.go`; knowledge updated. |
+| A2/A3/A5 | **ACCEPTED (independent review)** | Publish-time digest precheck, retryability/transient staging propagation, publish-time mod candidate recheck + server version/loader gate. Review fix: removed `StagedContentChange.BeforeCreate` lock-regression hook and added lock-tolerant best-effort server reload in `stage_content.go`; targeted db/staging/services checks reported passing. |
+| A4 | **IN REVIEW** | SSRF/egress fix implemented (guarded egress client, redirect/initial validation, proxy bypass closed, regression tests). Independent review pending. |
+| A6/A11/A13/A14/A15 | **ACCEPTED (independent review)** | Frontend mod-update/dependency/install-context fixes; svelte-check 0/0, targeted browser tests 40/40, prettier/eslint/knowledge-lint pass. |
+| A7/A8/A9/A10 | **ACCEPTED (independent review)** | Scheduler claim/persistence/timezone fixes; scheduler tests and knowledge-lint pass. |
+| A12/A16/A17/A18 | **ACCEPTED (independent re-review)** | Mod compatibility fail-closed/normalization/pre-release/dependency fixes; `ImportUploadedMod` intentionally staging-only with regression test; MCP/web descriptions updated. Proto `mod.pb.go`/`mod_pb.ts` regenerated. |
 | A19 | **ADDRESSED in current tree** | `UpdateServer` scans with destination loader when loader+mcVersion change together (`internal/rpc/services/server.go`). |
-| A20 | **ALREADY ADDRESSED in current tree** | `server_version_compat.go` resolves `cfg.ActualLevelName()` and passes it to `incompatibleInstalledContent`/`GetDatapacksPath`; regression `TestUpdateServerRefusesIncompatibleDatapackDowngradeInCustomLevel` present. Verified by `ses_df6cd4076ffdVR3n8UWvj85zgW` (targeted tests/vet pass). |
-| A21 | **ALREADY ADDRESSED in current tree** | `suppressStopAnnouncement` returns false only on nil; defers on active-owner sentinel and on unknown/read errors via pending-stop flush; regression `TestJournalReadFailureDefersStopAnnouncement` present. Verified by `ses_df6cd4071ffeCJwMYG0GzHrXD9` (`go test ./internal/reconciler/...`, `go vet` pass). |
+| A20 | **ALREADY ADDRESSED in current tree** | `server_version_compat.go` resolves `cfg.ActualLevelName()` and passes it to `incompatibleInstalledContent`/`GetDatapacksPath`; regression `TestUpdateServerRefusesIncompatibleDatapackDowngradeInCustomLevel` present. Verified (targeted tests/vet pass). |
+| A21 | **ALREADY ADDRESSED in current tree** | `suppressStopAnnouncement` returns false only on nil; defers on active-owner sentinel and on unknown/read errors via pending-stop flush; regression `TestJournalReadFailureDefersStopAnnouncement` present. Verified (`go test ./internal/reconciler/...`, `go vet` pass). |
 | A22 | **ADDRESSED in current tree** | `field-appearance.mjs` no longer references `/worlds`/`Map status`; confirm in CI. |
 | CI a11y script regressions | **FIXED in working tree** | `scripts/manual-review/e2e/a11y-check.mjs`: SHELL_FOCUS updated for OSS-465 copy, assertTabPanels accepts OSS-464 persistent hidden tabpanels. |
 | MCP doc drift | **FIXED in working tree** | `knowledge/architecture/mcp-server-rule-2.md` count claim 241→243; `TestMCPDocsCatalogueCountsMatchSourceOfTruth` passes. |

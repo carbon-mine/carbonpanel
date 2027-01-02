@@ -18,17 +18,17 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	pkgdownload "carbonmine.dev/panel/internal/platform/download"
+	"carbonmine.dev/panel/internal/platform/logger"
+	pkgupload "carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc"
+	"carbonmine.dev/panel/internal/rpc/handlers"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/rpc"
-	"github.com/athNdev/carbon-panel/internal/rpc/handlers"
-	pkgdownload "github.com/athNdev/carbon-panel/pkg/download"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	pkgupload "github.com/athNdev/carbon-panel/pkg/upload"
 )
 
 // streamFixture builds real typed Connect clients and real REST handlers in

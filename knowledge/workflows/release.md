@@ -4,29 +4,34 @@ title: Release
 description: The checks and artifacts required before a tagged Carbon Panel release.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/release.py, scripts/registry_mirror.py, scripts/test_registry_mirror.py, scripts/go_mod_download.py, scripts/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, docker/Dockerfile.release, docker/Dockerfile.carbon-panel]
+code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/releases/README.md, scripts/release.py, scripts/releases/release.py, scripts/releases/registry_mirror.py, scripts/releases/test_registry_mirror.py, scripts/go_mod_download.py, scripts/ci/go_mod_download.py, scripts/ci/test_go_mod_download.py, scripts/releases/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, deploy/release/Dockerfile.release, deploy/panel/Dockerfile.carbon-panel, deploy/panel/build.sh, deploy/panel/docker-cd.sh, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, scripts/ci/module_build_scope.py]
 sources:
   - title: Continuous integration
     resource: ../../.github/workflows/ci.yml
   - title: Release operations and versioning
-    resource: ../../docs/releases.md
+    resource: ../../docs/releases/README.md
   - title: Release artifact decision
     resource: ../../docs/adr/0010-versioned-release-artifacts.md
   - title: Publication boundary and version domains
     resource: ../../docs/adr/0033-release-tag-and-publication-policy.md
   - title: Retrospective tag classification and product tag migration
-    resource: ../../docs/release-history.md
+    resource: ../../docs/releases/release-history.md
   - title: Disposable real-binary upgrade rehearsal decision
     resource: ../../docs/adr/0044-disposable-upgrade-rehearsal-ci.md
   - title: Verified runtime artifact installation
     resource: ../../docs/node-runtime/verified-artifacts-install.md
 ---
 
+Before creating a tag, select the release guide and history together from the
+target commit. Reject mixed layouts. Only the exact [navigation page](../../docs/releases.md)
+may accompany the current pair at the former guide path; never publish it as
+the guide. Preserve that page for links in older release bundles.
+
 Panel publication writes the Carbon Mine GHCR package and the legacy Docker Hub
 repository. The mirror copies approved Docker Hub manifests to the organization
 repository by digest. It preserves existing version tags, checks public release
 manifests for new versions, and verifies aliases against the public version index.
-See [Mirroring published images](../../docs/releases.md#mirroring-published-images).
+See [Mirroring published images](../../docs/releases/README.md#mirroring-published-images).
 Release site qualification keeps exact commit pins valid through the approved
 GitHub repository transfer redirect.
 Nightly digest staging and new published Nightly docs use the organization
@@ -44,12 +49,12 @@ and served docs using the repository that owns the publication workflow.
 - [Release — Rules (part 4)](release-rules-4.md) — or reclassified as a successful check.
 - [Release — Read next](release-read-next.md) — Detailed guidance on read next.
 
-The developer-input check selects module image rehearsals on pull requests
-by comparing the verified base parent with the merge tree used by the build.
-Ambiguous comparisons and shared controls rehearse both modules. Main push
-and publication still use full verification.
-
-Both launcher OS checks run on workflow-triggering main pushes. On pull requests,
-they only skip when the same verified comparison touches exclusively Geyser or
-Status source, Dockerfiles or Dockerfile-specific ignore files. Keep both launcher
-checks when comparison evidence is missing or when any other path is changed.
+Make and the module workflow name only Geyser and Status, never other
+products or fixtures. Historical builds use their own checkout's recipes.
+Stamp Panel and storage using that revision's `internal/buildinfo` import path.
+Check version, commit and date in both binaries. Verify [Go module availability](../decisions/go-module-boundary.md)
+separately from product tags.
+PR checks compare the verified base parent to the build's merge tree. Shared
+controls or ambiguity rehearse both modules. Both launcher OS checks run unless
+the verified diff touches only Geyser or Status source, recipes or their ignore
+files. Triggered main pushes and publication retain full verification.

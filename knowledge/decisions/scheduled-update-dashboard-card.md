@@ -5,13 +5,13 @@ description: The open staged batch appears as one compact card at the top of the
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/routes/servers
-  - web/carbon-panel/src/lib/components/server-ui/ScheduledChanges.svelte
-  - web/carbon-panel/src/lib/components/ScheduleChangesDialog.svelte
-  - web/carbon-panel/src/lib/stores/scheduled-batch.ts
-  - web/carbon-panel/src/routes/servers/scheduling-flow.dom.test.ts
-  - web/carbon-panel/src/routes/servers/scheduling-ui.contract.test.ts
-  - web/carbon-panel/src/routes/servers/scheduled-dashboard.dom.test.ts
+  - web/src/routes/servers
+  - web/src/lib/components/server-ui/ScheduledChanges.svelte
+  - web/src/lib/components/ScheduleChangesDialog.svelte
+  - web/src/lib/stores/scheduled-batch.ts
+  - web/src/routes/servers/scheduling-flow.dom.test.ts
+  - web/src/routes/servers/scheduling-ui.contract.test.ts
+  - web/src/routes/servers/scheduled-dashboard.dom.test.ts
 sources:
   - title: Staged server updates
     resource: ../invariants/staged-updates-rule.md

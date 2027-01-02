@@ -3,9 +3,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Package docscheck keeps the planning documents honest.
+// Package docscheck checks repository documentation against source.
 //
-// docs/plans/oss-feature-completeness-matrix.md is a source-backed inventory:
+// docs/testing/oss-feature-completeness-matrix.md is a source-backed inventory:
 // every row names the code that is supposed to implement the workflow. Those
 // paths rot silently whenever a package moves, and a stale row then reads as
 // evidence for a feature nobody can find. CheckMatrix resolves every reference
@@ -51,9 +51,9 @@ var pathAliases = []struct {
 	target string
 }{
 	{"Services/", "internal/rpc/services/"},
-	{"Components/", "web/carbon-panel/src/lib/components/"},
-	{"routes/", "web/carbon-panel/src/routes/"},
-	{"lib/", "web/carbon-panel/src/lib/"},
+	{"Components/", "web/src/lib/components/"},
+	{"routes/", "web/src/routes/"},
+	{"lib/", "web/src/lib/"},
 }
 
 // continuationRoots are tried when a reference is written relative to the
@@ -68,8 +68,8 @@ var continuationRoots = []string{
 	"internal/minecraft/",
 	"internal/scheduler/",
 	"internal/module/",
-	"web/carbon-panel/src/",
-	"web/carbon-panel/src/lib/components/",
+	"web/src/",
+	"web/src/lib/components/",
 	"docs/",
 }
 

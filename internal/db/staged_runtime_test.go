@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/domain/jvmmemory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -336,7 +336,7 @@ func TestStageServerRuntimeUpdateMemoryRoundTripsAndReverts(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, applied)
 	require.Equal(t, 2045, updated.Memory)
-	want := utils.CalculateMemoryAllocation(2045)
+	want := jvmmemory.CalculateMemoryAllocation(2045)
 	updatedCfg, err := store.GetServerConfig(ctx, server.ID)
 	require.NoError(t, err)
 	require.Equal(t, want.MaxMemoryStr, *updatedCfg.MaxMemory)
@@ -409,7 +409,7 @@ func TestRuntimeMemoryCompensationRestoresCustomConfigMirrors(t *testing.T) {
 
 	appliedCfg, err := store.GetServerConfig(ctx, server.ID)
 	require.NoError(t, err)
-	alloc := utils.CalculateMemoryAllocation(2045)
+	alloc := jvmmemory.CalculateMemoryAllocation(2045)
 	assert.Equal(t, alloc.MaxMemoryStr, *appliedCfg.Memory)
 	assert.Equal(t, alloc.MaxMemoryStr, *appliedCfg.MaxMemory)
 	assert.Equal(t, alloc.InitMemoryStr, *appliedCfg.InitMemory)
@@ -548,7 +548,7 @@ func TestRuntimeMemoryCompensationRefusesNewerConfigChangeAndRetries(t *testing.
 	require.NoError(t, err)
 	applied, _, err := store.ApplyStagedRuntimeChange(ctx, row.ID)
 	require.NoError(t, err)
-	alloc := utils.CalculateMemoryAllocation(2045)
+	alloc := jvmmemory.CalculateMemoryAllocation(2045)
 
 	// A later third-party mirror write must win instead of being overwritten
 	// by compensation.
@@ -609,7 +609,7 @@ func TestRuntimeMemoryCompensationLegacyRowWithoutMirrorEvidence(t *testing.T) {
 	assert.Equal(t, 2048, restored.Memory)
 	restoredCfg, err := store.GetServerConfig(ctx, server.ID)
 	require.NoError(t, err)
-	legacy := utils.CalculateMemoryAllocation(2048)
+	legacy := jvmmemory.CalculateMemoryAllocation(2048)
 	assert.Equal(t, legacy.MaxMemoryStr, *restoredCfg.MaxMemory)
 	assert.Equal(t, legacy.InitMemoryStr, *restoredCfg.InitMemory)
 	assert.Nil(t, restoredCfg.Memory)

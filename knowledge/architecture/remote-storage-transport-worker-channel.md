@@ -17,7 +17,7 @@ SHA-256, sequence checks, cancellation and at most 16 open handles/session.
 returns an explicit-commit writer. Whole-file helpers enforce 8 MiB on local,
 shared and worker adapters. Old workers refuse bulk operations with an upgrade
 error. Both line readers bound frames. Malformed channel I/O closes the session.
-See [limits and recovery](../../docs/storage-streaming.md).
+See [limits and recovery](../../docs/operations/storage-streaming.md).
 Binary upload completion/copy/download/manual-pack calls stream through this
 seam. File listings never read content to infer editability; filename/size supply
 that UI hint. Staged file publication keeps verified on-node undo files and a

@@ -31,9 +31,9 @@ import (
 	"strings"
 	"time"
 
-	db "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	db "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 // Field is one observed value. Source, ObservedAt and Confidence describe

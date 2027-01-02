@@ -4,7 +4,7 @@ title: Staged server updates
 description: Staging a config, mod, datapack, file, modpack, or module edit records the open batch and does not restart the server or write the live tree.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/db/staged_config.go, internal/db/staged_content.go, internal/db/staged_runtime.go, internal/rpc/services/stage_content.go, internal/rpc/services/update_batch.go, internal/rpc/services/server.go, internal/staging, internal/staging/publish.go, internal/staging/recovery.go, internal/staging/discard.go, internal/operation, internal/docker/cleanup.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, web/carbon-panel/src/lib/stores/scheduled-batch.ts, web/carbon-panel/src/lib/components/ScheduleChangesDialog.svelte, web/carbon-panel/src/lib/components/server-ui/ScheduledChanges.svelte, web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte, web/carbon-panel/src/routes/servers]
+code_refs: [internal/db/staged_config.go, internal/db/staged_content.go, internal/db/staged_runtime.go, internal/rpc/services/stage_content.go, internal/rpc/services/update_batch.go, internal/rpc/services/server.go, internal/staging, internal/staging/publish.go, internal/staging/recovery.go, internal/staging/discard.go, internal/operation, internal/docker/cleanup.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, web/src/lib/stores/scheduled-batch.ts, web/src/lib/components/ScheduleChangesDialog.svelte, web/src/lib/components/server-ui/ScheduledChanges.svelte, web/src/lib/components/carbon/CarbonFloatingActionBar.svelte, web/src/routes/servers]
 sources:
   - title: Staged update research
     resource: ../../docs/research/staged-update-application.md

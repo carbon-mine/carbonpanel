@@ -61,9 +61,9 @@ RED. The generated-artifact reproducibility check runs in the same job.
 The same strict command now also runs in **ordinary CI** as the `mcp-coverage`
 job in `.github/workflows/ci.yml`, on the Go version pinned by `go.mod`
 (1.26.11), with no `continue-on-error`. The job reuses
-`scripts/mcp-full-coverage-gate.sh` and
-`scripts/mcp-generated-artifacts-check.sh`, then builds `cmd/carbonpanel-mcp`
-and drives `scripts/test_mcp_real_binary.py`: a real stdio `initialize`,
+`scripts/mcp/mcp-full-coverage-gate.sh` and
+`scripts/mcp/mcp-generated-artifacts-check.sh`, then builds `cmd/carbonpanel-mcp`
+and drives `scripts/mcp/test_mcp_real_binary.py`: a real stdio `initialize`,
 PUBLIC `tools/list` and a read-only `tools/call` (`list_servers`) against a
 disposable owned Connect mock. No publication, registry or GHCR write was added.
 `TestFamilyAuditFullCoverageFailClosed` is the OSS-406 negative fixture: it
@@ -76,7 +76,7 @@ therefore makes ordinary CI RED with no waiver or tolerance change.
 
 Canonical generation: `go run ./internal/mcp/cataloggen` plus
 `go test ./internal/mcp/ -run TestContentDescriptorArtifact -update-content-descriptors`.
-`scripts/mcp-generated-artifacts-check.sh` reruns both and requires
+`scripts/mcp/mcp-generated-artifacts-check.sh` reruns both and requires
 `git diff --exit-code` on `catalog_data.go`, `integration_catalog.go`,
 `family_content_descriptors.json` and `family_audit_matrix.json`. The corrected
 LF-normalized `family_content_descriptors.json` is included explicitly in this

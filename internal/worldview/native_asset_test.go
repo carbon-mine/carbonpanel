@@ -10,7 +10,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/worldterrain"
+	"carbonmine.dev/panel/internal/worldterrain"
 )
 
 func TestNativeTileAssetUsesCanonicalCoordinates(t *testing.T) {

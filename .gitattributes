@@ -1,12 +1,16 @@
 knowledge/** text eol=lf
 knowledge/**/index.md merge=union
 *.sh text eol=lf
-web/carbon-panel/src/lib/design-system/tokens.css text eol=lf
+# The Buf transition gate compares checkout bytes to the archived base.
+proto/**/*.proto text eol=lf
+/buf.yaml text eol=lf
+/buf.lock text eol=lf
+web/src/lib/design-system/tokens.css text eol=lf
 # OSS-407: keep the byte-compared generated descriptor LF on every checkout.
 # Windows core.autocrlf=true otherwise converts it and reds TestContentDescriptorArtifact.
 internal/mcp/family_content_descriptors.json text eol=lf
 # The public demo copies this SVG into its byte-attested build output.
-web/carbon-panel/src/lib/public-demo/content/assets/demo-world-map.svg text eol=lf
+web/src/lib/public-demo/content/assets/demo-world-map.svg text eol=lf
 # These upstream BlueMap files and notices are verified byte-for-byte.
 third_party/bluemapweb/assets/** -text
 third_party/bluemapweb/lang/** -text

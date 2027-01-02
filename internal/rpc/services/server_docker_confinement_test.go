@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"connectrpc.com/connect"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // Confinement wiring tests: CreateServer/UpdateServer must reject

@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // HTTPProxy handles HTTP reverse proxying with Host header based routing

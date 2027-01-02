@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 )
 
-// maxExtractedBytes matches pkg/files.DefaultMaxExtractedBytes so a
+// maxExtractedBytes matches internal/platform/files.DefaultMaxExtractedBytes so a
 // decompression bomb is refused on the accessor path too.
 const maxExtractedBytes int64 = 20 << 30
 

@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // writeJSON is the shared legacy REST JSON encoder.

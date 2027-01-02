@@ -4,7 +4,7 @@ title: "Node VM artifact — Why + How to check + Read next"
 description: "A shared image with baked credentials or an unpinned base would defeat the"
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-vm, scripts/node_vm_build.py, scripts/node_vm_gpt.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, scripts/node_vm_boot_qual.py, scripts/test_node_vm_build.py, scripts/test_node_vm_gpt.py, scripts/test_node_vm_integrity.py, scripts/test_node_vm_upgrade.py, scripts/test_node_vm_enroll.py, scripts/test_node_vm_verify_image.py, scripts/test_node_vm_boot_qual.py, packaging/node-vm/qualification/VM-BOOT-QUALIFICATION.md]
+code_refs: [deploy/node/vm, scripts/node_vm_build.py, deploy/node/vm/node_vm_gpt.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, scripts/node_vm_boot_qual.py, deploy/node/vm/test_node_vm_build.py, deploy/node/vm/test_node_vm_gpt.py, deploy/node/vm/test_node_vm_integrity.py, deploy/node/vm/test_node_vm_upgrade.py, deploy/node/vm/test_node_vm_enroll.py, deploy/node/vm/test_node_vm_verify_image.py, deploy/node/vm/test_node_vm_boot_qual.py, deploy/node/vm/qualification/VM-BOOT-QUALIFICATION.md]
 sources:
   - title: Parent concept
     resource: node-vm-artifact.md
@@ -18,10 +18,13 @@ the shared node-control contract without duplicating it.
 
 # How to check
 
-- `python -m py_compile scripts/node_vm_*.py scripts/test_node_vm_*.py
-  packaging/node-vm/cloud-init/firstboot/enroll.py`
-- `python -m unittest discover -s scripts -p 'test_node_vm_*.py'` (offline,
+- `python -m py_compile scripts/node_vm_*.py deploy/node/vm/*.py
+  scripts/node/*.py deploy/node/vm/cloud-init/firstboot/enroll.py`
+- `python -m unittest discover -s deploy/node/vm -t . -p 'test_node_vm_*.py'` (offline,
   synthetic keys; fixture provenance profile)
+- `python -m unittest scripts.node.test_node_vm_arm64_acceptance` runs the
+  offline arm64 fixtures from CI's `release-tools` job. The separate hosted
+  boot workflow runs `python3 -m scripts.node.node_vm_arm64_acceptance`.
 - `python scripts/node_vm_build.py --profile artifact --check` (real dated pins;
   refuses placeholder digests) and `--profile fixture --check` (offline plan)
 - `python scripts/node_vm_integrity.py --profile fixture --verify` (checksum +

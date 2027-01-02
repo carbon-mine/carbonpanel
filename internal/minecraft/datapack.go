@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/platform/egress"
 )
 
 // DefaultLevelName is the world directory Minecraft uses when server.properties
@@ -267,14 +267,14 @@ func ProviderDownloadHosts(indexerURL string) []string {
 // host allowlist: the known public provider hosts plus the trusted indexer
 // origin that supplied the URL. It does not trust Content-Length.
 func DownloadDatapackArchiveFrom(ctx context.Context, indexerURL, rawURL, destPath string) error {
-	policy := utils.ProviderEgressPolicy(DownloadAllowsPrivate(indexerURL), ProviderDownloadHosts(indexerURL)...)
+	policy := egress.ProviderEgressPolicy(DownloadAllowsPrivate(indexerURL), ProviderDownloadHosts(indexerURL)...)
 	// The URL is indexer-controlled. Reject it before building a request so the
 	// error is redacted and the fixed allowlist is enforced at the source, not
 	// only by the guarded client's transport.
-	if _, err := utils.ValidateURLForEgress(rawURL, policy); err != nil {
+	if _, err := egress.ValidateURLForEgress(rawURL, policy); err != nil {
 		return fmt.Errorf("provider egress rejected download URL: %w", err)
 	}
-	return DownloadDatapackArchiveWithClient(utils.NewSafeHTTPClientForEgress(5*time.Minute, policy), ctx, rawURL, destPath)
+	return DownloadDatapackArchiveWithClient(egress.NewSafeHTTPClientForEgress(5*time.Minute, policy), ctx, rawURL, destPath)
 }
 
 // DownloadDatapackArchiveWithClient is DownloadDatapackArchive with an explicit

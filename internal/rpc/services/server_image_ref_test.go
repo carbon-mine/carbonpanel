@@ -8,8 +8,8 @@ package services
 import (
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"connectrpc.com/connect"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 func TestCreateServerRejectsAnUnapprovedImage(t *testing.T) {

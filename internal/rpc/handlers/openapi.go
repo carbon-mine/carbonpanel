@@ -16,9 +16,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	web "github.com/athNdev/carbon-panel/web/carbon-panel"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	web "carbonmine.dev/panel/web"
 	"gopkg.in/yaml.v3"
 )
 
@@ -40,9 +40,9 @@ func NewOpenAPIHandler(log *logger.Logger, isAuthEnabled func() bool) http.Handl
 			}
 			if len(raw) == 0 {
 				for _, fallbackPath := range []string{
-					"web/carbon-panel/static/schemav1.yaml",
+					"web/static/schemav1.yaml",
 					"static/schemav1.yaml",
-					"/workspace/carbon-panel/web/carbon-panel/static/schemav1.yaml",
+					"/workspace/carbon-panel/web/static/schemav1.yaml",
 				} {
 					if data, err := os.ReadFile(fallbackPath); err == nil && len(data) > 0 {
 						raw = data

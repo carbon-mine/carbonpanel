@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Website and documentation publication — Decision"
-description: "The homepage and documentation share one artifact. Only the website deployment"
+description: "One Astro build combines current presentation with version-scoped product snapshots in a single Pages artifact."
 status: stable
 owners: [oss-runtime]
 sources:
@@ -10,15 +10,15 @@ sources:
 ---
 # Decision
 
-- The homepage and documentation share one artifact. Only the website deployment
-  workflow publishes Pages; docs validation must not replace the root homepage.
-- An ordinary main merge only builds and validates the combined site. Pages
-  deployment requires `workflow_dispatch` with `deploy=true`, a read-only
-  exact-commit main-CI verification and a trusted `refs/heads/main` ref. Build and indexing jobs stay read-only;
-  `pages: write` and `id-token: write` belong only to the deploy job. IndexNow
-  notification is deliberately deferred: changed URLs come from a push diff
-  while deploy is dispatch-only, so no notification is sent. See
-  [release operations](../workflows/release.md).
+- `website/` builds marketing pages and Starlight in one Astro invocation.
+  Stage each pin under its own route prefix using its content and public assets.
+  Keep original backport paths, including `oidc/` or `deploy/examples/oidc/`.
+- Validation does not publish. Manual site-only deployment requires `workflow_dispatch`
+  with `deploy=true` on trusted `refs/heads/main` and exact-commit main CI.
+  Build and indexing stay read-only; only deploy gets `pages: write` and `id-token: write`.
+  After a successful Pages deployment, the workflow may submit mapped URLs to IndexNow
+  (ten-minute cooldown). The diff starts at the previous successful deployment SHA,
+  not necessarily the source of rollback content. See [release operations](../workflows/release.md).
 - Website CI pins the same Bun version as the frontend CI so frozen installs
   can read the application's checked-in lockfile format.
 - The source-build guide installs frontend dependencies with the frozen lockfile
@@ -27,10 +27,12 @@ sources:
 - The homepage's interactive examples compile from shared Svelte feature
   components with browser-local fixtures; the combined build includes their
   prerendered HTML and hashed assets. See [Homepage UI fragments](homepage-fragments.md).
-- Application prose, imported examples and API schema come from the same full commit in `docs/website-source.json`; never substitute the current checkout or a floating branch. Exception: release-independent operational guides declared in `docs/maintained-guides.json` derive their exact source revision from the trusted checkout at build time (never pinned in the manifest) and attest blob digests; product pins, aliases and schema stay untouched. See ADR 0050.
+- Start from the same pinned commit for product prose, imported examples and
+  API schema. Apply reviewed backports and declared maintained guides without
+  changing product pins, aliases or schema (ADR 0050).
 - Maintained operational guides publish automatically on trusted main CI; see
   [maintained guide publication](maintained-guide-publication.md) and the
-  [website publishing runbook](../../docs/website-publishing.md).
+  [website publishing runbook](../../docs/deployment/website-publishing.md).
 - `docs/website-source.json` is the single build contract; channel and
   availability are derived from the classified catalog
   `docs/release-history.json`, never from a `v` prefix. The generated
@@ -38,12 +40,10 @@ sources:
   URL validation and Pages metadata. Every entry is validated against the
   catalog peel and the real Git tag; a disagreement fails closed before packaging.
   See ADR 0045. One byte-identical index serves both URLs; mirror loss fails closed.
-- Stable docs default to `/docs/`; immutable per-version routes
-  `/docs/versions/<display-version>/` are built from exact peeled commits for
-  `1.0.40` (stable), `3.0.0-alpha.1` (GHCR-only legacy preview) and `1.0.39`
-  (source-only, no download CTA). `v1.0.38` and the misbound `v3.0.0-beta.4`
-  are excluded. The common switcher carries the current page when the target
-  version has it, otherwise it lands on the target home.
+- Stable defaults to `/docs/`, mirrored at `/docs/versions/<version>/`.
+  Nightly lives at `/docs/nightly/`. Historical tags in the catalog do not
+  by themselves create public routes. The switcher carries the current page
+  when the target channel has it, otherwise it lands on that channel's home.
 - `scripts/version_bump.py prepare`/`bump` is the one atomic workflow; it
   derives or validates every surface on the same commit, checks rendered and
   packaged output, and never tags, publishes or marks a candidate published.

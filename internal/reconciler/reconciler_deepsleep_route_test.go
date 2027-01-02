@@ -12,8 +12,8 @@ import (
 
 	"github.com/moby/moby/api/types/container"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 // TestReconcileServer_DeepSleepRefreshesProxyRoute ensures that a convergence

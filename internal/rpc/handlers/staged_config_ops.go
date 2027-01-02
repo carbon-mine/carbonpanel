@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/module"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/module"
 )
 
 // StagedConfigOperations is the single application operation for staged config

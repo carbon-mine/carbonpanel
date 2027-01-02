@@ -21,8 +21,8 @@ sources:
   snapshot choice.
 - Every published page declares the full Open Graph and Twitter set: type,
   site name, title, description, URL, a versioned absolute 1200 by 630 image
-  and its alt text. The homepage, documentation home and any page without a
-  dedicated card share `landing/assets/og.png`.
+  and its alt text. The homepage and pages without a dedicated card share
+  `website/marketing-public/assets/og.png`.
 - Prominent routes (documentation home, introduction, Docker Compose, API
   reference, design system) use a dedicated card. `check_website.py` rejects a
   page that is missing metadata, points at a relative or missing image, or lets
@@ -33,9 +33,8 @@ sources:
   a lone `../` on a nested page resolves inside its own directory and fails.
   `scripts/check_website.py` resolves every internal link in the rendered
   artifact, including non-canonical candidate recovery builds.
-- The combined Pages artifact generates its root `sitemap.xml` from every
-  indexable published HTML route except the synthetic 404 page, with the
-  deployment date as `lastmod`; utility pages with `noindex` are excluded.
+- The root `sitemap.xml` lists canonical, indexable HTML routes, excluding
+  `404.html`, `noindex` pages and duplicate docs that canonicalize to Stable.
   Website validation rejects missing or incomplete output.
 - Current social cards are rendered from `assets/branding/social-preview.html`
   with the approved logo, homepage terrain and Plex fonts. The crop centers

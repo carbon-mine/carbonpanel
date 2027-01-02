@@ -24,7 +24,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 	"gopkg.in/yaml.v3"
 )
 

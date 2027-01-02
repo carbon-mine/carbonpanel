@@ -8,8 +8,8 @@ code_refs:
   - internal/db/player.go
   - internal/rpc/services/player.go
   - internal/playerskin
-  - web/carbon-panel/src/lib/features/players
-  - web/carbon-panel/src/routes/players
+  - web/src/lib/features/players
+  - web/src/routes/players
 sources:
   - title: ADR 0054
     resource: ../../docs/adr/0054-player-last-seen-semantics.md

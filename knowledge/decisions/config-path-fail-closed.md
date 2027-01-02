@@ -10,9 +10,9 @@ code_refs:
   - cmd/carbon-panel/main.go
 sources:
   - title: Configuration guide
-    resource: ../../docs/carbon-panel/src/content/docs/configuration.mdx
+    resource: ../../website/src/content/docs/configuration.mdx
   - title: Panel database restore runbook
-    resource: ../../docs/runbook-panel-db-restore.md
+    resource: ../../docs/operations/runbook-panel-db-restore.md
 ---
 
 # Choice

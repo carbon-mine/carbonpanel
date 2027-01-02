@@ -8,12 +8,13 @@ code_refs:
   - .github/workflows/docs-only-publish.yml
   - .github/workflows/landing.yml
   - scripts/docs_publication_gate.py
-  - scripts/test_docs_publication_gate.py
+  - scripts/releases/docs_publication_gate.py
+  - scripts/releases/test_docs_publication_gate.py
 sources:
   - title: Parent concept
     resource: website-docs.md
   - title: Runbook
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
 ---
 # Decision
 
@@ -55,4 +56,4 @@ sources:
   from an earlier commit: once that artifact has expired it is refused before
   any rebuild and blocks the run.
 - See [Website and documentation publication](website-docs-decision.md) and the
-  [website publishing runbook](../../docs/website-publishing.md).
+  [website publishing runbook](../../docs/deployment/website-publishing.md).

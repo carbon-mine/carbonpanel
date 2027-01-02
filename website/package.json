@@ -1,0 +1,28 @@
+{
+  "name": "@carbon-panel/docs",
+  "type": "module",
+  "version": "2.0.0",
+  "scripts": {
+    "dev": "npm run build && npm run preview",
+    "start": "npm run dev",
+    "build": "python3 ../scripts/build_website.py",
+    "preview": "python3 -m http.server 4321 --bind 127.0.0.1 --directory ../.website-build/site",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "@pagefind/default-ui": "1.4.0",
+    "astro": "^7.5.3",
+    "pagefind": "1.5.2",
+    "sharp": "^0.35.6",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "postcss-selector-parser": "^7.2.1",
+    "undici": "8.12.2",
+    "zod": "4.6.6"
+  }
+}

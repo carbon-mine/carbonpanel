@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // ErrUnsupportedWorldLayout flags a revision archive whose world layout cannot

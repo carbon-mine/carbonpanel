@@ -16,14 +16,14 @@ import (
 	"sync"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/serverarchive"
 	"connectrpc.com/connect"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/internal/serverarchive"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/upload"
 	"google.golang.org/protobuf/proto"
 )
 

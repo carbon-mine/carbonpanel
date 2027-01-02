@@ -25,8 +25,8 @@ import (
 	dockerevents "github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
 
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // Label keys used by Carbon Panel to tag containers it manages.

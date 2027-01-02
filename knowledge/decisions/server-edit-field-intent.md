@@ -5,14 +5,14 @@ description: Overview classifies changed fields as immediately safe, schedulable
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers/server-edit-intent.ts
-  - web/carbon-panel/src/lib/features/servers/server-field-scheduling.ts
-  - web/carbon-panel/src/lib/components/server-settings-snapshot.ts
-  - web/carbon-panel/src/lib/components/server-settings.svelte
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/lib/components/ScheduleChangesDialog.svelte
-  - web/carbon-panel/src/lib/stores/dirty-sections.svelte.ts
-  - web/carbon-panel/src/lib/features/servers/server-edit-intent.test.ts
+  - web/src/lib/features/servers/server-edit-intent.ts
+  - web/src/lib/features/servers/server-field-scheduling.ts
+  - web/src/lib/components/server-settings-snapshot.ts
+  - web/src/lib/components/server-settings.svelte
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/lib/components/ScheduleChangesDialog.svelte
+  - web/src/lib/stores/dirty-sections.svelte.ts
+  - web/src/lib/features/servers/server-edit-intent.test.ts
 sources:
   - title: Stable 2.2 schedule-only design
     resource: https://carbonpanel.atlassian.net/browse/OSS-511

@@ -5,11 +5,11 @@ description: Read-only demo content hides mutations and fences every listing by 
 status: draft
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/components/server-ui/ServerModules.svelte
-  - web/carbon-panel/src/lib/components/server-backups.svelte
-  - web/carbon-panel/src/lib/components/server-mods.svelte
-  - web/carbon-panel/src/lib/features/files/server-files.svelte
-  - web/carbon-panel/src/lib/public-demo/content
+  - web/src/lib/components/server-ui/ServerModules.svelte
+  - web/src/lib/components/server-backups.svelte
+  - web/src/lib/components/server-mods.svelte
+  - web/src/lib/features/files/server-files.svelte
+  - web/src/lib/public-demo/content
 ---
 
 # Choice

@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/acceptanceevidence"
+	"carbonmine.dev/panel/internal/acceptanceevidence"
 )
 
 func loadContract(path string) (acceptanceevidence.Contract, error) {

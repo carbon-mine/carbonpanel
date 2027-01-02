@@ -5,9 +5,9 @@ description: Demo runtime isolates sign-in, browser state, and preview interacti
 status: draft
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/public-demo
-  - web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte
-  - web/carbon-panel/src/routes/login/+page.svelte
+  - web/src/lib/public-demo
+  - web/src/lib/components/carbon/CarbonFloatingActionBar.svelte
+  - web/src/routes/login/+page.svelte
 sources:
   - title: Public demo build profile
     resource: public-demo-build-profile.md

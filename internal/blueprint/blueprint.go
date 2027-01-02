@@ -9,7 +9,7 @@ package blueprint
 import (
 	"context"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // Seed returns the builtin server blueprints (MINE-143).

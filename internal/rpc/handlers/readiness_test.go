@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/health"
+	"carbonmine.dev/panel/internal/health"
 )
 
 func readinessFixture(db, runtime health.State) health.Readiness {

@@ -41,9 +41,9 @@ node --test scripts/demo-gate/
 pushes that touch the demo package, gate, build selectors, route tree, protobuf
 contracts or the artifact lane. It runs the Python artifact tests and the
 non-browser `node --test` unit suites (everything except the browser-backed
-`gate-browser.test.mjs`), builds `web/carbon-panel/demo-build` with
+`gate-browser.test.mjs`), builds `web/demo-build` with
 `CARBONPANEL_BUILD_PROFILE=demo`, installs the pinned Chromium harness, runs
-`run.mjs --artifact web/carbon-panel/demo-build --target artifact --head
+`run.mjs --artifact web/demo-build --target artifact --head
 "$(git rev-parse HEAD)"`, and uploads
 `tmp/demo-gate-output/` as evidence. The lane is read-only and never deploys or
 publishes.
@@ -93,7 +93,7 @@ separately. See `eligibility.mjs` and `eligibility.test.mjs`.
 - A second browser context starts at the seed and cannot see the first context's
   write; neither context receives cookies.
 - `matrix.json`/`matrix.md` regenerate byte-for-byte from
-  `web/carbon-panel/src/routes` and `proto/carbonpanel/v1`. A new or renamed
+  `web/src/routes` and `proto/carbonpanel/v1`. A new or renamed
   route or RPC fails the gate until the matrix is regenerated and the
   disposition is decided. Each route's `probe` is a stable selector (usually a
   `data-testid`) or an attribute selector, never copy text. Dynamic-route
@@ -183,11 +183,11 @@ Declarations are recorded in `declarations`, keyed by `Service.Method`:
 "declarations": {
   "ServerService.ListServers": {
     "status": "modeled",
-    "evidence": "web/carbon-panel/src/lib/public-demo/fleet/fleet.ts#serverService.listServers"
+    "evidence": "web/src/lib/public-demo/fleet/fleet.ts#serverService.listServers"
   },
   "NodeControlService.CreateEnrollment": {
     "status": "unavailable",
-    "evidence": "web/carbon-panel/src/lib/public-demo/transport.ts — no typed handler; Connect fails closed with Code.Unimplemented (live enrollment is outside the synthetic boundary)"
+    "evidence": "web/src/lib/public-demo/transport.ts — no typed handler; Connect fails closed with Code.Unimplemented (live enrollment is outside the synthetic boundary)"
   }
 }
 ```

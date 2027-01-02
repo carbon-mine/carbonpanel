@@ -1,7 +1,7 @@
 # Validation policy and reports
 
 Run the ordinary backend tests and static checks from the contributor guide.
-`bun run lint` in `web/carbon-panel` uses Prettier's `--end-of-line auto`, then
+`bun run lint` in `web` uses Prettier's `--end-of-line auto`, then
 ESLint, so a native Windows CRLF checkout does not need a formatting rewrite.
 
 ## Vulnerability scan
@@ -44,7 +44,7 @@ analyzer also failed, so exit status alone does not establish completion. Missin
 malformed or contradictory reports and all other nonzero exits fail the step.
 Use this artifact for the current debt count instead of a hard-coded estimate
 in a workflow comment. Parser and subprocess fixtures run with
-`python3 -m unittest scripts.test_check_lint_report`.
+`python3 -m unittest scripts.ci.test_check_lint_report`.
 
 The runner's regression cases are part of `go test ./cmd/govulncheck-policy`.
 They include real child-process startup/failure handling and malformed or

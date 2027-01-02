@@ -14,12 +14,12 @@ import (
 	"path"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/activity"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // PublicationRecoverySummary reports how many interrupted staged publications

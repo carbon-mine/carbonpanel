@@ -23,9 +23,14 @@ sources:
    exact-commit CI, or dispatch Module Builder for module images. Do not merge
    or deploy from an agent session; that is the supervisor's decision.
 
-The release workflow supports a build-only rehearsal. Publishing requires a
-SemVer version, a main-ancestor commit with successful exact-commit main CI,
-and a version that has not already been published. It builds five native
+The release workflow supports a build-only rehearsal. Select the unique locked
+console from the pinned checkout (`web/` or historically `web/carbon-panel/`)
+and preserve its embed path in `release-build-inputs`. Refuse missing, partial
+or ambiguous layouts rather than borrowing files from the dispatch revision.
+
+Publishing requires a SemVer version, a main-ancestor commit with successful
+exact-commit main CI, and a version that has not already been published.
+The workflow builds five native
 archives with an embedded, identically versioned UI, controller, storage helper,
 example configuration, license files and build metadata. The pure-Go SQLite
 driver permits `CGO_ENABLED=0`. Both CLIs expose metadata through `--version`

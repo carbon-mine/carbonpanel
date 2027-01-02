@@ -112,7 +112,7 @@ func TestWorkstationPathPatternsDetectsBothForms(t *testing.T) {
 
 	negative := []string{
 		"/home/ubuntu/carbon-qual/docker",
-		"docs/runbook-mcp-smoke.md",
+		"docs/testing/runbook-mcp-smoke.md",
 		"$CARBONPANEL_AUDIT_DIR/mcp-plans/evidence.json",
 	}
 	for _, path := range negative {

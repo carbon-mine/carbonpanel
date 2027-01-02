@@ -7,7 +7,7 @@ on:
       - 'scripts/web-build*'
       - 'scripts/web-demo-build.sh'
       - 'scripts/demo-gate/**'
-      - 'web/carbon-panel/**'
+      - 'web/**'
       - '.gitattributes'
       - 'toolchain-versions.json'
   push:
@@ -17,7 +17,7 @@ on:
       - 'scripts/web-build*'
       - 'scripts/web-demo-build.sh'
       - 'scripts/demo-gate/**'
-      - 'web/carbon-panel/**'
+      - 'web/**'
       - '.gitattributes'
       - 'toolchain-versions.json'
 
@@ -45,7 +45,7 @@ jobs:
         with:
           bun-version: '1.4.2'
       - name: Install frozen frontend dependencies
-        working-directory: web/carbon-panel
+        working-directory: web
         run: bun install --frozen-lockfile
       - name: Exercise selector and artifact refusal controls
         run: node --test scripts/web-build-selector.test.mjs scripts/demo-gate/build-contract.test.mjs
@@ -59,8 +59,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          demo=web/carbon-panel/demo-build
-          ordinary=web/carbon-panel/build
+          demo=web/demo-build
+          ordinary=web/build
           output="$RUNNER_TEMP/public-demo-build-contract"
           unpacked="$RUNNER_TEMP/public-demo-build-unpacked"
           mkdir -p "$output" "$unpacked"

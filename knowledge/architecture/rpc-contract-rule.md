@@ -4,7 +4,7 @@ title: "RPC contract — Rule"
 description: "Every frontend or CLI call goes through a service defined in"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/carbon-panel/src/lib/proto, internal/nodescan]
+code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, gen/go/carbonpanel/v1, web/src/lib/proto, internal/nodescan]
 sources:
   - title: Parent concept
     resource: rpc-contract.md
@@ -16,7 +16,7 @@ Every frontend or CLI call goes through a service defined in
 Existing product HTTP consumers migrate incrementally through shared behavior
 and tested compatibility adapters. [ADR 0012](../../docs/adr/0012-product-transports.md)
 defines the minimum deprecation window and explicit content/integration HTTP
-exceptions; [the inventory](../../docs/product-transports.md) identifies active
+exceptions; [the inventory](../../docs/development/product-transports.md) identifies active
 families. The rule describes the destination contract, not permission to remove
 live REST consumers without a migration.
 Node read responses are redacted: `dbNodeToProto` leaves `tls_ca_cert`,

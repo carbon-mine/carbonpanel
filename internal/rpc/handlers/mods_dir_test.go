@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage/testmount"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/activity"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage/testmount"
+	"carbonmine.dev/panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 func seedRemoteModServer(t *testing.T, store *storage.Store, id, dataPath, storageRoot string) *storage.Server {

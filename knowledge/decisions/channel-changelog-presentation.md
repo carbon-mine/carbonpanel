@@ -6,19 +6,23 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - scripts/changelog_page.py
+  - scripts/website/changelog_page.py
   - scripts/build_website.py
+  - scripts/website/build_website.py
   - scripts/docs_publication_gate.py
-  - scripts/test_website.py
+  - scripts/releases/docs_publication_gate.py
+  - scripts/website/test_website.py
   - scripts/changelog_browser_check.py
+  - scripts/website/changelog_browser_check.py
   - scripts/manual-review/e2e/changelog-switcher-dom.mjs
   - .github/workflows/docs.yml
   - docs/changelog-source.json
   - docs/release-notes/carbonpanel-v2.0.1.md
-  - docs/carbon-panel/src/components/VersionBanner.astro
+  - website/src/components/VersionBanner.astro
   - .github/workflows/docs-only-publish.yml
 sources:
   - title: Website and documentation publication
-    resource: ../../docs/website-publishing.md
+    resource: ../../docs/deployment/website-publishing.md
   - title: Maintained operational guides (ADR 0050)
     resource: ../../docs/adr/0050-maintained-operational-guides.md
 ---

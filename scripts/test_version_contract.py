@@ -7,19 +7,144 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from scripts import version_contract as vc
-from scripts.build_website import render_versions_page
-from scripts.check_website import check_channels, check_marker, check_versions
+from scripts import version_bump, version_contract as vc
+from scripts.website import docs_backports
+from scripts.website.build_website import export_snapshot, render_versions_page
+from scripts.website.check_website import check_channels, check_marker, check_versions
 
 ROOT = Path(__file__).resolve().parent.parent
 STABLE_SHA = "f88748be6a216b187e675bbb1f110df07e544148"
 NIGHTLY_SHA = "d8597d4e953522d2eb2fa6d4764965ae8e58686f"
 
 
+class SnapshotLayoutTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.git("init", "--quiet")
+        self.git("config", "core.autocrlf", "false")
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+
+    def write(self, path, content):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", ".")
+        self.git("-c", "user.name=Snapshot Test", "-c", "user.email=test@example.com",
+                 "commit", "--quiet", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def test_each_revision_keeps_its_original_project_examples_schema_and_backports(self):
+        revisions = []
+        inputs = ("public/schemav1.yaml", "src/content/docs/index.mdx")
+        examples = ("config.example.yaml", "docker-compose.yml", "oidc/example/config.yml",
+                    "proto/example.proto", "buf.yaml", "buf.lock")
+        for project, slug in (("docs/carbon-panel", "old"), ("website", "new")):
+            if revisions:
+                self.git("rm", "-rq", "docs/carbon-panel")
+            page = f"{project}/src/content/docs/{slug}/index.md"
+            self.write(page, slug)
+            for path in inputs:
+                self.write(f"{project}/{path}", slug)
+            for path in examples:
+                self.write(path, slug)
+            self.write(f"{project}/src/pages/index.astro", "presentation")
+            revisions.append((self.commit(slug), project, slug, page))
+        self.write("website/public/schemav1.yaml", "dirty")
+        self.write("docs/carbon-panel/src/content/docs/other.md", "dirty")
+        for invalid in ("HEAD", self.git("rev-parse", "HEAD^{tree}")):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "commit"):
+                vc.snapshot_project(self.root, invalid)
+        for revision, project, slug, page in revisions:
+            with self.subTest(project=project):
+                self.assertEqual(vc.snapshot_project(self.root, revision), project)
+                self.assertEqual(vc.doc_slugs(self.root, revision), ["", slug])
+                snapshot = self.root / slug
+                export_snapshot(self.root, revision, snapshot)
+                paths = {page, *examples, *(f"{project}/{path}" for path in inputs)}
+                self.assertEqual({p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*")
+                                  if p.is_file()}, paths)
+                for path in paths:
+                    self.assertEqual((snapshot / path).read_bytes(), slug.encode())
+                self.write(docs_backports.NIGHTLY_DIRECTORY / revision / page, "reviewed")
+                docs_backports.apply(self.root, snapshot, {"channel": "nightly", "commit": revision})
+                self.assertEqual((snapshot / page).read_bytes(), b"reviewed")
+                self.assertIn(page, docs_backports.fingerprint(self.root, "nightly")[revision])
+
+    def test_oidc_examples_and_backports_keep_the_path_at_each_pin(self):
+        self.write("website/src/content/docs/index.md", "guide")
+        self.write("website/public/favicon.png", "icon")
+        self.write("deploy/panel/Dockerfile.carbon-panel", "not a docs input")
+        old = Path("oidc/keycloak/docker-compose.yaml")
+        new = Path("deploy/examples") / old
+        self.write(old, "original")
+        before = self.commit("original example")
+        self.git("rm", "-rq", "oidc")
+        self.write(new, "moved")
+        after = self.commit("move example")
+        self.write(new, "uncommitted")
+        for pin, path, other, expected in ((before, old, new, b"original"), (after, new, old, b"moved")):
+            with self.subTest(pin=pin):
+                snapshot = self.root / pin
+                export_snapshot(self.root, pin, snapshot)
+                self.assertEqual((snapshot / path).read_bytes(), expected)
+                self.assertFalse((snapshot / other).exists())
+                self.assertFalse((snapshot / "deploy/panel").exists())
+                overlay = docs_backports.NIGHTLY_DIRECTORY / pin
+                current = {"channel": "nightly", "commit": pin}
+                self.write(overlay / path, "reviewed")
+                docs_backports.apply(self.root, snapshot, current)
+                self.assertEqual((snapshot / path).read_bytes(), b"reviewed")
+                self.write(overlay / other, "wrong layout")
+                with self.assertRaisesRegex(ValueError, "target is missing"):
+                    docs_backports.apply(self.root, snapshot, current)
+
+    def test_missing_partial_mixed_and_ambiguous_layouts_are_not_guessed(self):
+        self.write("docker-compose.yml", "example")
+        revisions = [self.commit("missing")]
+        for path in ("website/src/content/docs/index.md", "docs/carbon-panel/public/file",
+                     "website/public/file", "docs/carbon-panel/src/content/docs/index.md"):
+            self.write(path, "content")
+            revisions.append(self.commit(path))
+        for revision in revisions:
+            with self.subTest(revision=revision), self.assertRaises(ValueError):
+                vc.doc_slugs(self.root, revision)
+
+    def test_current_backport_must_target_an_existing_authored_file_in_original_layout(self):
+        pin = "a" * 40
+        overlay = docs_backports.NIGHTLY_DIRECTORY / pin
+        snapshot = self.root / "snapshot"
+        current = {"channel": "nightly", "commit": pin}
+        self.write(overlay / "docker-compose.yml", "reviewed")
+        self.write(snapshot / "docker-compose.yml", "original")
+        self.write(snapshot / "docs/carbon-panel/src/content/docs/guide.md", "historical")
+        self.write(overlay / "website/src/content/docs/guide.md", "reviewed")
+        with self.assertRaisesRegex(ValueError, "target is missing"):
+            docs_backports.apply(self.root, snapshot, current)
+        self.assertEqual((snapshot / "docker-compose.yml").read_bytes(), b"original")
+        self.write(overlay / "website/src/content/docs/api.mdx", "generated page")
+        with self.assertRaisesRegex(ValueError, "outside the docs and examples"):
+            docs_backports.fingerprint(self.root, "nightly")
+
+
 class VersionContractTests(unittest.TestCase):
     def setUp(self):
         self.contract, self.catalog = vc.load(ROOT)
+
+    def test_version_probe_checks_the_builder_implementation_not_the_cli(self):
+        index = vc.version_index(self.contract, self.catalog, ROOT)
+        self.assertEqual(version_bump.verify_surfaces(ROOT, self.contract, index), [])
+        with patch.object(version_bump, "BUILDER", ROOT / "scripts/build_website.py"):
+            errors = version_bump.verify_surfaces(ROOT, self.contract, index)
+        self.assertIn("builder must generate the identity page and snapshot each exact peeled commit", errors)
+        self.assertIn("builder must stamp website OpenAPI copies with the exact product version", errors)
 
     def test_exact_stable_render_input_sets_version_source_download_and_schema(self):
         env = {"CARBONPANEL_STABLE_TAG": "carbonpanel-v2.0.1",

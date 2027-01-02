@@ -12,7 +12,7 @@
 # and bounding --max-old-space-size from MemAvailable prevents OOM on small nodes.
 set -euo pipefail
 
-cd "$(dirname "$0")/../web/carbon-panel"
+cd "$(dirname "$0")/../web"
 
 # The ordinary embed build must never compile the demo profile, even when an
 # inherited shell environment still has the selector set.

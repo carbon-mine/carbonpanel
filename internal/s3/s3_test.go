@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
+	appconfig "carbonmine.dev/panel/internal/config"
 )
 
 func TestEnabled(t *testing.T) {

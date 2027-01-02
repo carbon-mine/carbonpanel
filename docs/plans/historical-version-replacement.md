@@ -88,14 +88,14 @@ registry or release query**.
 The tracked rollback identity is still `1.0.40` / `f88748be…` /
 `sha256:ead260ef…` in:
 
-- `scripts/release.py` (`LEGACY_STABLE_TAG`, `LEGACY_STABLE_COMMIT`,
+- `scripts/releases/release.py` (`LEGACY_STABLE_TAG`, `LEGACY_STABLE_COMMIT`,
   `LEGACY_STABLE_DIGEST`, `ROLLBACK_MINOR`, `ROLLBACK_VERSION`);
 - `docs/website-source.json` and `docs/version-index.json`
   (`artifacts.compatibility.rollback_version`);
-- `docs/releases.md` upgrade notes and container table;
+- `docs/releases/README.md` upgrade notes and container table;
 - `.github/workflows/upgrade-rehearsal.yml`,
   `.github/workflows/qualify-panel-systemd.yml` and `.github/workflows/cd.yml`;
-- `scripts/docker_readable_aliases.py`, `scripts/upgrade_rehearsal_ci.py`;
+- `scripts/releases/docker_readable_aliases.py`, `scripts/releases/upgrade_rehearsal_ci.py`;
 - `packaging/proxmox-controller-ct/manifest.json`.
 
 ### Published assets and metadata
@@ -134,11 +134,11 @@ The CT lane stays at `1.0.40` until a qualified replacement artifact exists.
 2. **No attested `1.0.40` changelog body.** `docs/changelog-source.json` only
    attests `carbonpanel-v2.0.1`, so a truthful `1.0.0` changelog section cannot be
    generated yet.
-3. **Public surfaces still show removed/old labels.** `CHANGELOG.md`,
-   `docs/carbon-panel/src/content/docs/changelog.md`,
-   `web/carbon-panel/src/lib/changelog.md` and `landing/index.html` still carry
-   `1.0.38`, `3.0.0-beta.3`, `3.0.0-beta.4` and/or `2.0.15` (the landing page also
-   advertises `v3.0.0-beta.4` as `softwareVersion`).
+3. **Public timeline labels.** At the audited revision, the changelogs and
+   homepage included removed labels (`1.0.38`, `3.0.0-beta.3`, `3.0.0-beta.4`
+   and/or `2.0.15`), including `v3.0.0-beta.4` as the homepage `softwareVersion`.
+   Recheck `CHANGELOG.md`, `website/src/content/docs/changelog.md`,
+   `web/src/lib/changelog.md` and `website/src/pages/index.astro` on the target revision.
 4. **Rollback and consumer pins.** The version contract, version index, release
    tooling, upgrade rehearsal and CT manifest pin `1.0.40`. They cannot be moved
    independently.
@@ -204,7 +204,7 @@ python scripts/historical_version_proposal.py rollback-manifest \
 
 The command refuses a tracked destination and records the exact stable identity,
 the SHA-256 hashes of the contract, version index, CT manifest and all four
-public timeline files (including `web/carbon-panel/src/lib/changelog.md`), the
+public timeline files (including `web/src/lib/changelog.md`), the
 tag peels and the restore order. It performs no ref, asset, registry or site
 action. Do not commit the manifest.
 

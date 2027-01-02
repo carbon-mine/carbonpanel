@@ -23,9 +23,9 @@ evidence that a demo build is currently promotable.
 
 1. The demo is a separate compile-time build selected by
    `CARBONPANEL_BUILD_PROFILE=demo` through `scripts/web-demo-build.sh`, which
-   writes `web/carbon-panel/demo-build`. Its distribution profile is named
+   writes `web/demo-build`. Its distribution profile is named
    `public-demo`. The ordinary build refuses the demo profile and embeds only
-   `web/carbon-panel/build`; packaging refuses a tree without the demo identity
+   `web/build`; packaging refuses a tree without the demo identity
    files, so the two outputs cannot be exchanged.
 2. A read-only packaging lane checks out a full 40-hex trusted-main commit,
    verifies exact-commit push CI, builds the profile with an empty base path and
@@ -35,7 +35,9 @@ evidence that a demo build is currently promotable.
 3. The build stamps `demo.json` (profile, source revision, version) and
    `demo-manifest.json` (gate schema, source commit, build profile and asset
    digest). Packaging verifies both against the pinned source and recomputes the
-   gate digest over sorted `path NUL bytes NUL` records. The publication manifest
+   [v2 gate digest](../../scripts/demo-gate/artifact.mjs) over the schema line
+   followed by path-sorted JSON lines of `[path, byte length, SHA-256 hex]`,
+   excluding both manifests. The publication manifest
    is immutable with respect to compiled bytes: its `asset_sha256` covers a
    path-sorted list of every file except the manifest, including each file hash
    and size. A deterministic ZIP sidecar pins the archive, manifest and artifact

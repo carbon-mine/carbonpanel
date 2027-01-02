@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/download"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/platform/download"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // NewDownloadStreamHandler creates an HTTP handler for streaming file downloads.

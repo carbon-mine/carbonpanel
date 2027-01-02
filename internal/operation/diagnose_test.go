@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func op(phase string) *db.ServerOperation {

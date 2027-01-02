@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const project = path.resolve(here, '../../../web/carbon-panel');
+const project = path.resolve(here, '../../../web');
 const fixture = path.join(here, 'websocket-browser');
 const requireFrontend = createRequire(path.join(project, 'package.json'));
 const { createServer } = await import(pathToFileURL(requireFrontend.resolve('vite')).href);

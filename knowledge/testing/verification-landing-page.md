@@ -1,7 +1,7 @@
 ---
 type: Workflow
 title: "Verification — Landing page + Proto + Knowledge + Local note"
-description: "python3 -m unittest scripts.test_landing_page"
+description: "python3 -m unittest scripts.website.test_landing_page"
 status: stable
 owners: [oss-runtime]
 sources:
@@ -11,11 +11,12 @@ sources:
 # Landing page
 
 ```sh
-python3 -m unittest scripts.test_landing_page
+python3 -m unittest scripts.website.test_landing_page
 python3 scripts/check_brand_assets.py
 ```
 
-CI runs these checks for the standalone landing page and distributed brand assets.
+These check the homepage and distributed brand assets. For the combined Astro
+site, follow [Build and verify](../../docs/deployment/website-publishing.md#build-and-verify).
 
 # Proto
 
@@ -23,12 +24,19 @@ CI runs these checks for the standalone landing page and distributed brand asset
 make proto-lint
 ```
 
+With native Buf and the console dependencies installed, run
+`bun scripts/proto-generate.mjs --check` for the tracked Go and TypeScript
+outputs. For a [binding migration](../decisions/go-module-boundary.md), also
+regenerate twice, comparing `web/static/schemav1.yaml` and
+`website/public/schemav1.yaml` separately. Run `make proto-breaking` against a
+verified local `main`.
+
 # Knowledge
 
 ```sh
 go run ./cmd/knowledge-lint -root . -fix
 go run ./cmd/knowledge-lint -root .
-node scripts/mcp-smoke.mjs
+node scripts/mcp/mcp-smoke.mjs
 ```
 
 The linter runs the fixed queries in `knowledge/queries.yaml`. The MCP smoke

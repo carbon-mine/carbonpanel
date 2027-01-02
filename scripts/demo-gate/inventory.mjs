@@ -186,7 +186,7 @@ function routeRow(path, redirect = null) {
 
 /** Every navigable route in the compiled SvelteKit tree. */
 export function scanRoutes(root) {
-  const routesDir = join(root, 'web', 'carbon-panel', 'src', 'routes');
+  const routesDir = join(root, 'web', 'src', 'routes');
   // A route directory can hold both a component and its load function. The
   // component owns the rendered DOM, so it wins and the route is emitted once.
   const rows = new Map();
@@ -683,7 +683,7 @@ export function renderMatrixMarkdown(matrix) {
   const lines = [
     '# Public demo coverage matrix',
     '',
-    'Generated from `proto/carbonpanel/v1` and `web/carbon-panel/src/routes` by',
+    'Generated from `proto/carbonpanel/v1` and `web/src/routes` by',
     '`node scripts/demo-gate/run.mjs --update-matrix`. Do not edit by hand.',
     '',
     `Design baseline: \`${matrix.designBaseline}\``,

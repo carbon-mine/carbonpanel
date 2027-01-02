@@ -8,9 +8,9 @@ code_refs:
   - internal/rpc/services/config.go
   - internal/rpc/services/config_schedule_only_test.go
   - internal/mcp/family_config_schedule_only_test.go
-  - web/carbon-panel/src/lib/components/server-configuration.svelte
-  - web/carbon-panel/src/lib/components/server-configuration.dom.test.ts
-  - web/carbon-panel/src/lib/stores/dirty-sections.svelte.ts
+  - web/src/lib/components/server-configuration.svelte
+  - web/src/lib/components/server-configuration.dom.test.ts
+  - web/src/lib/stores/dirty-sections.svelte.ts
 sources:
   - title: Stable 2.2 schedule-only design
     resource: https://carbonpanel.atlassian.net/browse/OSS-512

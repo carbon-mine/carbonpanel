@@ -14,8 +14,8 @@ import (
 	"fmt"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 // ErrSaveGuardCheckFailed wraps a journal read failure inside the save-command

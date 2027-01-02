@@ -10,10 +10,10 @@ code_refs:
   - internal/rpc/handlers/packwiz.go
   - internal/minecraft/content.go
   - internal/rpc/handlers/packwiz_content.go
-  - web/carbon-panel/src/lib/components/pack-content-panel.svelte
+  - web/src/lib/components/pack-content-panel.svelte
 sources:
   - title: Modpack Studio deployment modes
-    resource: ../../docs/carbon-panel/src/content/docs/guides/modpack-studio.mdx
+    resource: ../../website/src/content/docs/guides/modpack-studio.mdx
   - title: Packwiz pack format
     resource: https://packwiz.infra.link/tutorials/creating/pack/
 ---

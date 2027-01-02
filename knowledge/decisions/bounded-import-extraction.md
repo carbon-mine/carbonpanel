@@ -5,7 +5,7 @@ description: All modpack imports use the shared bounded extractor in a staging d
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - pkg/files/files.go
+  - internal/platform/files/files.go
   - internal/packwiz/importer.go
   - internal/rpc/handlers/packwiz.go
 sources:

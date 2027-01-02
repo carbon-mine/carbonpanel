@@ -1,0 +1,57 @@
+---
+// SPDX-License-Identifier: MPL-2.0
+interface Props {
+  variant: 'home' | 'roadmap' | 'desktop';
+  title: string;
+  description: string;
+  canonical: string;
+  imageAlt?: string;
+}
+
+const {
+  variant, title, description, canonical,
+  imageAlt = 'Carbon Panel. Beautiful, production-grade Minecraft server management. Self-hosted and open-source.'
+} = Astro.props;
+const image = 'https://carbonpanel.dev/assets/og.png?v=20261220';
+const desktop = variant === 'desktop';
+const siteName = desktop ? 'Carbon Desktop' : 'Carbon Panel';
+const assets = variant === 'home' ? './assets' : '../assets';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <slot name="policy" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    {!desktop && <>
+      <link rel="icon" type="image/png" href={`${assets}/favicon.png`} />
+      {variant === 'home' && <link rel="preload" href="./assets/fonts/ibm-plex-sans-0.woff2" as="font" type="font/woff2" crossorigin />}
+      <link rel="stylesheet" href={`${assets}/fonts/ibm-plex-sans.css`} />
+      <link rel="stylesheet" href={`${assets}/fonts/ibm-plex-mono.css`} />
+    </>}
+    <slot name="head" />
+  </head>
+  <body>
+    {variant === 'home' && <div class="scroll-progress" aria-hidden="true"></div>}
+    {!desktop && <a class="skip-link" href="#main">Skip to content</a>}
+    <slot />
+  </body>
+</html>

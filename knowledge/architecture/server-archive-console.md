@@ -5,17 +5,17 @@ description: Export and create-from-archive controls bind preview and create to 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/servers/archive-presentation.ts
-  - web/carbon-panel/src/lib/features/servers/archive-import-session.ts
-  - web/carbon-panel/src/lib/features/servers/ServerArchiveExport.svelte
-  - web/carbon-panel/src/lib/features/servers/ArchiveExportPanel.svelte
-  - web/carbon-panel/src/lib/features/servers/ArchivePreviewPanel.svelte
-  - web/carbon-panel/src/lib/api/stream-download.ts
-  - web/carbon-panel/src/routes/servers/new/+page.svelte
-  - web/carbon-panel/src/routes/servers
+  - web/src/lib/features/servers/archive-presentation.ts
+  - web/src/lib/features/servers/archive-import-session.ts
+  - web/src/lib/features/servers/ServerArchiveExport.svelte
+  - web/src/lib/features/servers/ArchiveExportPanel.svelte
+  - web/src/lib/features/servers/ArchivePreviewPanel.svelte
+  - web/src/lib/api/stream-download.ts
+  - web/src/routes/servers/new/+page.svelte
+  - web/src/routes/servers
 sources:
   - title: Server portability
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
   - title: Archive destination preflight decision
     resource: ../decisions/archive-destination-preflight.md
 ---

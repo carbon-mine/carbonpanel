@@ -4,7 +4,7 @@ title: "Unprivileged LXC node artifact lane — Rule"
 description: "The unprivileged LXC / Proxmox rootfs template is a separate artifact lane at"
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-lxc, packaging/node-lxc/node_lxc_artifact.py, packaging/node-lxc/config/provenance.json, packaging/node-lxc/config/provenance.fixture.json, packaging/node-lxc/qualification/QUALIFICATION.md, packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, packaging/node-lxc/tests/test_node_lxc.py, docs/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
+code_refs: [deploy/node/lxc, deploy/node/lxc/node_lxc_artifact.py, deploy/node/lxc/config/provenance.json, deploy/node/lxc/config/provenance.fixture.json, deploy/node/lxc/qualification/QUALIFICATION.md, deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, deploy/node/lxc/tests/test_node_lxc.py, docs/deployment/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
 sources:
   - title: Parent concept
     resource: node-lxc-artifact.md
@@ -12,12 +12,12 @@ sources:
 # Rule
 
 The unprivileged LXC / Proxmox rootfs template is a separate artifact lane at
-`packaging/node-lxc/`. It reuses the shared versioned node-control contract
+`deploy/node/lxc/`. It reuses the shared versioned node-control contract
 ([node control protocol](node-control-protocol.md), ADR 0019) and adds no RPC,
 credential type, TLS stack or publication workflow.
 
 - The isolation boundary is a shared host kernel, not a VM. Isolation and host
-  prerequisites are documented separately in `docs/node-lxc-mode.md`; no
+  prerequisites are documented separately in `docs/deployment/node-lxc-mode.md`; no
   VM-grade isolation claim is made.
 - A read-only nested-runtime capability gate refuses unsupported hosts with
   exact reason codes and never changes global host configuration. Refused hosts
@@ -38,7 +38,7 @@ credential type, TLS stack or publication workflow.
   checks content length and inspects usrmerged `os-release` and LXD
   `metadata.yaml` for Ubuntu 24.04 and the requested architecture. Byte
   verification is artifact evidence, never guest-boot evidence
-  ([signed-archive evidence](../../packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md)).
+  ([signed-archive evidence](../../deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md)).
   The upstream pin is the **raw** SHA-256 of the immutable tarball bytes, as in
   the GPG-signed `SHA256SUMS`, `config/provenance.json` and the signed-archive
   evidence. Both `verify-signed-archive` and a pinned production `build` compare

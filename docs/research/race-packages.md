@@ -68,6 +68,6 @@ all 15 packages and 2,573 top-level outcomes (including the same five explicit
 skips) against [OSS-590 attempt 1](https://github.com/carbon-mine/carbonpanel/actions/runs/53149802894/attempts/1).
 Each split inventory matched across runners, selected sets were disjoint and
 exhaustive and both service halves retained 469 outcomes. See the
-[runner contract](../../scripts/race_timings.md). The temporary attempt
+[runner contract](../../scripts/ci/race_timings.md). The temporary attempt
 selector and monitor were reverted. To roll back a future trial, restore
 `packages`, `services-1`, `services-2` and the matching runner together.

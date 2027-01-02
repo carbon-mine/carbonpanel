@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestGetOrCreateSessionRace hammers one session key concurrently. On the

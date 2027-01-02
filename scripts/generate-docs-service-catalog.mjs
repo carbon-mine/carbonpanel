@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const CATALOG_PATH = fileURLToPath(
-	new URL('../web/carbon-panel/src/routes/docs/api/service-catalog.json', import.meta.url)
+	new URL('../web/src/routes/docs/api/service-catalog.json', import.meta.url)
 );
 
 // Short catalog copy, not generated: a new service falls back to a neutral

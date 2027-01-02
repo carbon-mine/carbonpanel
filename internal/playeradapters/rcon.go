@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/rcon"
+	"carbonmine.dev/panel/internal/rcon"
 )
 
 // rconCallTimeout bounds one typed action over a direct RCON connection.

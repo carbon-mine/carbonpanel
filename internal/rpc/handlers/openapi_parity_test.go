@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"gopkg.in/yaml.v3"
 )
 
 // TestServedOpenAPIVersionMatchesBuild probes a running disposable HTTP server
 // that uses the real embedded build FS. Release CI sets the expected product
 // version from plan.outputs.semver after package() stages the stamped schema
-// into web/carbon-panel/build/schemav1.yaml.
+// into web/build/schemav1.yaml.
 func TestServedOpenAPIVersionMatchesBuild(t *testing.T) {
 	expected := os.Getenv("CARBONPANEL_EXPECTED_OPENAPI_VERSION")
 	if expected == "" {

@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodeinstall"
+	"carbonmine.dev/panel/internal/nodeinstall"
 )
 
 type options struct {

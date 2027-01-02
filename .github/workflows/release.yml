@@ -4,7 +4,7 @@ name: Carbon Panel Release
 # v*, mod-* and inherited tags are separate historical domains and never start
 # a panel release. Publication is a separate, explicit operator action:
 # workflow_dispatch with publish=true. The decision is enforced by
-# scripts/release.py publication_allowed() and verify-publication-ref; no
+# scripts/releases/release.py publication_allowed() and verify-publication-ref; no
 # automatic event can write to a registry or a GitHub release. Staging a tag
 # does not assert that its target commit is current main: tags can point at old
 # commits and a workflow reflects that target's history. The trusted publish
@@ -14,29 +14,34 @@ name: Carbon Panel Release
 on:
   push:
     # Staging-only trigger. Inherited v* tags are NOT panel release candidates;
-    # see the comment above, docs/release-history.md and publication_allowed().
+    # see the comment above, docs/releases/release-history.md and publication_allowed().
     tags: ['carbonpanel-v*']
   pull_request:
     paths:
       - '.github/workflows/release.yml'
       - 'scripts/release.py'
-      - 'scripts/test_release.py'
-      - 'scripts/stable_recovery.py'
-      - 'scripts/test_stable_recovery.py'
+      - 'scripts/__init__.py'
+      - 'scripts/releases/__init__.py'
+      - 'scripts/releases/release.py'
+      - 'scripts/releases/test_release.py'
+      - 'scripts/releases/stable_recovery.py'
+      - 'scripts/releases/test_stable_recovery.py'
       - '.github/workflows/stable-recover.yml'
       - 'scripts/openapi_version.py'
       - 'scripts/test_openapi_version.py'
-      - 'web/carbon-panel/vite.config.ts'
+      - 'web/vite.config.ts'
       - 'internal/rpc/handlers/openapi.go'
       - 'internal/rpc/handlers/openapi_parity_test.go'
       - 'internal/buildinfo/**'
       - 'cmd/carbon-panel/main.go'
       - 'cmd/carbon-storage/main.go'
       - 'docker/Dockerfile.release'
+      - 'deploy/release/Dockerfile.release'
       - 'docker/Dockerfile.carbon-panel'
-      - 'docs/release-bundle.md'
-      - 'docs/releases.md'
-      - 'docs/release-history.md'
+      - 'deploy/panel/Dockerfile.carbon-panel'
+      - 'docs/releases/release-bundle.md'
+      - 'docs/releases/README.md'
+      - 'docs/releases/release-history.md'
       - 'docs/release-history.json'
   workflow_dispatch:
     inputs:
@@ -82,6 +87,8 @@ jobs:
     name: Validate release version and source
     runs-on: ubuntu-24.04
     outputs:
+      panel_recipe: ${{ steps.recipes.outputs.panel }}
+      release_recipe: ${{ steps.recipes.outputs.release }}
       version: ${{ steps.plan.outputs.version }}
       internal_version: ${{ steps.plan.outputs.internal_version }}
       semver: ${{ steps.plan.outputs.semver }}
@@ -119,8 +126,35 @@ jobs:
         run: |
           RELEASE_COMMIT=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
           python3 scripts/release.py verify-publication-ref --commit "$RELEASE_COMMIT" --ref "$RELEASE_REF"
+      - name: Locate image recipes at the requested revision
+        id: recipes
+        run: |
+          panel=deploy/panel/Dockerfile.carbon-panel
+          release=deploy/release/Dockerfile.release
+          legacy_panel=docker/Dockerfile.carbon-panel
+          legacy_release=docker/Dockerfile.release
+          for path in docker deploy deploy/panel deploy/release "$panel" "$release" "$legacy_panel" "$legacy_release"; do
+            test ! -L "$path"
+          done
+          if [ -e "$legacy_panel" ] || [ -e "$legacy_release" ]; then
+            test ! -e "$panel"
+            test ! -e "$release"
+            panel=$legacy_panel
+            release=$legacy_release
+          fi
+          test -f "$panel"
+          test -f "$release"
+          echo "panel=$panel" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - name: Check release tooling
-        run: python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery
+        # These tests belong to the requested revision, not the dispatch SHA.
+        run: |
+          packaged=$(python3 -c 'from pathlib import Path; print(any(Path("scripts/releases").glob("*.py")))')
+          if [[ "$packaged" == True ]]; then
+            python3 -m unittest scripts.releases.test_release scripts.test_openapi_version scripts.releases.test_stable_recovery
+          else
+            python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery
+          fi
       - name: Check the checked-in release history catalog
         run: python3 scripts/release.py verify-release-history
       - name: Validate source and version
@@ -149,7 +183,7 @@ jobs:
           [[ "$STAGED_RUN" =~ ^[0-9]+$ && "$EXPECTED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGED_RUN" > "$RUNNER_TEMP/run.json"
           gh run download "$STAGED_RUN" --name qualified-stable-stage --dir "$RUNNER_TEMP/stage"
-          PYTHONPATH=.trusted-release python3 -P -m scripts.stable_recovery verify-stage --source-run "$RUNNER_TEMP/run.json" \
+          PYTHONPATH=.trusted-release python3 -P -m scripts.releases.stable_recovery verify-stage --source-run "$RUNNER_TEMP/run.json" \
             --journal "$RUNNER_TEMP/stage/stage.json"
           echo "run=$STAGED_RUN" >> "$GITHUB_OUTPUT"
 
@@ -163,6 +197,27 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
+      # Dispatch can rebuild a main revision from before the console move.
+      # Use its own layout, never a fallback to a different checkout.
+      - name: Locate the console at the pinned revision
+        id: console
+        run: |
+          root=
+          for dir in web web/carbon-panel; do
+            if [ -f "$dir/package.json" ] || [ -f "$dir/bun.lock" ]; then
+              if [ -n "$root" ] || [ ! -f "$dir/package.json" ] || [ ! -f "$dir/bun.lock" ]; then
+                echo "::error::Ambiguous or incomplete console layout"
+                exit 1
+              fi
+              root=$dir
+            fi
+          done
+          if [ -z "$root" ]; then
+            echo "::error::No locked console in pinned revision"
+            exit 1
+          fi
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.22.1'
@@ -185,25 +240,28 @@ jobs:
           RELEASE_SEMVER: ${{ needs.plan.outputs.semver }}
         run: python3 scripts/openapi_version.py stamp .website-build/release-schema/openapi.yaml "$RELEASE_SEMVER"
       - name: Build the embedded web UI
+        working-directory: ${{ steps.console.outputs.root }}
         env:
           APP_VERSION: ${{ needs.plan.outputs.semver }}
         run: |
-          cd web/carbon-panel
           bun install --frozen-lockfile
           bun run build
       - name: Stage the stamped schema for the embedded handler
-        run: cp .website-build/release-schema/openapi.yaml web/carbon-panel/build/schemav1.yaml
+        env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
+        run: cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"
       - name: Verify UI, CLI input and OpenAPI version parity
         env:
+          CONSOLE_ROOT: ${{ steps.console.outputs.root }}
           RELEASE_SEMVER: ${{ needs.plan.outputs.semver }}
         run: |
-          python3 scripts/openapi_version.py verify-ui web/carbon-panel/build "$RELEASE_SEMVER"
+          python3 scripts/openapi_version.py verify-ui "$CONSOLE_ROOT/build" "$RELEASE_SEMVER"
           python3 scripts/openapi_version.py verify .website-build/release-schema/openapi.yaml "$RELEASE_SEMVER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-build-inputs
           path: |
-            web/carbon-panel/build
+            ${{ steps.console.outputs.root }}/build
             .website-build/release-schema/openapi.yaml
           include-hidden-files: true
           if-no-files-found: error
@@ -223,7 +281,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile.carbon-panel
+          file: ${{ needs.plan.outputs.panel_recipe }}
           platforms: linux/amd64,linux/arm64
           push: false
           build-args: |
@@ -333,7 +391,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: dist/image
-          file: docker/Dockerfile.release
+          file: ${{ needs.plan.outputs.release_recipe }}
           platforms: linux/amd64,linux/arm64
           push: false
           outputs: type=oci,dest=dist/image.oci.tar
@@ -392,7 +450,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       # Compatibility contract for the Compose release qualification harness
-      # (scripts/qualify-compose-artifacts.sh). #613 replaced this context with
+      # (deploy/panel/compose/qualify-compose-artifacts.sh). #613 replaced this context with
       # the OCI archive above; the harness still needs the raw build context to
       # build the candidate image and compare its binaries with the bundle.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -483,7 +541,7 @@ jobs:
       packages: write
       actions: read
     # One canonical destination per registry; kept in sync with scripts/release.py
-    # and docs/releases.md. No credential value is ever stored here.
+    # and docs/releases/README.md. No credential value is ever stored here.
     env:
       DOCKER_HUB_IMAGE: atharvnaphade/carbonpanel
       GHCR_IMAGE: ghcr.io/${{ github.repository }}
@@ -634,7 +692,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
-          from scripts import release
+          from pathlib import Path
+          if any(Path("scripts/releases").glob("*.py")):
+              from scripts.releases import release
+          else:  # A staged revision can predate the package.
+              from scripts import release
           tag = os.environ["RELEASE_VERSION"]
           record = release.get_release(tag)
           if record.get("tag_name") != tag or not record.get("id"):
@@ -814,15 +876,40 @@ jobs:
             --stable-commit "$RELEASE_COMMIT" --stable-digest "$IMAGE_DIGEST"
       - name: Require current Desktop publisher routes in the Stable Pages artifact
         run: |
-          for path in \
-            .well-known/microsoft-identity-association.json \
-            desktop/terms/index.html \
-            desktop/privacy/index.html \
-            desktop/legal.css; do
-            if ! cmp -s ".trusted-release/landing/$path" ".website-build/site/$path"; then
+          # Render only the dispatch revision's policies, independent of the
+          # candidate's source layout, dependencies and channel pins.
+          website=.trusted-release/website
+          project=$(mktemp -d)
+          trap 'rm -rf "$project"' EXIT
+          mkdir -p "$project/src/pages"
+          cp "$website/package.json" "$website/package-lock.json" "$project/"
+          cp -R "$website/src/layouts" "$project/src/"
+          cp -R "$website/src/pages/desktop" "$project/src/pages/"
+          # Starlight injects a prefetch script even on non-docs pages.
+          cat > "$project/astro.config.mjs" <<'EOF'
+          import starlight from '@astrojs/starlight';
+          export default {
+            integrations: [starlight({ title: 'Carbon Panel', pagefind: false, disable404Route: true })],
+          };
+          EOF
+          (
+            cd "$project"
+            npm ci --no-audit --no-fund
+            ASTRO_TELEMETRY_DISABLED=1 npm run astro -- build
+          )
+          require_publisher_file() {
+            local root=$1 path=$2
+            if ! cmp -s "$root/$path" ".website-build/site/$path"; then
               echo "::error::Stable Pages artifact is missing or has outdated publisher content at $path"
               exit 1
             fi
+          }
+          require_publisher_file "$website/marketing-public" .well-known/microsoft-identity-association.json
+          require_publisher_file "$website/marketing-public" desktop/legal.css
+          require_publisher_file "$project/dist" desktop/terms/index.html
+          require_publisher_file "$project/dist" desktop/privacy/index.html
+          for script in "$project"/dist/_astro/page.*.js; do
+            require_publisher_file "$project/dist" "_astro/${script##*/}"
           done
       - name: Qualify rendered Stable HTML, version stamp, pins and both index routes
         id: rendered
@@ -914,7 +1001,7 @@ jobs:
           PRIOR_ARTIFACT: ${{ steps.prior.outputs.prior_artifact }}
           RELEASE_ID: ${{ needs.prepare-draft.outputs.release_id }}
         run: |
-          PYTHONPATH=.trusted-release python3 -P -m scripts.stable_recovery journal --prior .website-build/prior-site \
+          PYTHONPATH=.trusted-release python3 -P -m scripts.releases.stable_recovery journal --prior .website-build/prior-site \
             --candidate .website-build/site --journal .website-build/transaction.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

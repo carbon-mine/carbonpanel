@@ -10,7 +10,7 @@
 .PHONY: dev prod clean build build-frontend run deps test fmt lint check help kill-dev image dev-docker dev-auth modules proto proto-clean proto-lint proto-format proto-breaking gen dev-docs knowledge knowledge-lint knowledge-index knowledge-search knowledge-mcp knowledge-mcp-git knowledge-mcp-smoke knowledge-for-path snapshot-panel-db compose-upgrade compose-upgrade-rollback review-stack-clean verify verify-fast
 
 DATA_DIR := ./data
-FRONTEND_DIR := web/carbon-panel
+FRONTEND_DIR := web
 CARBONPANEL_BIN := build/carbon-panel
 BUF_IMAGE ?= bufbuild/buf:1.50.0
 BUF_RUN := docker run --rm \
@@ -29,14 +29,15 @@ dev: run
 # Build and run with OIDC provider (Keycloak)
 dev-auth-%:
 	@echo "Building and running with OIDC provider..."
-	docker compose -f oidc/$*/docker-compose.yaml up --build
+	docker compose -f deploy/examples/oidc/$*/docker-compose.yaml up --build
 
 dev-docker:
 	@echo "Building and running with base compose..."
 	docker compose up --build
 
 dev-docs:
-	cd docs/carbon-panel && npm run dev
+	python3 scripts/build_website.py
+	python3 -m http.server 4321 --bind 127.0.0.1 --directory .website-build/site
 	
 # Production build and run
 prod: build-frontend
@@ -64,30 +65,14 @@ image-push:
 	@echo "Building and pushing Docker image..."
 	@bash scripts/build.sh dev --push
 
-# Build and push all module Docker images
-modules: gen
-	@echo "Building and pushing module images..."
-	@for dockerfile in docker/Dockerfile.*; do \
-		name=$$(basename $$dockerfile | sed 's/Dockerfile\.//'); \
-		if [ "$$name" != "carbon-panel" ]; then \
-			echo "Building atharvnaphade/carbonpanel-$$name:latest..."; \
-			docker build -t "atharvnaphade/carbonpanel-$$name:latest" -f "$$dockerfile" . && \
-			echo "Pushing atharvnaphade/carbonpanel-$$name:latest..." && \
-			docker push "atharvnaphade/carbonpanel-$$name:latest"; \
-		fi \
-	done
+# Only these two products are published as modules. Never glob Dockerfiles.
+.PHONY: module-geyser module-status
+modules: module-geyser module-status
 	@echo "Module builds complete!"
 
-# Build and push a specific module (e.g., make module-status, make module-geyser)
-module-%: gen
-	@if [ ! -f "docker/Dockerfile.$*" ]; then \
-		echo "Error: docker/Dockerfile.$* not found"; \
-		echo "Available modules:"; \
-		ls docker/Dockerfile.* 2>/dev/null | sed 's/docker\/Dockerfile\./  /g' | grep -v carbon-panel; \
-		exit 1; \
-	fi
+module-geyser module-status: module-%: gen
 	@echo "Building atharvnaphade/carbonpanel-$*:latest..."
-	@docker build -t "atharvnaphade/carbonpanel-$*:latest" -f "docker/Dockerfile.$*" .
+	@docker build -t "atharvnaphade/carbonpanel-$*:latest" -f "deploy/$*/Dockerfile.$*" .
 	@echo "Pushing atharvnaphade/carbonpanel-$*:latest..."
 	@docker push "atharvnaphade/carbonpanel-$*:latest"
 	@echo "Module $* build complete!"
@@ -206,7 +191,7 @@ knowledge-mcp-git:
 	npx -y @cyanheads/git-mcp-server@2.15.3
 
 knowledge-mcp-smoke:
-	node scripts/mcp-smoke.mjs
+	node scripts/mcp/mcp-smoke.mjs
 
 proto:
 	@echo "Generating protocol buffer code (using Docker)..."
@@ -215,8 +200,8 @@ proto:
 
 proto-clean:
 	@echo "Cleaning generated proto files..."
-	rm -rf pkg/proto
-	rm -rf web/carbon-panel/src/lib/proto
+	rm -rf gen/go
+	rm -rf web/src/lib/proto
 	@echo "Proto files cleaned!"
 
 proto-lint:
@@ -233,7 +218,9 @@ proto-format:
 
 proto-breaking:
 	@echo "Checking for breaking changes (using Docker)..."
-	$(BUF_RUN) breaking --against '.git#branch=main'
+	# Pull a missing image before the gate starts checking Buf diagnostics.
+	$(BUF_RUN) --version
+	python3 scripts/ci/proto_breaking.py --base refs/heads/main -- $(BUF_RUN)
 	@echo "Breaking change check complete!"
 
 # proto-install:
@@ -247,8 +234,8 @@ help:
 	@echo "  make prod           - Build and run in production mode"
 	@echo "  make image          - Build and push Docker image to :dev tag"
 	@echo "  make dev-docker     - Build and run Docker container locally (no cache)"
-	@echo "  make dev-auth       - Build and run with OIDC provider (Keycloak)"
-	@echo "  make modules        - Build and push all module Docker images"
+	@echo "  make dev-auth-keycloak - Build and run with OIDC provider (Keycloak)"
+	@echo "  make modules        - Build and push Geyser and Status Docker images"
 	@echo "  make clean          - Remove the generated backend binary; worlds and databases are preserved"
 	@echo "  make snapshot-panel-db - Copy controller SQLite beside the data dir (named operator step)"
 	@echo "  make compose-upgrade - Dry-run Compose image recreate (APPLY=1 to snapshot and up --pull)"

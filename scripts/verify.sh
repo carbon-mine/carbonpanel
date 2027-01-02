@@ -8,7 +8,7 @@
 # Runs the Merge Queue Gate checks that work on a contributor's machine. Every
 # step runs even after one fails; a failed step prints its name and its output.
 # Keep this compatible with Bash 3.2 (macOS) and Git Bash (Windows).
-# Usage: scripts/verify.sh [fast|full]. See docs/development.md.
+# Usage: scripts/verify.sh [fast|full]. See docs/development/README.md.
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 2
@@ -57,15 +57,15 @@ gofmt_changes() {
 }
 
 # Part of main is not gofmt-clean, so report only what this branch adds.
-# pkg/proto is generated and is excluded here as it is in .golangci.yml.
+# gen/go is generated and is excluded here as it is in .golangci.yml.
 go_format() {
 	local gofmt change old file status=0
 	local -x LC_ALL=C # BSD tr rejects some source bytes in a UTF-8 locale
 	gofmt="$(go env GOROOT)" || return
 	gofmt="$gofmt/bin/gofmt"
 	# NUL-separated: a status, then the path. A rename has the old path first.
-	git diff --name-status -z --find-renames --diff-filter=d "$base" -- '*.go' ':!pkg/proto' >"$tmp/changes" || return
-	git ls-files -z --others --exclude-standard -- '*.go' ':!pkg/proto' >"$tmp/untracked" || return
+	git diff --name-status -z --find-renames --diff-filter=d "$base" -- '*.go' ':!gen/go' >"$tmp/changes" || return
+	git ls-files -z --others --exclude-standard -- '*.go' ':!gen/go' >"$tmp/untracked" || return
 	while IFS= read -r -d '' file; do
 		printf 'A\0%s\0' "$file"
 	done <"$tmp/untracked" >>"$tmp/changes"
@@ -105,7 +105,7 @@ proto_lint() {
 }
 
 frontend() {
-	(cd web/carbon-panel && bun "$@")
+	(cd web && bun "$@")
 }
 
 steps=0

@@ -9,8 +9,8 @@ import (
 	"context"
 	"fmt"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // storageNodeInfo resolves the node-aware storage view of a server's owning

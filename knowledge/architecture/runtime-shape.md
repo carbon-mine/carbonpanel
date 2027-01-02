@@ -4,7 +4,7 @@ title: "Runtime model — Shape + Listeners + Build boundary"
 description: "cmd/carbon-panel/main.go loads configuration, opens the SQLite database,"
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/carbon-panel/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web/carbon-panel]
+code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
 sources:
   - title: Parent concept
     resource: runtime.md
@@ -38,6 +38,7 @@ on the status tile.
 
 # Build boundary
 
-The backend tests expect `web/carbon-panel/build` to exist; CI creates a
-placeholder when the frontend is not built. Production builds run
-`bash scripts/web-build.sh` first.
+`web/embed.go` embeds `all:build` relative to the Go package in `web/`.
+The tracked `web/build/.gitkeep` lets Go tests compile without a frontend
+build. Run `bash scripts/web-build.sh` from the repository root before a
+production Go build. The separate `web/demo-build/` is not embedded.

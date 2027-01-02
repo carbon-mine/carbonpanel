@@ -8,11 +8,11 @@ code_refs:
   - internal/blueprint
   - internal/rpc/services/blueprint.go
   - internal/rpc/services/server.go
-  - web/carbon-panel/src/lib/utils/server-blueprint.ts
-  - web/carbon-panel/src/routes/servers/new/+page.svelte
+  - web/src/lib/utils/server-blueprint.ts
+  - web/src/routes/servers/new/+page.svelte
 sources:
   - title: Feature completeness matrix
-    resource: ../../docs/plans/oss-feature-completeness-matrix.md
+    resource: ../../docs/testing/oss-feature-completeness-matrix.md
 ---
 
 # Decision

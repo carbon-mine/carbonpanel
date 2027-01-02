@@ -11,12 +11,12 @@ code_refs:
   - internal/db/two_factor.go
   - internal/rpc/services/auth_two_factor.go
   - internal/rpc/services/user.go
-  - web/carbon-panel/src/lib/features/profile/two-factor-settings.svelte
+  - web/src/lib/features/profile/two-factor-settings.svelte
   - internal/auth/two_factor_test.go
   - internal/rpc/services/auth_two_factor_test.go
 sources:
   - title: Two-factor authentication guide
-    resource: ../../docs/carbon-panel/src/content/docs/guides/two-factor-authentication.mdx
+    resource: ../../website/src/content/docs/guides/two-factor-authentication.mdx
   - title: Security audit events (ADR 0032)
     resource: ../../docs/adr/0032-security-audit-events.md
 ---

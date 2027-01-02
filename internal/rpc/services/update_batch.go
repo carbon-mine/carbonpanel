@@ -13,14 +13,14 @@ import (
 	"sort"
 	"strings"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/routingpatch"
+	"carbonmine.dev/panel/internal/staging"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/routingpatch"
-	"github.com/athNdev/carbon-panel/internal/staging"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	"gorm.io/gorm"
 )
 

@@ -11,7 +11,7 @@ existing JSON/status shape. Map the generated method to the same permission and
 resource scope, test positive and negative authorization through both transports,
 and test the shared operation before switching the console. Generated outputs
 must reproduce through the pinned generator. The route inventory in
-[product transports](../product-transports.md) identifies consumers and boundaries.
+[product transports](../development/product-transports.md) identifies consumers and boundaries.
 
 Compatibility routes remain for at least 90 days and two minor releases after
 their equivalent generated method ships. Removal additionally requires migrated

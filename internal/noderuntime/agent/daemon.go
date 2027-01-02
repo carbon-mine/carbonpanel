@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/noderuntime/native"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/noderuntime/native"
 	"github.com/moby/moby/client"
 	"google.golang.org/protobuf/proto"
 )

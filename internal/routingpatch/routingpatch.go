@@ -17,8 +17,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 const (

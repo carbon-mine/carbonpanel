@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // mockPlacementStore implements PlacementStore for unit tests

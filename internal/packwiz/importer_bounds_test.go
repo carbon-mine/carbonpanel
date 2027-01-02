@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 func smallImportLimits() files.ExtractLimits {

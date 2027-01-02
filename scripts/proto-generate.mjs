@@ -16,8 +16,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const generated = ['pkg/proto', 'web/carbon-panel/src/lib/proto'];
-const schemas = ['web/carbon-panel/static/schemav1.yaml', 'docs/carbon-panel/public/schemav1.yaml'];
+const generated = ['gen/go', 'web/src/lib/proto'];
+const schemas = ['web/static/schemav1.yaml', 'website/public/schemav1.yaml'];
 
 function run(command, args, cwd = root) {
 	const result = spawnSync(command, args, { cwd, stdio: 'inherit', shell: false });
@@ -181,7 +181,7 @@ function main() {
 			if (files(join(stage, item)).length === 0)
 				throw new Error(`Generator produced an empty tree: ${item}`);
 		normalizeGoHeaders(join(stage, generated[0]), join(root, generated[0]));
-		const frontend = join(root, 'web/carbon-panel');
+		const frontend = join(root, 'web');
 		run(
 			process.env.BUN || 'bun',
 			[

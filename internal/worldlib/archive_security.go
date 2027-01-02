@@ -17,7 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // ResolveRevisionArchive resolves imported library-relative keys and older

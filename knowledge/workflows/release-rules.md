@@ -11,7 +11,7 @@ sources:
 # Rules
 
 - Publication is an explicit opt-in enforced by `publication_allowed()` in
-  `scripts/release.py`. Branch pushes, tag pushes, PRs, CI, documentation and
+  `scripts/releases/release.py`. Branch pushes, tag pushes, PRs, CI, documentation and
   rehearsal tags only stage, build and verify; no registry or release write.
   `workflow_dispatch` with `publish=true`, a canonical `carbonpanel-v*` tag, a
   trusted `refs/heads/main` ref and exact-commit main CI (verified by
@@ -20,7 +20,7 @@ sources:
   Git tag, displayed SemVer, immutable image tag and archive filename are
   separate fields; product tags are never parsed as Go versions. Plain `v*` and
   `mod-*` tags stay in their historical domains. The 84-tag classification with
-  domain and provenance is in `docs/release-history.md` and
+  domain and provenance is in `docs/releases/release-history.md` and
   `docs/release-history.json`; `v1.0.40` is the only verified historical stable
   and the current 1.0 rollback line (not a permanent ban on 1.0.x maintenance).
   The planned `carbonpanel-v1.0.40` alias is historical-only and refused as a

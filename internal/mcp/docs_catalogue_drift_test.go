@@ -48,11 +48,11 @@ func TestMCPDocsCatalogueCountsMatchSourceOfTruth(t *testing.T) {
 			want: []string{combined, declared, mounted, excluded},
 		},
 		{
-			file: "docs/carbon-panel/src/content/docs/guides/mcp-server.mdx",
+			file: "website/src/content/docs/guides/mcp-server.mdx",
 			want: []string{combined, declared, mounted, fmt.Sprintf("%d supported operations", IntegrationSupportedOps), excluded},
 		},
 		{
-			file: "docs/runbook-mcp-smoke.md",
+			file: "docs/testing/runbook-mcp-smoke.md",
 			want: []string{declared, mounted},
 			any:  []string{combined, combinedAlt},
 		},

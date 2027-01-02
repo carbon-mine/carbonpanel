@@ -38,7 +38,7 @@ import { launchReviewBrowser } from "./browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
-const project = path.resolve(repoRoot, "web/carbon-panel");
+const project = path.resolve(repoRoot, "web");
 const fixture = path.join(project, "e2e", "wizard-datapack-upload");
 const verifiedHead = execFileSync("git", ["rev-parse", "HEAD"], {
   cwd: repoRoot,
@@ -109,7 +109,7 @@ const evidence = {
       "export-session-refused": "fixture refusal response (403, no body)",
     },
     previewTransport:
-      "previewServerArchive is answered by the seeded in-process rpc-client in web/carbon-panel/e2e/wizard-datapack-upload/rpc-stub.js. It makes no HTTP request, so a preview has no HTTP status or byte length; the recorded facts are the call payload, resolved/failed outcome, Connect error code, findings and capacity.",
+      "previewServerArchive is answered by the seeded in-process rpc-client in web/e2e/wizard-datapack-upload/rpc-stub.js. It makes no HTTP request, so a preview has no HTTP status or byte length; the recorded facts are the call payload, resolved/failed outcome, Connect error code, findings and capacity.",
   },
   hostedPath: {
     status: "not-run",
@@ -237,7 +237,7 @@ function previewRecord(view, scenario, outcome) {
     scenario,
     method: outcome.method,
     transport:
-      "seeded in-process rpc-client (web/carbon-panel/e2e/wizard-datapack-upload/rpc-stub.js)",
+      "seeded in-process rpc-client (web/e2e/wizard-datapack-upload/rpc-stub.js)",
     httpStatus: null,
     httpStatusNote:
       "no HTTP request exists at this seam: the fixture stub resolves the preview in-process, so a preview has no HTTP status or byte length",

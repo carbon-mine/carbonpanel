@@ -22,7 +22,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
-const PUBLIC_DEMO_ROOT = ['web', 'carbon-panel', 'src', 'lib', 'public-demo'];
+const PUBLIC_DEMO_ROOT = ['web', 'src', 'lib', 'public-demo'];
 
 function skipString(source, index) {
   const quote = source[index];
@@ -349,7 +349,7 @@ function moduleTarget(file, specifier) {
   let base;
   if (normalized.startsWith('.')) base = resolve(dirname(file), normalized);
   else if (normalized.startsWith('$lib/')) {
-    const marker = join('web', 'carbon-panel', 'src', 'lib');
+    const marker = join('web', 'src', 'lib');
     const index = file.split('\\').join('/').indexOf(marker.split('\\').join('/'));
     if (index < 0) return null;
     base = resolve(file.slice(0, index), marker, normalized.slice('$lib/'.length));

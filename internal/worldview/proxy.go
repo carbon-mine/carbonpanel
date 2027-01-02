@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // Authenticator, Authorizer and SubuserStore are the narrow seams used by the
@@ -41,7 +41,7 @@ type ServerGetter interface {
 	GetServer(ctx context.Context, id string) (*storage.Server, error)
 }
 
-// Logger is the subset of pkg/logger used here.
+// Logger is the subset of internal/platform/logger used here.
 type Logger interface {
 	Error(format string, args ...any)
 	Warn(format string, args ...any)

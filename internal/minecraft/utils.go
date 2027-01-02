@@ -10,8 +10,8 @@
 package minecraft
 
 import (
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/mcstatus"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/integration/mcstatus"
 )
 
 // ParseTPSFromOutput parses TPS value from various server command outputs.

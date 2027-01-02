@@ -22,20 +22,20 @@ import (
 	"sync"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/worldlib/providers"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/worldlib/providers"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
-	"github.com/athNdev/carbon-panel/pkg/upload"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -802,7 +802,7 @@ const (
 // alone is not an SSRF guard; this mirrors the reviewed-mod fetcher and World
 // Library import transport.
 func guardedProviderHTTPClient(timeout time.Duration) *http.Client {
-	return indexers.ProtectCredentialsOnRedirect(utils.NewSafeHTTPClient(timeout, false))
+	return indexers.ProtectCredentialsOnRedirect(egress.NewSafeHTTPClient(timeout, false))
 }
 
 func fabricOptimizationHTTPClient() *http.Client {

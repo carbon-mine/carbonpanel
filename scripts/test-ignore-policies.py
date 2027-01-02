@@ -12,7 +12,27 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Keep real deployment examples and synthetic test inputs tracked. Only the
+# OIDC examples are omitted from builds: local provider configs can hold secrets.
+SOURCES = (
+    "deploy/node/vm/cloud-init/user-data.yml.tpl",
+    "deploy/node/vm/qualification/fixtures/enrollment-bundle.json",
+    "deploy/node/lxc/fixtures/rootfs-minimal/etc/carbon-node/config.template.toml",
+    "deploy/panel/ct/manifest.json",
+)
+OIDC_CONFIG = (
+    "deploy/examples/oidc/authelia/config/configuration.yml",
+    "deploy/examples/oidc/authelia/config/users_database.yml",
+    "deploy/examples/oidc/keycloak/config/realm.json",
+)
 EXCLUDED = (
+    "deploy/examples/oidc/authelia/config/tls.key", "deploy/examples/oidc/keycloak/.env",
+    "deploy/node/vm/work/seed.iso", "deploy/node/vm/boot-disk.qcow2", "deploy/node/vm/expanded.raw",
+    "ubuntu-24.04-server-cloudimg-arm64.img", "deploy/node/vm/seed/user-data",
+    "deploy/node/vm/seed/meta-data", "deploy/node/vm/seed/network-config",
+    "deploy/node/vm/work/enrollment-secret.bin", "deploy/node/lxc/out/rootfs/etc/shadow",
+    "deploy/node/lxc/rootfs.tar.gz", "deploy/node/lxc/ubuntu-24.04-server-cloudimg-amd64-root.tar.xz",
+    "deploy/panel/ct/carbonpanel-controller-ct.tar.zst", ".carbonpanel-local/instance/settings.json",
     "data/world/level.dat", "nested/Data/world.dat", "backups/server.zip", "Backups/server.zip",
     "worlds/world/level.dat", "Worlds/world/level.dat", "servers/server/level.dat",
     # Saved-world data must stay out of the build context even though the
@@ -23,17 +43,17 @@ EXCLUDED = (
     # OSS-381 sentinels: sensitive/persistent files placed INSIDE the /worlds
     # source route tree must still be excluded. They guard the ordering of the
     # route re-include block above the general exclusions in .dockerignore.
-    "web/carbon-panel/src/routes/worlds/.env",
-    "web/carbon-panel/src/routes/worlds/route.db",
-    "web/carbon-panel/src/routes/worlds/[server]/[world]/token.key",
-    "web/carbon-panel/src/routes/worlds/data/worlds/level.dat",
-    "web/carbon-panel/src/routes/worlds/backups/snapshot.zip",
-    "web/carbon-panel/src/routes/worlds/tmp/stage.dat",
-    "web/carbon-panel/src/routes/worlds/tls.pem",
-    "web/carbon-panel/src/routes/worlds/client.p12",
-    "web/carbon-panel/src/routes/worlds/config.yaml",
-    "web/carbon-panel/src/routes/worlds/.mcp.json",
-    "web/carbon-panel/src/routes/worlds/node_modules/lib.js",
+    "web/src/routes/worlds/.env",
+    "web/src/routes/worlds/route.db",
+    "web/src/routes/worlds/[server]/[world]/token.key",
+    "web/src/routes/worlds/data/worlds/level.dat",
+    "web/src/routes/worlds/backups/snapshot.zip",
+    "web/src/routes/worlds/tmp/stage.dat",
+    "web/src/routes/worlds/tls.pem",
+    "web/src/routes/worlds/client.p12",
+    "web/src/routes/worlds/config.yaml",
+    "web/src/routes/worlds/.mcp.json",
+    "web/src/routes/worlds/node_modules/lib.js",
     ".env", ".env.local", "private.env", "secrets/token.key", "secrets/tls.pem",
     "secrets/client.p12", "secrets/client.pfx", "nested/.mcp.json",
     ".mcp.local.json", ".cline/mcp.json", "nested/.cline/mcp.json", ".cursor/mcp.json", "nested/.cursor/mcp.json",
@@ -42,18 +62,21 @@ EXCLUDED = (
     "panel.db-wal", "nested/cache.sqlite3", "nested/cache.sqlite3-wal", ".worktrees/other/source.go",
     "worktrees/other/source.go", "nested/.worktrees/other/source.go", "tmp/compiler.exe", "nested/node_modules/lib.js",
     "nested/.terraform/provider", "nested/.cache/local", "artifacts/build-output.bin", "local-worker.exe",
-    "web/carbon-panel/.svelte-kit/output.js", ".website-build/index.html",
+    "web/.svelte-kit/output.js", ".website-build/index.html",
+    "web/build/index.html", "web/demo-build/index.html",
+    "web/carbon-panel/build/index.html", "web/carbon-panel/demo-build/index.html",
+    "web/carbon-panel/static/schemav1.yaml",
     "review/runtime-capture/receipt.json",
 )
-INCLUDED = (
+INCLUDED = SOURCES + OIDC_CONFIG + (
     ".envrc", ".mcp.json", ".env.example", "config.example.yaml",
     "internal/backupcrypt/encrypt.go", "cmd/carbon-panel/main.go",
     "cmd/carbon-storage/main.go", "proto/carbonpanel/v1/backup.proto",
-    "pkg/proto/carbonpanel/v1/backup.pb.go", "web/carbon-panel/package.json",
-    "web/carbon-panel/build/.gitkeep", "web/carbon-panel/src/routes/servers/+page.svelte",
+    "gen/go/carbonpanel/v1/backup.pb.go", "web/package.json",
+    "web/build/.gitkeep", "web/src/routes/servers/+page.svelte",
     # OSS-381: the /worlds source route must ship in packaged builds.
-    "web/carbon-panel/src/routes/worlds/+page.svelte",
-    "web/carbon-panel/src/routes/worlds/[server]/[world]/+page.svelte",
+    "web/src/routes/worlds/+page.svelte",
+    "web/src/routes/worlds/[server]/[world]/+page.svelte",
 )
 
 
@@ -64,9 +87,9 @@ def run(*args, **kwargs):
 def check_git_policy(directory):
     run("git", "init", "--quiet", str(directory))
     shutil.copy(ROOT / ".gitignore", directory / ".gitignore")
-    frontend = directory / "web/carbon-panel"
+    frontend = directory / "web"
     frontend.mkdir(parents=True)
-    shutil.copy(ROOT / "web/carbon-panel/.gitignore", frontend / ".gitignore")
+    shutil.copy(ROOT / "web/.gitignore", frontend / ".gitignore")
     for expected, paths in ((True, EXCLUDED), (False, INCLUDED)):
         for path in paths:
             result = subprocess.run(
@@ -96,7 +119,7 @@ def check_docker_context(directory):
     shutil.copy(ROOT / ".dockerignore", clean / ".dockerignore")
     (clean / ".env.example").write_text("PUBLIC_EXAMPLE=true\n", encoding="utf-8")
     shutil.copytree(clean, clutter)
-    for path in EXCLUDED:
+    for path in EXCLUDED + OIDC_CONFIG:
         marker = clutter / path
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text("synthetic private canary", encoding="utf-8")
@@ -115,13 +138,17 @@ def check_docker_context(directory):
     if outputs[0] != outputs[1]:
         differences = sorted(set(outputs[0].items()) ^ set(outputs[1].items()))
         raise AssertionError(f"Clean and cluttered Docker contexts differ: {differences[:20]}")
-    for required in ("internal/backupcrypt/encrypt.go", "cmd/carbon-storage/main.go",
-                     "cmd/carbon-panel/main.go", "proto/carbonpanel/v1/backup.proto",
-                     "pkg/proto/carbonpanel/v1/backup.pb.go", "config.example.yaml",
-                     "web/carbon-panel/package.json", "scripts/web-build.sh", ".env.example",
-                     "web/carbon-panel/src/routes/servers/+page.svelte",
-                     "web/carbon-panel/src/routes/worlds/+page.svelte",
-                     "web/carbon-panel/src/routes/worlds/[server]/[world]/+page.svelte"):
+    for required in SOURCES + (
+        "go.mod", "go.sum", "cmd/geyser/main.go", "cmd/status/main.go",
+        "cmd/status/templates/index.tmpl", "cmd/carbonpanel-mcp/main.go",
+        "scripts/mcp/mcp_mock_controller.py", "internal/backupcrypt/encrypt.go", "cmd/carbon-storage/main.go",
+        "cmd/carbon-panel/main.go", "proto/carbonpanel/v1/backup.proto",
+        "gen/go/carbonpanel/v1/backup.pb.go", "config.example.yaml",
+        "web/package.json", "scripts/web-build.sh", ".env.example",
+        "web/src/routes/servers/+page.svelte",
+        "web/src/routes/worlds/+page.svelte",
+        "web/src/routes/worlds/[server]/[world]/+page.svelte",
+    ):
         if required not in outputs[0]:
             raise AssertionError(f"Required source missing from Docker context: {required}")
     print(f"PASS: clean and cluttered Docker contexts match ({len(outputs[0])} files)")
@@ -131,6 +158,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docker", action="store_true", help="also build and compare isolated Docker contexts")
     args = parser.parse_args()
+    # Dockerfile-specific policies replace (not extend) the root exclusions.
+    for directory in (ROOT / "deploy", ROOT / "scripts/review/fixtures/mcp"):
+        for override in directory.glob("**/Dockerfile.*.dockerignore"):
+            raise AssertionError(f"Unverified Docker context policy overrides .dockerignore: {override}")
     with tempfile.TemporaryDirectory(prefix="carbon-ignore-policy-") as temp:
         base = Path(temp)
         check_git_policy(base / "git")

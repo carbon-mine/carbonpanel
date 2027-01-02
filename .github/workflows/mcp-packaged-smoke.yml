@@ -8,14 +8,21 @@ on:
       - '.github/workflows/mcp-packaged-smoke.yml'
       - '.dockerignore'
       - 'docker/Dockerfile.mcp*'
+      - 'scripts/review/fixtures/mcp/Dockerfile.mcp-mock*'
+      - 'deploy/mcp/Dockerfile.mcp*'
       - 'docker/mcp.server.json'
+      - 'deploy/mcp/mcp.server.json'
       - 'go.mod'
       - 'go.sum'
       - 'cmd/carbonpanel-mcp/**'
       - 'internal/mcp/**'
+      - 'scripts/__init__.py'
+      - 'scripts/mcp/__init__.py'
       - 'scripts/mcp_build_only_packaged_smoke.py'
-      - 'scripts/mcp_mock_controller.py'
       - 'scripts/mcp_stdio_smoke.py'
+      - 'scripts/mcp/mcp_build_only_packaged_smoke.py'
+      - 'scripts/mcp/mcp_mock_controller.py'
+      - 'scripts/mcp/mcp_stdio_smoke.py'
   workflow_call:
     inputs:
       version:
@@ -42,7 +49,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           build_date=$(git show -s --format=%cI HEAD)
-          build_args=(--file docker/Dockerfile.mcp
+          build_args=(--file deploy/mcp/Dockerfile.mcp
             --build-arg "MCP_ARTIFACT_VERSION=$MCP_VERSION"
             --build-arg "MCP_ARTIFACT_COMMIT=$GITHUB_SHA"
             --build-arg "MCP_ARTIFACT_BUILDDATE=$build_date")
@@ -55,15 +62,26 @@ jobs:
           grep -q 'Machine:.*X86-64' "$RUNNER_TEMP/mcp-amd64-elf.txt"
           grep -q 'Machine:.*AArch64' "$RUNNER_TEMP/mcp-arm64-elf.txt"
           docker buildx build --platform linux/amd64 --load --tag carbonpanel-mcp:packaged-smoke "${build_args[@]}" .
+          docker image inspect --format '{{json .Config}}' carbonpanel-mcp:packaged-smoke |
+            jq -e --arg version "$MCP_VERSION" --arg commit "$GITHUB_SHA" --arg date "$build_date" '
+              .User == "10001:10001" and .WorkingDir == "/home/mcp" and
+              .Entrypoint == ["/usr/local/bin/carbonpanel-mcp"] and (.ExposedPorts | length) == 0 and
+              .Labels["io.modelcontextprotocol.server.name"] == "io.github.carbon-mine/carbon-panel" and
+              .Labels["org.opencontainers.image.version"] == $version and
+              .Labels["org.opencontainers.image.revision"] == $commit and
+              .Labels["org.opencontainers.image.created"] == $date'
           docker run --rm --pull never --network none carbonpanel-mcp:packaged-smoke -version \
             | tee "$RUNNER_TEMP/mcp-binary-version.txt"
           test "$(cat "$RUNNER_TEMP/mcp-binary-version.txt")" = \
             "carbonpanel-mcp $MCP_VERSION commit=$GITHUB_SHA built=$build_date"
-          docker build --file docker/Dockerfile.mcp-mock --tag carbonpanel-mcp-mock:packaged-smoke .
+          docker build --file scripts/review/fixtures/mcp/Dockerfile.mcp-mock --tag carbonpanel-mcp-mock:packaged-smoke .
+          docker image inspect --format '{{json .Config}}' carbonpanel-mcp-mock:packaged-smoke |
+            jq -e '.Entrypoint == ["python", "/mock_controller.py", "--port", "8080"] and
+              (.ExposedPorts | keys) == ["8080/tcp"]'
       - name: Run packaged stdio against the isolated fixture
         run: |
           set -euo pipefail
-          python3 scripts/mcp_build_only_packaged_smoke.py --skip-build \
+          python3 -m scripts.mcp.mcp_build_only_packaged_smoke --skip-build \
             --version "$MCP_VERSION" \
             --image-tag carbonpanel-mcp:packaged-smoke \
             --mock-tag carbonpanel-mcp-mock:packaged-smoke \

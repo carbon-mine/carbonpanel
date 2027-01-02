@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/worldstore"
+	"carbonmine.dev/panel/internal/worldstore"
 )
 
 func TestJSONLWorkerBindsIdentityAndHandlesUploadRead(t *testing.T) {

@@ -7,7 +7,7 @@ syntax = "proto3";
 
 package carbonpanel.v1;
 
-option go_package = "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1";
+option go_package = "carbonmine.dev/panel/gen/go/carbonpanel/v1;carbonpanelv1";
 
 // ModBrowseService is the generated control contract for online mod browse,
 // version lookup and one-click install. The retired /api/v1/servers/{id}/mods/*

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // cacheProxyFixture is a local httptest renderer that deliberately sends

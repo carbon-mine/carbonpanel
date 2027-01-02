@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 type packPolicyTransport func(*http.Request) (*http.Response, error)

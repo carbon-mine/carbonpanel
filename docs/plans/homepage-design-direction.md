@@ -59,11 +59,11 @@ individual operator understanding their own servers.
 | Server operations | See state, inspect logs, manage files and configure backups | The interactive demo demonstrates UI with simulated operations; it does not establish runtime or recovery guarantees |
 | Node placement and routing | Run workloads on compatible machines under one controller | Do not imply automatic infrastructure purchasing, universal storage transport, controller HA or seamless migration |
 
-The implementation basis includes the [Studio route](../../web/carbon-panel/src/routes/modpacks/studio/+page.svelte),
+The implementation basis includes the [Studio route](../../web/src/routes/modpacks/studio/+page.svelte),
 [export handlers](../../internal/rpc/handlers/packwiz.go),
 [dependency reporting](../../internal/packwiz/dependencies.go),
 [staging invariant](../../knowledge/invariants/staged-updates.md),
-[sleep runbook](../runbook-sleep-baseline.md) and
+[sleep runbook](../operations/runbook-sleep-baseline.md) and
 [node-resolution rules](../../knowledge/architecture/node-resolution.md).
 Verify public claims against the selected release when implementing; this
 working branch contains ongoing runtime changes.
@@ -180,7 +180,7 @@ space, precise at the edges of objects, and quiet wherever someone is reading
 or interacting. Its craftsmanship should come from alignment and selective
 detail, with a subtle connection to the geometry of a Minecraft world.
 
-The current [stylesheet](../../landing/assets/styles.css) draws a fixed,
+The [baseline stylesheet](https://github.com/carbon-mine/carbonpanel/blob/d9dd6d61f3901761c4fc3eb4cb09679e82ef0ec3/landing/assets/styles.css#L165-L178) draws a fixed,
 viewport-wide set of vertical hairlines with `.page-grid`. It derives their
 spacing from the container width, subtracts 64 px and divides by 12, changing
 to eight and four columns at narrower breakpoints. Section borders supply
@@ -426,18 +426,18 @@ local fixture-backed data/action implementation instead of production clients.
 Source inspection shows why directly importing the current routes would not
 be enough:
 
-- [Root layout](../../web/carbon-panel/src/routes/+layout.svelte) performs
+- [Root layout](../../web/src/routes/+layout.svelte) performs
   authentication checks and server polling.
-- [Server list](../../web/carbon-panel/src/routes/servers/+page.svelte) and
-  [server store](../../web/carbon-panel/src/lib/stores/servers.ts) call RPCs
-  directly; [CarbonShell](../../web/carbon-panel/src/lib/components/carbon/CarbonShell.svelte)
+- [Server list](../../web/src/routes/servers/+page.svelte) and
+  [server store](../../web/src/lib/stores/servers.ts) call RPCs
+  directly; [CarbonShell](../../web/src/lib/components/carbon/CarbonShell.svelte)
   also reads authentication, routing and node data.
-- [Studio](../../web/carbon-panel/src/routes/modpacks/studio/+page.svelte)
+- [Studio](../../web/src/routes/modpacks/studio/+page.svelte)
   uses the authenticated REST helper, and
-  [Console](../../web/carbon-panel/src/lib/components/server-console.svelte)
+  [Console](../../web/src/lib/components/server-console.svelte)
   uses RPC and WebSocket state. Replacing only the Connect transport would
   leave other network paths active.
-- [Application CSS](../../web/carbon-panel/src/app.css) contains global rules;
+- [Application CSS](../../web/src/app.css) contains global rules;
   tooltip/toast providers and overlay placement also need deliberate ownership.
 
 Extract the demonstrated portions of screens into shared feature components.
@@ -709,7 +709,7 @@ with images to meet a performance budget.
 **Repository and publication.** Run the narrow landing checks, then build and
 validate the combined website with the current publishing contract:
 
-    python3 -m unittest scripts.test_website scripts.test_landing_page scripts.test_design_system_page
+    python3 -m unittest scripts.website.test_website scripts.website.test_landing_page scripts.website.test_design_system_page
     python3 scripts/check_brand_assets.py
     python3 scripts/build_website.py
     python3 scripts/check_website.py

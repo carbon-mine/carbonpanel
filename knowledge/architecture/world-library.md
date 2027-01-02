@@ -4,7 +4,7 @@ title: World Library
 description: Library worlds are immutable content-addressed revisions; servers get private writable clones through journaled, stop-based bindings, never a live folder rename.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/worldlib, internal/db/world_library.go, proto/carbonpanel/v1/world.proto, internal/rpc/services/world.go, web/carbon-panel/src/routes/library, web/carbon-panel/src/lib/features/world-library, web/carbon-panel/src/lib/features/server-world]
+code_refs: [internal/worldlib, internal/db/world_library.go, proto/carbonpanel/v1/world.proto, internal/rpc/services/world.go, web/src/routes/library, web/src/lib/features/world-library, web/src/lib/features/server-world]
 sources:
   - title: World Library identity and clone-on-bind
     resource: ../../docs/adr/0016-world-library-identity-and-binding.md

@@ -8,7 +8,7 @@ package docker
 import (
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 func TestNodeEndpointNamesOnlyRemoteNodes(t *testing.T) {

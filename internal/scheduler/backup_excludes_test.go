@@ -8,7 +8,7 @@ package scheduler
 import (
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 func TestDefaultBackupExcludesWorkTemp(t *testing.T) {

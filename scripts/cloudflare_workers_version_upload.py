@@ -11,7 +11,7 @@ import subprocess
 from uuid import UUID, uuid4
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_artifact as artifact
+from scripts.demo import public_demo_artifact as artifact
 
 
 GATE = "scripts/demo-gate"

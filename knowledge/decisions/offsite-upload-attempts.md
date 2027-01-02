@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs: [internal/db/backups.go, internal/db/models.go, internal/s3/s3.go, internal/scheduler/backup.go]
 sources:
   - title: Backups operator guide
-    resource: ../../docs/carbon-panel/src/content/docs/guides/backups.mdx
+    resource: ../../website/src/content/docs/guides/backups.mdx
   - title: Backup and restore runbook
     resource: ../operations/backup-restore-use-this-when.md
 ---

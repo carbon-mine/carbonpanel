@@ -4,7 +4,7 @@ title: "Player management - Identity, provenance and capabilities"
 description: "PlayerIdentity is a panel cache/index with an opaque pl_* key. Online UUID,"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/player.proto, internal/rpc/services/player.go, internal/rpc/services/player_wiring.go, internal/db/player.go, internal/playeradapters, internal/playerskin, internal/playerdata, internal/rbac/mapping.go, web/carbon-panel/src/lib/components/server-players.svelte, web/carbon-panel/src/lib/features/players/allowlist-dialog-state.ts]
+code_refs: [proto/carbonpanel/v1/player.proto, internal/rpc/services/player.go, internal/rpc/services/player_wiring.go, internal/db/player.go, internal/playeradapters, internal/playerskin, internal/playerdata, internal/rbac/mapping.go, web/src/lib/components/server-players.svelte, web/src/lib/features/players/allowlist-dialog-state.ts]
 sources:
   - title: Parent concept
     resource: player-management.md

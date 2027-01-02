@@ -50,7 +50,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: proto-go
-          path: pkg/proto
+          path: gen/go
+          if-no-files-found: error
           retention-days: 1
 
   build-modules:
@@ -77,7 +78,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: proto-go
-          path: pkg/proto
+          path: gen/go
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -91,21 +92,24 @@ jobs:
           MODULE_INPUT: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ -n "$MODULE_INPUT" && "$MODULE_INPUT" != "$GITHUB_REF_NAME" ]]; then
+              echo "::error::Requested module version does not match the selected tag"
+              exit 1
+            fi
             VERSION="$GITHUB_REF_NAME"
           else
             VERSION="$MODULE_INPUT"
           fi
           python3 scripts/release.py module-version --version "$VERSION"
 
-      # Publication requires an exact, existing Carbon-authored mod-* tag on
+      # Staging and publication require an exact, existing Carbon-authored mod-* tag on
       # this repository (the checks below are the only authority). The retired
       # inherited mod-* tags are no longer here; their already-published OCI
       # images are unchanged. A historical rebuild of an inherited release must
       # use the exact archived/upstream source recorded in release-history.json
       # (OSS-414 bundles and the discohaus/discopanel refs) and must NOT
       # reintroduce the retired remote tag.
-      - name: Verify the exact version tag for publication
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+      - name: Verify the exact module tag at HEAD
         env:
           MODULE_TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -113,7 +117,8 @@ jobs:
             echo "::error::Module version $MODULE_TAG does not exist"
             exit 1
           fi
-          if [ "$(git rev-parse "$MODULE_TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then
+          tag_commit=$(git rev-parse --verify "refs/tags/$MODULE_TAG^{commit}")
+          if [ "$tag_commit" != "$(git rev-parse HEAD)" ]; then
             echo "::error::Module version $MODULE_TAG does not point at the checked-out commit"
             exit 1
           fi
@@ -133,30 +138,39 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           : > dist/module-digests.txt
-          for dockerfile in docker/Dockerfile.*; do
-            name=$(basename "$dockerfile" | sed 's/Dockerfile\.//')
-            if [ "$name" != "carbon-panel" ]; then
-              IMAGE="${DOCKER_HUB_PREFIX}${name}"
-              echo "Building $IMAGE:$MODULE_VERSION (linux/amd64,linux/arm64)..."
-              if [ "$MODULE_PUBLISH" = "true" ]; then
-                # The immutable version is the only tag written here. No :latest.
-                output=$(docker buildx build --push \
-                  --platform linux/amd64,linux/arm64 \
-                  --file "$dockerfile" \
-                  --tag "$IMAGE:$MODULE_VERSION" .)
-                digest=$(printf '%s\n' "$output" | grep -oE 'sha256:[0-9a-f]{64}' | tail -n 1)
-                if [ -z "$digest" ]; then
-                  echo "::error::No digest reported for $IMAGE"
-                  exit 1
-                fi
-                echo "$IMAGE $digest" >> dist/module-digests.txt
-              else
-                docker buildx build \
-                  --platform linux/amd64,linux/arm64 \
-                  --file "$dockerfile" \
-                  --tag "$IMAGE:$MODULE_VERSION" .
-                echo "Verified $IMAGE:$MODULE_VERSION (not published)"
+          # Check the entire set before building or publishing the first module.
+          recipes=(deploy/geyser/Dockerfile.geyser deploy/status/Dockerfile.status)
+          legacy=(docker/Dockerfile.geyser docker/Dockerfile.status)
+          for path in docker deploy deploy/geyser deploy/status "${recipes[@]}" "${legacy[@]}"; do
+            test ! -L "$path"
+          done
+          if [ -e "${legacy[0]}" ] || [ -e "${legacy[1]}" ]; then
+            for file in "${recipes[@]}"; do test ! -e "$file"; done
+            recipes=("${legacy[@]}")
+          fi
+          for file in "${recipes[@]}"; do test -f "$file"; done
+          for dockerfile in "${recipes[@]}"; do
+            name=${dockerfile##*.}
+            IMAGE="${DOCKER_HUB_PREFIX}${name}"
+            echo "Building $IMAGE:$MODULE_VERSION (linux/amd64,linux/arm64)..."
+            if [ "$MODULE_PUBLISH" = "true" ]; then
+              # The immutable version is the only tag written here. No :latest.
+              output=$(docker buildx build --push \
+                --platform linux/amd64,linux/arm64 \
+                --file "$dockerfile" \
+                --tag "$IMAGE:$MODULE_VERSION" .)
+              digest=$(printf '%s\n' "$output" | grep -oE 'sha256:[0-9a-f]{64}' | tail -n 1)
+              if [ -z "$digest" ]; then
+                echo "::error::No digest reported for $IMAGE"
+                exit 1
               fi
+              echo "$IMAGE $digest" >> dist/module-digests.txt
+            else
+              docker buildx build \
+                --platform linux/amd64,linux/arm64 \
+                --file "$dockerfile" \
+                --tag "$IMAGE:$MODULE_VERSION" .
+              echo "Verified $IMAGE:$MODULE_VERSION (not published)"
             fi
           done
 

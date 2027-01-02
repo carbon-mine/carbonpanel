@@ -34,7 +34,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchReviewBrowser } from "../../review/browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const project = path.resolve(here, "../../../web/carbon-panel");
+const project = path.resolve(here, "../../../web");
 const repo = path.resolve(here, "../../..");
 const require = createRequire(path.join(project, "package.json"));
 process.chdir(project);

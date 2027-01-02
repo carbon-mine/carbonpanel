@@ -5,15 +5,15 @@ description: A delayed log listing or WebSocket snapshot can only write the view
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - pkg/logger/log_streamer.go
-  - pkg/logger/docker_log_records.go
+  - internal/platform/logger/log_streamer.go
+  - internal/platform/logger/docker_log_records.go
   - internal/ws/hub.go
   - internal/ws/console_node_test.go
   - internal/docker/log_resolver.go
-  - web/carbon-panel/src/lib/components/server-console.svelte
-  - web/carbon-panel/src/lib/utils/request-sequence.ts
-  - web/carbon-panel/src/lib/components/server-console.test.ts
-  - web/carbon-panel/e2e/oss-245-diagnostics-reconnect.spec.ts
+  - web/src/lib/components/server-console.svelte
+  - web/src/lib/utils/request-sequence.ts
+  - web/src/lib/components/server-console.test.ts
+  - web/e2e/oss-245-diagnostics-reconnect.spec.ts
   - scripts/review/oss-245-diagnostics-reconnect-check.mjs
 sources:
   - title: Console overhaul remote-node acceptance

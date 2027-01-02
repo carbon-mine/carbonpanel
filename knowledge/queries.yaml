@@ -30,12 +30,16 @@
   expect: architecture/module-system
 - query: Are privileged host-extension module templates auto-enabled?
   expect: architecture/module-system
+- query: Where are operations runbooks, acceptance matrices and publication data kept?
+  expect: repo-map
 - query: Where are backup and restore procedures described?
   expect: operations/backup-restore
 - query: Why does deep sleep still use the local Docker client?
   expect: operations/deep-sleep
 - query: Does a player knock start an intentionally stopped server?
   expect: operations/deep-sleep
+- query: How does web/embed.go embed the console build without the demo?
+  expect: architecture/runtime-shape
 - query: Which commands verify the frontend?
   expect: workflows/frontend-change
 - query: How does the console stop scrollbar layout jump and honor reduced motion?
@@ -90,3 +94,8 @@
 
 - query: Which review questions should I ask of my own diff before opening a pull request?
   expect: workflows/review-lenses
+
+- query: Which Go module imports provide the generated protobuf and Connect clients?
+  expect: decisions/go-module-boundary
+- query: Why does TypeScript proto generation stay in web/src/lib/proto?
+  expect: decisions/proto-generation

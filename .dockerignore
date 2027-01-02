@@ -9,9 +9,9 @@ worlds
 **/worlds
 Worlds
 **/Worlds
-!web/carbon-panel/src/routes/worlds
-!web/carbon-panel/src/routes/worlds/**/*.svelte
-!web/carbon-panel/src/routes/worlds/**/*.ts
+!web/src/routes/worlds
+!web/src/routes/worlds/**/*.svelte
+!web/src/routes/worlds/**/*.ts
 
 # Never send local state, credentials, or checkout metadata to builders.
 .git
@@ -108,7 +108,12 @@ node_modules
 **/node_modules
 .svelte-kit
 **/.svelte-kit
+web/build
+web/demo-build
+# Earlier checkouts can leave these generated files behind.
 web/carbon-panel/build
+web/carbon-panel/demo-build
+web/carbon-panel/static/schemav1.yaml
 .website-build
 **/.website-build
 .cache
@@ -122,3 +127,23 @@ artifacts
 **/*.pyc
 *.log
 **/*.log
+
+# Provider config can contain local credentials; no image uses the examples.
+/oidc
+/deploy/examples/oidc
+**/.carbonpanel-local
+
+# Generated VM disks, NoCloud seeds, root filesystems and CT archives.
+**/*.qcow2
+**/*.img
+**/*.iso
+**/*.raw
+**/user-data
+**/meta-data
+**/network-config
+**/enrollment-secret.bin
+**/enrollment_secret.bin
+**/rootfs
+**/rootfs.tar*
+**/*cloudimg-*.tar.xz
+**/*.tar.zst

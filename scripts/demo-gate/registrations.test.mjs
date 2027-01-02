@@ -13,7 +13,7 @@ import {
 } from './registrations.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const DEMO = join(ROOT, 'web', 'carbon-panel', 'src', 'lib', 'public-demo');
+const DEMO = join(ROOT, 'web', 'src', 'lib', 'public-demo');
 
 function servicesFrom(matrix) {
   return scanRegistrations(ROOT, {
@@ -66,7 +66,7 @@ test('the scanner resolves object creators, member adapters and class instances'
 
 test('an object spread keeps the base handlers visible beside an override', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/fleet/fleet.ts': `
+    'web/src/lib/public-demo/fleet/fleet.ts': `
 export const fleet = {
   nodeService: {
     listNodes() {},
@@ -74,7 +74,7 @@ export const fleet = {
   },
 };
 `,
-    'web/carbon-panel/src/lib/public-demo/fleet/register.ts': `
+    'web/src/lib/public-demo/fleet/register.ts': `
 import { fleet } from './fleet.ts';
 
 registerService(NodeService, {
@@ -98,7 +98,7 @@ registerService(NodeService, {
 
 test('an unresolved spread in a registration object is reported, not silently accepted', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/fleet/register.ts': `
+    'web/src/lib/public-demo/fleet/register.ts': `
 registerService(NodeService, {
   ...missingBase,
   extra() {},
@@ -121,7 +121,7 @@ registerService(NodeService, {
 
 test('a factory returning an unresolved spread is reported, not silently accepted', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/fleet/service.ts': `
+    'web/src/lib/public-demo/fleet/service.ts': `
 export function createNodeService() {
   return {
     ...missingBase,
@@ -129,7 +129,7 @@ export function createNodeService() {
   };
 }
 `,
-    'web/carbon-panel/src/lib/public-demo/fleet/register.ts': `
+    'web/src/lib/public-demo/fleet/register.ts': `
 import { createNodeService } from './service.ts';
 
 registerService(NodeService, createNodeService());
@@ -151,7 +151,7 @@ registerService(NodeService, createNodeService());
 
 test('a partially unresolved spread is propagated through a nested object', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/fleet/service.ts': `
+    'web/src/lib/public-demo/fleet/service.ts': `
 const base = {
   ...missingBase,
   listNodes() {},
@@ -161,7 +161,7 @@ export const nodeService = {
   extra() {},
 };
 `,
-    'web/carbon-panel/src/lib/public-demo/fleet/register.ts': `
+    'web/src/lib/public-demo/fleet/register.ts': `
 import { nodeService } from './service.ts';
 
 registerService(NodeService, nodeService);
@@ -241,7 +241,7 @@ function tempDemoTree(files) {
 
 test('a multiline registration with leading whitespace and comments resolves its factory', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/proxy/service.ts': `
+    'web/src/lib/public-demo/proxy/service.ts': `
 export function createDemoProxyService() {
   // The adapter only exposes read operations.
   return {
@@ -250,7 +250,7 @@ export function createDemoProxyService() {
   };
 }
 `,
-    'web/carbon-panel/src/lib/public-demo/proxy/register.ts': `
+    'web/src/lib/public-demo/proxy/register.ts': `
 import { createDemoProxyService } from './service.ts';
 
 // Register the read-only proxy adapter after the fleet.
@@ -273,7 +273,7 @@ registerService(
       ['createProxyListener', 'getProxyListeners'],
     );
     assert.deepEqual(proxy.sites, [
-      'web/carbon-panel/src/lib/public-demo/proxy/register.ts',
+      'web/src/lib/public-demo/proxy/register.ts',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -282,7 +282,7 @@ registerService(
 
 test('an unresolved or empty registration expression is reported, not silently accepted', () => {
   const root = tempDemoTree({
-    'web/carbon-panel/src/lib/public-demo/broken/register.ts': `
+    'web/src/lib/public-demo/broken/register.ts': `
 registerService(
   BrokenService,
   missingFactory({}),

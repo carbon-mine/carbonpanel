@@ -24,29 +24,34 @@ on:
     branches:
       - main
     paths:
-      - 'web/carbon-panel/src/routes/+page.svelte'
-      - 'web/carbon-panel/src/routes/+layout.*'
-      - 'web/carbon-panel/src/app.css'
-      - 'web/carbon-panel/src/routes/players/**'
-      - 'web/carbon-panel/src/routes/worlds/**'
-      - 'web/carbon-panel/src/routes/library/**'
-      - 'web/carbon-panel/src/routes/changelog/**'
-      - 'web/carbon-panel/src/routes/servers/**'
-      - 'web/carbon-panel/src/routes/modpacks/**'
-      - 'web/carbon-panel/src/lib/components/**'
-      - 'web/carbon-panel/src/lib/features/**'
-      - 'web/carbon-panel/src/lib/design-system/**'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/bun.lock'
+      - 'web/src/routes/+page.svelte'
+      - 'web/src/routes/+layout.*'
+      - 'web/src/app.css'
+      - 'web/src/routes/players/**'
+      - 'web/src/routes/worlds/**'
+      - 'web/src/routes/library/**'
+      - 'web/src/routes/changelog/**'
+      - 'web/src/routes/servers/**'
+      - 'web/src/routes/modpacks/**'
+      - 'web/src/lib/components/**'
+      - 'web/src/lib/features/**'
+      - 'web/src/lib/design-system/**'
+      - 'web/package.json'
+      - 'web/bun.lock'
       - 'scripts/review/plan-showcase.json'
       - 'scripts/review/journey.mjs'
       - 'scripts/review/entry-state.mjs'
       - 'scripts/review/entry-state.test.mjs'
       - 'scripts/review/devstack.sh'
       - 'scripts/review/fixtures/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
+      - 'scripts/__init__.py'
+      - 'scripts/review/__init__.py'
       - 'scripts/review/region_coverage.py'
       - 'scripts/showcase_assets.py'
-      - 'scripts/showcase_assets.test.py'
+      - 'scripts/website/__init__.py'
+      - 'scripts/website/showcase_assets.py'
+      - 'scripts/website/test_showcase_assets.py'
       - '.github/workflows/showcase.yml'
   schedule:
     # Backstop for backend-only changes and missed path-filtered pushes.
@@ -159,7 +164,7 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Validate the asset gate itself
-        run: python3 scripts/showcase_assets.test.py
+        run: python3 -m unittest scripts.website.test_showcase_assets
 
       - name: Install review driver
         run: node scripts/review/setup-browser.mjs --with-deps

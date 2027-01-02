@@ -24,28 +24,30 @@ on:
     # Same exact candidate SHA as STAGED_SHA below.
     paths:
       - '.github/workflows/server-archive-rehearsal.yml'
-      - 'scripts/server_archive_rehearsal_ci.py'
-      - 'scripts/test_server_archive_rehearsal_ci.py'
-      - 'scripts/qualify-server-archive-hosted.sh'
-      - 'scripts/qualify-archive-player.mjs'
-      - 'scripts/qualify-archive-ui-hosted.mjs'
-      - 'scripts/qualify-archive-ui-hosted.test.mjs'
-      - 'scripts/qualify-compose-client/**'
+      - 'scripts/__init__.py'
+      - 'scripts/releases/__init__.py'
+      - 'scripts/releases/server_archive_rehearsal_ci.py'
+      - 'scripts/releases/test_server_archive_rehearsal_ci.py'
+      - 'scripts/releases/qualify-server-archive-hosted.sh'
+      - 'scripts/releases/qualify-archive-player.mjs'
+      - 'scripts/releases/qualify-archive-ui-hosted.mjs'
+      - 'scripts/releases/qualify-archive-ui-hosted.test.mjs'
+      - 'deploy/panel/compose/qualify-compose-client/**'
       - 'scripts/review/browser.mjs'
       - 'scripts/review/setup-browser.mjs'
       - 'scripts/manual-review/e2e/package.json'
       - 'scripts/manual-review/e2e/bun.lock'
-      - 'web/carbon-panel/package.json'
-      - 'web/carbon-panel/bun.lock'
-      - 'web/carbon-panel/sveltekit.config.js'
-      - 'web/carbon-panel/vite.config.ts'
-      - 'web/carbon-panel/src/lib/api/rpc-client.ts'
-      - 'web/carbon-panel/src/lib/api/stream-download.ts'
-      - 'web/carbon-panel/src/lib/components/carbon/**'
-      - 'web/carbon-panel/src/lib/features/servers/**'
-      - 'web/carbon-panel/src/lib/stores/auth.ts'
-      - 'web/carbon-panel/src/routes/login/**'
-      - 'web/carbon-panel/src/routes/servers/**'
+      - 'web/package.json'
+      - 'web/bun.lock'
+      - 'web/sveltekit.config.js'
+      - 'web/vite.config.ts'
+      - 'web/src/lib/api/rpc-client.ts'
+      - 'web/src/lib/api/stream-download.ts'
+      - 'web/src/lib/components/carbon/**'
+      - 'web/src/lib/features/servers/**'
+      - 'web/src/lib/stores/auth.ts'
+      - 'web/src/routes/login/**'
+      - 'web/src/routes/servers/**'
       - 'internal/serverarchive/**'
       - 'internal/nodestorage/**'
       - 'internal/rpc/services/server_archive*.go'
@@ -65,10 +67,11 @@ on:
       - 'proto/carbonpanel/v1/server.proto'
       - 'proto/carbonpanel/v1/common.proto'
       - 'docker/Dockerfile.release'
+      - 'deploy/release/Dockerfile.release'
       - 'config.example.yaml'
       - 'go.mod'
       - 'go.sum'
-      - 'docs/server-portability.md'
+      - 'docs/operations/server-portability.md'
       - 'docs/adr/0057-disposable-server-archive-acceptance.md'
       - 'knowledge/testing/server-archive-rehearsal.md'
 
@@ -112,21 +115,21 @@ jobs:
           package-manager-cache: false
 
       - name: Install the pinned readiness client
-        run: npm ci --prefix scripts/qualify-compose-client --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix deploy/panel/compose/qualify-compose-client --ignore-scripts --no-audit --no-fund
 
       - name: Validate the harness offline
         run: |
           set -euo pipefail
-          python3 -m unittest scripts.test_server_archive_rehearsal_ci
-          bash -n scripts/qualify-server-archive-hosted.sh
-          node --check scripts/qualify-archive-player.mjs
+          python3 -m unittest scripts.releases.test_server_archive_rehearsal_ci
+          bash -n scripts/releases/qualify-server-archive-hosted.sh
+          node --check scripts/releases/qualify-archive-player.mjs
 
       - name: Run the disposable controller and second Docker engine
         env:
           STAGED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CANDIDATE_VERSION: 2.0.1-verify.ci
         run: |
-          bash scripts/qualify-server-archive-hosted.sh "$RUNNER_TEMP/server-archive-rehearsal"
+          bash scripts/releases/qualify-server-archive-hosted.sh "$RUNNER_TEMP/server-archive-rehearsal"
 
       - name: Print evidence summary
         if: always()
@@ -212,16 +215,16 @@ jobs:
           bun-version: '1.4.2'
 
       - name: Install the pinned readiness client
-        run: npm ci --prefix scripts/qualify-compose-client --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix deploy/panel/compose/qualify-compose-client --ignore-scripts --no-audit --no-fund
 
       - name: Validate the harness offline
         run: |
           set -euo pipefail
-          python3 -m unittest scripts.test_server_archive_rehearsal_ci
-          node --test scripts/qualify-archive-ui-hosted.test.mjs
-          bash -n scripts/qualify-server-archive-hosted.sh
-          node --check scripts/qualify-archive-ui-hosted.mjs
-          node --check scripts/qualify-archive-player.mjs
+          python3 -m unittest scripts.releases.test_server_archive_rehearsal_ci
+          node --test scripts/releases/qualify-archive-ui-hosted.test.mjs
+          bash -n scripts/releases/qualify-server-archive-hosted.sh
+          node --check scripts/releases/qualify-archive-ui-hosted.mjs
+          node --check scripts/releases/qualify-archive-player.mjs
 
       - name: Install the pinned browser and its disposable dependencies
         run: node scripts/review/setup-browser.mjs --with-deps
@@ -232,7 +235,7 @@ jobs:
           CANDIDATE_VERSION: 2.0.1-verify.ci
           ARCHIVE_UI: '1'
         run: |
-          bash scripts/qualify-server-archive-hosted.sh "$RUNNER_TEMP/server-archive-ui"
+          bash scripts/releases/qualify-server-archive-hosted.sh "$RUNNER_TEMP/server-archive-ui"
 
       - name: Print UI evidence summary
         if: always()

@@ -4,7 +4,7 @@ title: "Staged server updates — Rule"
 description: "A server has one open update batch. Staging adds to that batch. It must not"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/db/staged_config.go, internal/db/staged_content.go, internal/db/staged_runtime.go, internal/rpc/services/stage_content.go, internal/rpc/services/mod.go, internal/rpc/services/datapack.go, internal/rpc/services/update_batch.go, internal/rpc/services/server.go, internal/staging, internal/scheduler/scheduler.go, web/carbon-panel/src/lib/stores/scheduled-batch.ts, web/carbon-panel/src/lib/components/ScheduleChangesDialog.svelte, web/carbon-panel/src/lib/components/carbon/CarbonFloatingActionBar.svelte, web/carbon-panel/src/lib/components/server-ui/ScheduledChanges.svelte, web/carbon-panel/src/routes/servers]
+code_refs: [internal/db/staged_config.go, internal/db/staged_content.go, internal/db/staged_runtime.go, internal/rpc/services/stage_content.go, internal/rpc/services/mod.go, internal/rpc/services/datapack.go, internal/rpc/services/update_batch.go, internal/rpc/services/server.go, internal/staging, internal/scheduler/scheduler.go, web/src/lib/stores/scheduled-batch.ts, web/src/lib/components/ScheduleChangesDialog.svelte, web/src/lib/components/carbon/CarbonFloatingActionBar.svelte, web/src/lib/components/server-ui/ScheduledChanges.svelte, web/src/routes/servers]
 verified: { by: agent:opencode, at: 2026-12-04 }
 sources:
   - title: Parent concept
@@ -30,7 +30,7 @@ copies before promoting them; a failed rollback or interruption retains recovery
 blocks a fresh apply and never lets publication overwrite its own manifest. Only a
 successful rollback or finalized publication cleans that directory; staging and
 direct commit also refuse targets inside it, including case and separator
-aliases. See [storage recovery](../../docs/storage-streaming.md).
+aliases. See [storage recovery](../../docs/operations/storage-streaming.md).
 
 Publishing a due batch is journaled and first takes the server's exclusive data-path publication claim.
 A next-restart commit from start, restart or scheduled restart/deep-sleep holds that claim for its whole

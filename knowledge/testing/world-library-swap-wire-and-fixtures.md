@@ -5,9 +5,9 @@ description: Connect JSON int64 handling, node-owned fixture reads, real backup-
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - scripts/qualify-world-swap.mjs
-  - scripts/test-qualify-world-swap.mjs
-  - scripts/qualify-compose-artifacts.sh
+  - deploy/panel/compose/qualify-world-swap.mjs
+  - deploy/panel/compose/test-qualify-world-swap.mjs
+  - deploy/panel/compose/qualify-compose-artifacts.sh
 sources:
   - title: Final-candidate World Library swap qualification
     resource: world-library-swap-qualification.md
@@ -15,7 +15,7 @@ sources:
 
 Connect JSON (protojson) serializes `int64` fields such as upload byte counts as
 decimal strings. Normalize them with `BigInt` before comparing with Node buffer
-lengths. `scripts/test-qualify-world-swap.mjs` feeds a serialized
+lengths. `deploy/panel/compose/test-qualify-world-swap.mjs` feeds a serialized
 `GetUploadStatus` response so a strict-equality regression is caught offline.
 
 BindWorld needs its own bounded deadline because a graceful stop may take 60s;

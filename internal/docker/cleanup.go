@@ -14,8 +14,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/moby/moby/client"
 )
 

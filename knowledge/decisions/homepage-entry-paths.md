@@ -4,7 +4,7 @@ title: Homepage entry paths and channel-neutral metadata
 description: Keep Install and the hosted live demo as the hero's two ways in, with samples subordinate and no version claim.
 status: stable
 owners: [oss-runtime]
-code_refs: [landing/index.html, landing/assets/styles.css, landing/assets/script.js, scripts/test_landing_page.py]
+code_refs: [website/src/pages/index.astro, website/src/layouts, website/marketing-public/assets/styles.css, website/marketing-public/assets/script.js, scripts/website/test_landing_page.py]
 sources:
   - title: Parent concept
     resource: website-docs.md

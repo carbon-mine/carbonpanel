@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // KindDiscardBatch journals a staged update-batch discard. A discard only

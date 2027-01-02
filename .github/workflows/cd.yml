@@ -10,11 +10,17 @@ on:
   pull_request:
     paths:
       - '.github/workflows/cd.yml'
-      - 'scripts/nightly_recovery.py'
+      - 'scripts/__init__.py'
+      - 'scripts/releases/__init__.py'
+      - 'scripts/releases/nightly_recovery.py'
       - 'scripts/wait_pages_artifact.py'
-      - 'scripts/test_nightly_recovery.py'
+      - 'scripts/website/__init__.py'
+      - 'scripts/website/wait_pages_artifact.py'
+      - 'scripts/releases/test_nightly_recovery.py'
       - 'scripts/docs_publication_gate.py'
+      - 'scripts/releases/docs_publication_gate.py'
       - 'scripts/release.py'
+      - 'scripts/releases/release.py'
   # An ordinary verified main merge builds and verifies. Automatic Nightly
   # publication happens only for an accepted CI-success push to main in this
   # repository when the explicit repository opt-in NIGHTLY_SCHEDULE_PUBLISH is
@@ -30,7 +36,7 @@ on:
   # main CI, and verifies the staged image digest. It never writes latest,
   # a stable minor tag, edge, a release record or any MCP/runtime/module image.
   # Automatic schedule/workflow_run writes are gated by the same explicit
-  # repository opt-in NIGHTLY_SCHEDULE_PUBLISH (see releases.md); when unset the
+  # repository opt-in NIGHTLY_SCHEDULE_PUBLISH (see docs/releases/README.md); when unset the
   # run verifies only. 18:00 UTC is 04:00 AEST / 05:00 AEDT, ahead of the 06:30
   # Sydney local updater.
   schedule:
@@ -84,7 +90,7 @@ on:
         type: string
         default: ''
       recovery:
-        description: 'OSS-413 split Nightly recovery phase (see docs/nightly-recovery.md)'
+        description: 'OSS-413 split Nightly recovery phase (see docs/releases/nightly-recovery.md)'
         type: choice
         default: 'off'
         options: ['off', prepare, stage, hub, docs, commit, restore-hub, restore-docs, inspect]
@@ -186,6 +192,21 @@ jobs:
             echo "::error::Checked-out HEAD $actual differs from verified commit $EXPECTED_SHA"
             exit 1
           fi
+
+      - name: Locate the panel recipe at the pinned revision
+        id: recipe
+        run: |
+          file=deploy/panel/Dockerfile.carbon-panel
+          legacy=docker/Dockerfile.carbon-panel
+          for path in docker deploy deploy/panel "$file" "$legacy"; do
+            test ! -L "$path"
+          done
+          if [ -e "$legacy" ]; then
+            test ! -e "$file"
+            file=$legacy
+          fi
+          test -f "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -391,7 +412,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile.carbon-panel
+          file: ${{ steps.recipe.outputs.file }}
           platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           # Do not create temporary SHA or branch tags in either public registry.
           push: false
@@ -1253,7 +1274,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 -m unittest scripts.test_nightly_recovery -v
+      - run: python3 -m unittest scripts.releases.test_nightly_recovery -v
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.22.1'
@@ -1267,7 +1288,7 @@ jobs:
       - name: Exercise both real docs renders with fixture digests
         env:
           NIGHTLY_RECOVERY_RENDER_REHEARSAL: 'true'
-        run: python3 -m unittest scripts.test_nightly_recovery.RenderedPlanRehearsal -v
+        run: python3 -m unittest scripts.releases.test_nightly_recovery.RenderedPlanRehearsal -v
 
   plan-nightly-recovery:
     name: Read Nightly recovery evidence (${{ inputs.recovery }})
@@ -1313,7 +1334,7 @@ jobs:
       - name: Preserve the split baseline and build the reviewed plan
         if: inputs.recovery == 'prepare'
         shell: bash
-        run: python3 -m scripts.nightly_recovery prepare --config "$RECOVERY_EVIDENCE" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 -m scripts.releases.nightly_recovery prepare --config "$RECOVERY_EVIDENCE" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain the exact prior, staged and final site trees before any public write
         if: inputs.recovery == 'prepare'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1337,10 +1358,10 @@ jobs:
         if: inputs.recovery == 'inspect'
         shell: bash
         run: |
-          python3 -m scripts.nightly_recovery decide --phase inspect \
+          python3 -m scripts.releases.nightly_recovery decide --phase inspect \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST" > /dev/null
           expected=$(sed -n 's/^expected=//p' "$GITHUB_OUTPUT")
-          python3 -m scripts.nightly_recovery verify --phase inspect \
+          python3 -m scripts.releases.nightly_recovery verify --phase inspect \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST" --expected "$expected" \
             | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain the inspection receipt
@@ -1405,7 +1426,7 @@ jobs:
       - name: Re-observe the independent baselines and determine the single permitted action
         id: decision
         run: |
-          python3 -m scripts.nightly_recovery decide --phase "$RECOVERY_PHASE" \
+          python3 -m scripts.releases.nightly_recovery decide --phase "$RECOVERY_PHASE" \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST"
       - name: Upload the Pages tree bound to the requested post-state
         id: recovery_upload
@@ -1426,7 +1447,7 @@ jobs:
           steps.recovery_upload.outcome == 'success' &&
           (steps.decision.outputs.action == 'prior' || steps.recovery_artifact_wait.outcome == 'success')
         run: |
-          python3 -m scripts.nightly_recovery decide --phase "$RECOVERY_PHASE" \
+          python3 -m scripts.releases.nightly_recovery decide --phase "$RECOVERY_PHASE" \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST"
       - name: Deploy the selected Pages artifact
         if: >-
@@ -1449,14 +1470,14 @@ jobs:
       - name: Apply only the selected digest-addressed Nightly alias
         if: contains(fromJSON('["hub","hub-prior","ghcr"]'), steps.decision.outputs.action)
         run: |
-          python3 -m scripts.nightly_recovery alias --phase "$RECOVERY_PHASE" \
+          python3 -m scripts.releases.nightly_recovery alias --phase "$RECOVERY_PHASE" \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST"
       - name: Verify the requested post-state and record observed evidence
         shell: bash
         env:
           EXPECTED_STATE: ${{ steps.decision.outputs.expected }}
         run: |
-          python3 -m scripts.nightly_recovery verify --phase "$RECOVERY_PHASE" \
+          python3 -m scripts.releases.nightly_recovery verify --phase "$RECOVERY_PHASE" \
             --plan-run "$PLAN_RUN" --plan-digest "$PLAN_DIGEST" --expected "$EXPECTED_STATE" \
             | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Retain the recovery receipt

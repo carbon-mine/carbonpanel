@@ -14,8 +14,8 @@ import (
 	"path"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // errModuleRecoveryAmbiguous refuses to restore a recovery snapshot when a

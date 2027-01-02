@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 	"github.com/stretchr/testify/require"
 )
 

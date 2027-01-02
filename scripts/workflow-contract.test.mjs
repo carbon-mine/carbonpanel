@@ -200,14 +200,30 @@ test('node VM arm64 acceptance runs at exact same-repo PR heads without secrets'
   assert.match(source, /permissions:\n  contents: read/);
   assert.match(source, /disk_size:\n/);
   assert.match(source, /--disk-size "\$DISK_SIZE"/);
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--restrict-user-network/
-  );
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--disk-size/
-  );
+  assert.match(source, /python3 -m scripts\.node\.node_vm_arm64_acceptance /);
+  for (const path of [
+    'scripts/node_vm_arm64_acceptance.py',
+    'scripts/node/__init__.py',
+    'scripts/node/node_vm_arm64_acceptance.py',
+    'scripts/node/test_node_vm_arm64_acceptance.py',
+    'deploy/__init__.py',
+    'deploy/node/__init__.py',
+    'deploy/node/vm/__init__.py',
+    'deploy/node/vm/paths.py',
+    'deploy/node/vm/**',
+    'deploy/node/vm/node_vm_boot_qual.py',
+    'deploy/node/vm/test_node_vm_boot_qual.py',
+    'deploy/node/vm/node_vm_gpt.py',
+    'deploy/node/vm/test_node_vm_gpt.py',
+    'deploy/node/vm/node_vm_build.py',
+    'deploy/node/vm/node_vm_verify_image.py',
+  ]) {
+    assert.ok(source.includes(`      - '${path}'`), `Missing arm64 path: ${path}`);
+  }
+  assert.match(read('ci.yml'), /^ +- run: python3 -m unittest .*\bscripts\.node\.test_node_vm_arm64_acceptance\b/m);
+  const driver = readFileSync(join(root, 'scripts', 'node', 'node_vm_arm64_acceptance.py'), 'utf8');
+  assert.match(driver, /--restrict-user-network/);
+  assert.match(driver, /--disk-size/);
   assert.equal((source.match(/secrets\./g) ?? []).length, 0);
 });
 
@@ -232,7 +248,7 @@ test('server archive UI rehearsal keeps the RPC job and adds a read-only disposa
     source,
     /name: server-archive-rehearsal-\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/
   );
-  assert.match(source, /bash scripts\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-rehearsal"/);
+  assert.match(source, /bash scripts\/releases\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-rehearsal"/);
 
   const uiStart = source.indexOf('\n  ui:\n');
   assert.ok(uiStart >= 0, 'the production UI job is missing');
@@ -245,10 +261,10 @@ test('server archive UI rehearsal keeps the RPC job and adds a read-only disposa
   assert.match(ui, /persist-credentials: false/);
   // The production frontend mode is explicit and uses the shared hosted wrapper.
   assert.match(ui, /ARCHIVE_UI: '1'/);
-  assert.match(ui, /bash scripts\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-ui"/);
+  assert.match(ui, /bash scripts\/releases\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-ui"/);
   // The browser driver is validated offline before any disposable service starts.
-  assert.match(ui, /node --test scripts\/qualify-archive-ui-hosted\.test\.mjs/);
-  assert.match(ui, /node --check scripts\/qualify-archive-ui-hosted\.mjs/);
+  assert.match(ui, /node --test scripts\/releases\/qualify-archive-ui-hosted\.test\.mjs/);
+  assert.match(ui, /node --check scripts\/releases\/qualify-archive-ui-hosted\.mjs/);
   // Evidence survives a failed run but no write scope or credential is added.
   assert.match(
     ui,
@@ -269,6 +285,68 @@ function jobSection(source, name) {
   const next = body.search(/\n  [A-Za-z0-9_-]+:\n/);
   return next < 0 ? body : body.slice(0, next);
 }
+
+test('module version resolution rejects a dispatch input conflicting with the selected tag', () => {
+  const job = jobSection(read('modules.yml'), 'build-modules');
+  const step = job.split(/\n(?=      - )/).find((part) => part.includes('id: version'));
+  assert.ok(step?.includes('MODULE_INPUT: ${{ inputs.version }}'));
+  const script = step.split('        run: |\n')[1];
+  const tag = 'mod-v2.1.0';
+  const resolveVersion = (type, name, input) => spawnSync('bash', ['-e', '-c',
+    process.platform === 'win32' ? script.replace('python3 ', 'python ') : script,
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_REF_TYPE: type, GITHUB_REF_NAME: name, MODULE_INPUT: input },
+  });
+  for (const result of [resolveVersion('branch', 'main', tag), resolveVersion('tag', tag, ''), resolveVersion('tag', tag, tag)]) {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).tag, tag);
+  }
+  const conflict = resolveVersion('tag', tag, 'mod-v2.0.0');
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stdout, /::error::.*does not match/);
+});
+
+test('module staging and publication require the exact tag at HEAD before login or build', () => {
+  const job = jobSection(read('modules.yml'), 'build-modules');
+  const step = job.split(/\n(?=      - )/).find((part) => part.includes('git show-ref'));
+  assert.ok(step?.includes('MODULE_TAG: ${{ steps.version.outputs.tag }}'));
+  assert.doesNotMatch(step, /^        (if|continue-on-error):/m);
+  for (const command of ['docker/login-action', 'docker buildx build']) {
+    assert.ok(job.indexOf(step) < job.indexOf(command));
+  }
+  const cwd = mkdtempSync(join(tmpdir(), 'module-tag-'));
+  try {
+    const run = (script, tag = '') => spawnSync('bash', ['-e', '-c', script], {
+      cwd, encoding: 'utf8',
+      env: { ...process.env, GIT_DIR: '.git', GIT_WORK_TREE: '.', GIT_INDEX_FILE: '.git/index', MODULE_TAG: tag },
+    });
+    const setup = run(`
+      git init -q
+      git config user.name Fixture
+      git config user.email fixture@example.invalid
+      git commit -qm old --allow-empty --no-gpg-sign
+      git tag --no-sign mod-v2.0.0
+      git commit -qm current --allow-empty --no-gpg-sign
+      git tag --no-sign -a mod-v2.1.0 -m current
+      git branch mod-v2.2.0
+      # An unqualified revision would select this ref instead of the historical tag.
+      git update-ref refs/mod-v2.0.0 HEAD
+    `);
+    assert.equal(setup.status, 0, setup.stderr);
+    const verify = (tag) => run(step.split('        run: |\n')[1], tag);
+    const missing = verify('mod-v2.2.0');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout, /does not exist/);
+    const old = verify('mod-v2.0.0');
+    assert.equal(old.status, 1);
+    assert.match(old.stdout, /does not point at the checked-out commit/);
+    const current = verify('mod-v2.1.0');
+    assert.equal(current.status, 0, current.stderr);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
 
 test('backend lint gate compares against a git base instead of the PR diff API', () => {
   const section = jobSection(read('ci.yml'), 'lint-backend');
@@ -409,8 +487,8 @@ test('generated console client changes keep Go, frontend and website checks on P
   assert.deepEqual(keys, ['    paths:'], 'unexpected website PR restrictions');
   // A later exclusion can undo a positive glob, even across comments.
   assert.doesNotMatch(paths, /^\s*-\s*['"]?!/m, 'keep website PR paths inclusion-only');
-  assert.match(paths, /^      - 'web\/carbon-panel\/src\/lib\/\*\*'$/m);
-  assert.ok(existsSync(join(root, 'web/carbon-panel/src/lib/proto/carbonpanel/v1/server_pb.ts')));
+  assert.match(paths, /^      - 'web\/src\/lib\/\*\*'$/m);
+  assert.ok(existsSync(join(root, 'web/src/lib/proto/carbonpanel/v1/server_pb.ts')));
 });
 
 test('server archive UI path filters cover the frontend surfaces the job builds', () => {
@@ -420,13 +498,13 @@ test('server archive UI path filters cover the frontend surfaces the job builds'
   assert.ok(filterStart >= 0 && permissions > filterStart, 'PR path filters are missing');
   const filters = source.slice(filterStart, permissions);
   const required = [
-    'web/carbon-panel/src/routes/login/**',
-    'web/carbon-panel/src/lib/components/carbon/**',
-    'web/carbon-panel/src/lib/api/rpc-client.ts',
-    'web/carbon-panel/src/lib/stores/auth.ts',
+    'web/src/routes/login/**',
+    'web/src/lib/components/carbon/**',
+    'web/src/lib/api/rpc-client.ts',
+    'web/src/lib/stores/auth.ts',
     // Login and the archive wizard import both config files at build time.
-    'web/carbon-panel/sveltekit.config.js',
-    'web/carbon-panel/vite.config.ts',
+    'web/sveltekit.config.js',
+    'web/vite.config.ts',
   ];
   for (const filter of required) {
     assert.ok(filters.includes(`      - '${filter}'\n`), `missing path filter: ${filter}`);
@@ -469,6 +547,8 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
   const source = read('build-inputs.yml');
   const inspector = jobSection(source, 'module-scope');
   assert.match(inspector, /^    if: github\.event_name == 'pull_request'$/m);
+  assert.match(inspector, /^      - run: python3 -m unittest scripts\.ci\.test_module_build_scope$/m);
+  assert.match(inspector, /^        run: python3 -m scripts\.ci\.module_build_scope$/m);
   assert.match(inspector, /^      skip_launcher: \$\{\{ steps\.scope\.outputs\.skip_launcher \}\}$/m);
 
   const launcher = jobSection(source, 'launcher');
@@ -547,12 +627,33 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(scope, /fetch-depth: 2/);
   assert.match(scope, /persist-credentials: false/);
-  assert.match(scope, /python3 scripts\/ci_scope\.py/);
+  assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
   assert.ok(scope.includes('frontend_scope: ${{ steps.scope.outputs.frontend_scope }}'));
   assert.ok(scope.includes('echo "frontend_scope=full" >> "$GITHUB_OUTPUT"'));
   assert.doesNotMatch(read('ci.yml'), /needs\.scope\.outputs\.frontend_scope/);
 
-  assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
+  assert.match(byId.get('test-windows-files'), /^        run: go test -count=1 \.\/internal\/platform\/files \.\/internal\/config \.\/internal\/proxy \.\/internal\/module$/m);
+});
+
+test('Buf compares PRs to refreshed main and merge groups only to their queued base', () => {
+  const job = jobSection(read('ci.yml'), 'proto-breaking');
+  assert.doesNotMatch(job, /^    if:|^ +continue-on-error:/m);
+  assert.match(job, /^          fetch-depth: 0$/m);
+  const commands = job.split(/\n(?=      - )/).filter(step => /^(?:      - |        )run:/m.test(step));
+  assert.deepEqual(commands.map(step => step.trim()), [
+    `- name: Fetch base branch for Buf
+        if: github.event_name != 'merge_group'
+        run: git fetch origin +refs/heads/main:refs/remotes/origin/main`,
+    '- run: python3 -m unittest scripts.ci.test_proto_breaking',
+    `- name: buf breaking
+        if: github.event_name != 'merge_group'
+        run: python3 scripts/ci/proto_breaking.py --base refs/remotes/origin/main`,
+    `- name: buf breaking against queued base
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: \${{ github.event.merge_group.base_sha }}
+        run: python3 scripts/ci/proto_breaking.py --base-sha "$BASE_SHA"`,
+  ]);
 });
 
 test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', () => {
@@ -721,15 +822,15 @@ test('race checks use per-suite numbering, unchanged lane arguments and one gate
   const source = read('ci.yml');
   const policy = read('toolchain-policy.yml');
   for (const trigger of ['pull_request', 'push']) {
-    assert.ok(jobSection(policy, trigger).includes("'scripts/race_matrix.py'"));
+    assert.ok(jobSection(policy, trigger).includes("'scripts/ci/race_matrix.py'"));
   }
   const scope = jobSection(source, 'scope');
   const race = jobSection(source, 'test-race');
   assert.match(scope, /^      race_matrix: \$\{\{ steps\.race\.outputs\.race_matrix \}\}$/m);
-  assert.match(scope, /id: race\n        if: github\.event_name == 'pull_request'\n        run: python3 scripts\/race_matrix\.py >> "\$GITHUB_OUTPUT"/);
+  assert.match(scope, /id: race\n        if: github\.event_name == 'pull_request'\n        run: python3 scripts\/ci\/race_matrix\.py >> "\$GITHUB_OUTPUT"/);
   assert.match(race, /^    needs: scope$/m);
   assert.match(race, /fail-fast: false/);
-  assert.match(race, /RACE_LANE: \$\{\{ matrix\.lane \}\}\n        run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
+  assert.match(race, /RACE_LANE: \$\{\{ matrix\.lane \}\}\n        run: python3 scripts\/ci\/race_ci\.py "\$RACE_LANE"/);
   assert.match(jobSection(source, 'merge-queue-gate'), /^      - test-race$/m);
 
   // Render the workflow's guarded include and format expressions locally.
@@ -756,7 +857,7 @@ test('race checks use per-suite numbering, unchanged lane arguments and one gate
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   };
-  const output = generate('scripts/race_matrix.py');
+  const output = generate('scripts/ci/race_matrix.py');
   assert.match(output, /^race_matrix=\[.*\]$/);
   const current = output.slice('race_matrix='.length);
   assert.deepEqual(JSON.parse(current).map(({ lane }) => lane), ['packages', 'services-1', 'services-2']);
@@ -764,7 +865,7 @@ test('race checks use per-suite numbering, unchanged lane arguments and one gate
     'Race / Packages · 1 of 1', 'Race / Services · 1 of 2', 'Race / Services · 2 of 2',
   ]);
   const trial = (packages, services) => render('pull_request', generate('-c',
-    `import json; from scripts.race_matrix import race_matrix; print(json.dumps(race_matrix(${packages}, ${services})))`));
+    `import json; from scripts.ci.race_matrix import race_matrix; print(json.dumps(race_matrix(${packages}, ${services})))`));
   assert.deepEqual(trial(3, 2), [
     'Race / Packages · 1 of 3', 'Race / Packages · 2 of 3', 'Race / Packages · 3 of 3',
     'Race / Services · 1 of 2', 'Race / Services · 2 of 2',
@@ -780,7 +881,7 @@ test('pull requests run the tests of the ruleset check', () => {
   // request, so this job is what stops a change that breaks the check.
   const tools = jobSection(read('ci.yml'), 'release-tools');
   assert.doesNotMatch(tools, /^    if:/m);
-  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
+  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.ci\.test_check_rulesets(?: \S+)*$/m);
 });
 
 test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
@@ -805,7 +906,7 @@ test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', ()
       assert.match(source, /permissions:\n\s+contents: read\n\s+actions: write/);
       assert.match(source, /github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1/);
       assert.match(source, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
-      assert.match(source, /run: python3 scripts\/ci_runner_fallback\.py/);
+      assert.match(source, /run: python3 scripts\/ci\/ci_runner_fallback\.py/);
       continue;
     }
     const allowed = expected.get(name);

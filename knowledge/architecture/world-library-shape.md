@@ -4,7 +4,7 @@ title: "World Library — Shape + Rules"
 description: "A WorldEntry is a logical library identity (wld_*). A WorldRevision is an"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/worldlib, internal/db/world_library.go, proto/carbonpanel/v1/world.proto, internal/rpc/services/world.go, web/carbon-panel/src/routes/library, web/carbon-panel/src/lib/features/world-library, web/carbon-panel/src/lib/features/server-world]
+code_refs: [internal/worldlib, internal/db/world_library.go, proto/carbonpanel/v1/world.proto, internal/rpc/services/world.go, web/src/routes/library, web/src/lib/features/world-library, web/src/lib/features/server-world]
 sources:
   - title: Parent concept
     resource: world-library.md
@@ -47,7 +47,7 @@ live only on owning node storage.
 - Imports verify whole-archive SHA-256; ZIP CRC is the only per-file check.
   Cancellable inspection and compatibility use extraction-normalized paths.
   Import, preview and bind refuse unusable layouts; a version-only preview must
-  name its target version. See [Import layout](../../docs/world-library-import-layout.md).
+  name its target version. See [Import layout](../../docs/operations/world-library-import-layout.md).
 - A world-bind journal protects the configured level and custom-property
   override from staged configuration and global sync.
 - Platform support has two axes: API-backed artifact support (Modrinth,

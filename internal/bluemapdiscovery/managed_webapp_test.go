@@ -16,10 +16,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/bluemapsetup"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/third_party/bluemapweb"
+	"carbonmine.dev/panel/internal/bluemapsetup"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/third_party/bluemapweb"
 )
 
 func TestFreshManagedInstallSeedsVerifiedWebapp(t *testing.T) {

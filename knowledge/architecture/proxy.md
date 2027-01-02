@@ -9,8 +9,8 @@ code_refs:
   - internal/proxy/plan.go
   - internal/config/config.go
   - config.example.yaml
-  - pkg/routing
-  - web/carbon-panel/src/lib/components/server-routing.svelte
+  - internal/integration/routing
+  - web/src/lib/components/server-routing.svelte
 sources:
   - title: Design specification
     resource: ../../DESIGN.md
@@ -30,7 +30,7 @@ The address builder handles IPv6 hosts without losing their brackets.
 # Rules
 
 - Unknown or ambiguous hosts close the connection without a default server.
-- `pkg/routing` owns route lookup.
+- `internal/integration/routing` owns Valkey/Dragonfly route storage and pub/sub.
 - Route mutation policy is `PlanFor` in `internal/proxy/plan.go`. The manager
   observes state, then applies the plan. See [runtime seams](runtime-seams.md).
 - Startup loads proxy routes and direct knocks from one snapshot. While a server

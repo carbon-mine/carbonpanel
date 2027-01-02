@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 // PluginIndexer defines the interface for Bukkit/Paper plugin discovery

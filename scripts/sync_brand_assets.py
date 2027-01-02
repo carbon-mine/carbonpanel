@@ -3,25 +3,12 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
-"""Copy the approved vector masters into the independently built sites."""
-
+"""Command-line entry point for scripts.website.sync_brand_assets."""
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-MASTER = ROOT / "assets" / "branding"
-SURFACES = ("landing/assets", "web/carbon-panel/static", "docs/carbon-panel/public")
-NAMES = ("mark-dark.svg", "mark-light.svg", "horizontal-light.svg")
-
-
-def main():
-    for name in NAMES:
-        source = (MASTER / name).read_bytes()
-        for surface in SURFACES:
-            (ROOT / surface / ("brand-" + name)).write_bytes(source)
-    (ROOT / "assets/logo.svg").write_bytes((MASTER / "mark-dark.svg").read_bytes())
-    print("Synchronized approved vector artwork.")
-
+import sys
 
 if __name__ == "__main__":
-    main()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from scripts.website.sync_brand_assets import main
+
+    raise SystemExit(main())

@@ -4,12 +4,12 @@ title: Module system
 description: Modules, hooks, packwiz and indexers deliver content. Module reconcile adopts an externally replaced sidecar without duplicating it; EXEC hooks use the manager's Docker client for the target node.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/module, internal/packwiz, internal/indexers, internal/blueprint, internal/blueprint/resolve.go, internal/module/hooks.go, internal/module/reconcile.go, internal/docker/client.go, internal/reconciler, internal/rpc/services/server.go, web/carbon-panel/src/lib/features/modules/module-identity.ts, web/carbon-panel/src/routes/modules/ActiveModules.svelte, web/carbon-panel/src/lib/components/server-ui/ServerModules.svelte, web/carbon-panel/src/routes/servers/new/+page.svelte]
+code_refs: [internal/module, internal/packwiz, internal/indexers, internal/blueprint, internal/blueprint/resolve.go, internal/module/hooks.go, internal/module/reconcile.go, internal/docker/client.go, internal/reconciler, internal/rpc/services/server.go, web/src/lib/features/modules/module-identity.ts, web/src/routes/modules/ActiveModules.svelte, web/src/lib/components/server-ui/ServerModules.svelte, web/src/routes/servers/new/+page.svelte]
 sources:
-  - title: Module delivery checksum issue
-    resource: ../../docs/issues/003-MOD-4-modpack-delivery-checksum.md
-  - title: Indexer error surfacing issue
-    resource: ../../docs/issues/004-MOD-2-surface-indexer-errors.md
+  - title: Packwiz export checksum and Digest headers
+    resource: ../../internal/rpc/handlers/packwiz_extended_test.go
+  - title: Stored index errors in modpack get and search results, file and import SHA-256
+    resource: ../../internal/rpc/services/modpack_extended_test.go
 ---
 
 # Parts

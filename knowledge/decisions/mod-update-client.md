@@ -5,8 +5,8 @@ description: The Mods tab policy dialog gates read-only demos, preserves omitted
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/components/server-mods.svelte
-  - web/carbon-panel/src/lib/mod-update-ui.ts
+  - web/src/lib/components/server-mods.svelte
+  - web/src/lib/mod-update-ui.ts
   - internal/rpc/services/mod_update_policy.go
 sources:
   - title: Parent concept

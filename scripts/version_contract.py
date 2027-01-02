@@ -26,9 +26,9 @@ ROOT = _ROOT
 CONTRACT_PATH = ROOT / "docs/website-source.json"
 CATALOG_PATH = ROOT / "docs/release-history.json"
 INDEX_PATH = ROOT / "docs/version-index.json"
-SOURCE_PATHS = ("docs/carbon-panel/src/content/docs", "docs/carbon-panel/public",
-                 "docker-compose.yml", "config.example.yaml", "oidc", "proto",
-                 "buf.yaml", "buf.lock")
+SNAPSHOT_PROJECTS = ("website", "docs/carbon-panel")
+PRODUCT_INPUTS = ("docker-compose.yml", "config.example.yaml", "oidc", "deploy/examples/oidc",
+                  "proto", "buf.yaml", "buf.lock")
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
@@ -166,7 +166,7 @@ def release_build_contract(contract, environ=None):
                               "CARBONPANEL_STABLE_DIGEST"))
     if not any((tag, revision, digest)):
         return contract
-    from scripts import release
+    from scripts.releases import release
     allowed, reason = release.publication_candidate_decision(tag)
     if not allowed or tag == release.OCCUPIED_PRODUCT_TAG:
         raise ValueError("Unpublishable stable identity: " + reason)
@@ -196,17 +196,47 @@ def git_peel(root, tag):
         ["git", "rev-parse", f"{tag}^{{commit}}"], cwd=root, text=True).strip()
 
 
+def snapshot_project(root, revision):
+    """Resolve one complete docs layout from the pin, never the presentation checkout."""
+    if not isinstance(revision, str) or not SHA.fullmatch(revision):
+        raise ValueError("The documentation pin must be a full commit SHA.")
+    kind = subprocess.run(["git", "cat-file", "-t", revision], cwd=root,
+                          capture_output=True, text=True)
+    if kind.returncode or kind.stdout.strip() != "commit":
+        raise ValueError(f"The documentation pin is not an available commit: {revision}")
+    layouts = {project: (f"{project}/src/content/docs", f"{project}/public")
+               for project in SNAPSHOT_PROJECTS}
+    paths = [path for layout in layouts.values() for path in layout]
+    trees = subprocess.check_output(
+        ["git", "ls-tree", "-d", "--name-only", revision, "--", *paths],
+        cwd=root, text=True).splitlines()
+    for project, layout in layouts.items():
+        if set(trees) == set(layout):
+            return project
+    raise ValueError(f"Expected one complete docs content/public layout at {revision}, found {trees}")
+
+
+def source_paths(root, revision):
+    """Archive the original docs paths and only product inputs present at this pin."""
+    project = snapshot_project(root, revision)
+    present = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", revision, "--", *PRODUCT_INPUTS],
+        cwd=root, text=True).splitlines()
+    return (f"{project}/src/content/docs", f"{project}/public",
+            *(path for path in PRODUCT_INPUTS if path in present))
+
+
 def doc_slugs(root, commit):
     """List the documentation slugs present at an exact commit."""
+    project = snapshot_project(root, commit)
     names = subprocess.check_output(
-        ["git", "ls-tree", "-r", "--name-only", commit,
-         "--", *SOURCE_PATHS[:1]], cwd=root, text=True).splitlines()
+        ["git", "ls-tree", "-r", "--name-only", f"{commit}:{project}/src/content/docs"],
+        cwd=root, text=True).splitlines()
     slugs = []
     for name in names:
         if not name.endswith((".md", ".mdx")):
             continue
-        slug = name[len(SOURCE_PATHS[0]) + 1:]
-        slug = re.sub(r"\.mdx?\Z", "", slug)
+        slug = re.sub(r"\.mdx?\Z", "", name)
         if slug.endswith("/index"):
             slug = slug[: -len("/index")]
         if slug == "index":
@@ -249,7 +279,7 @@ def validate(contract, catalog, root=ROOT, peel=None):
 
     # Reuse the release lane's catalog verification instead of restating it.
     try:
-        from scripts.release import verify_release_history
+        from scripts.releases.release import verify_release_history
         ok, history_problems = verify_release_history(catalog)
         if not ok:
             problems.extend(f"catalog: {item}" for item in history_problems)

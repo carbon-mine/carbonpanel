@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	_ "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/worldview"
 	"connectrpc.com/grpcreflect"
-	"github.com/athNdev/carbon-panel/internal/worldview"
-	_ "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )

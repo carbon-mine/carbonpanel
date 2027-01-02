@@ -6,11 +6,11 @@
 
 # Compile the public demo variant. This is a build-time profile: the ordinary
 # build (scripts/web-build.sh) keeps the production transport and never sees the
-# demo modules. Output stays outside web/carbon-panel/build so embed.go and the
+# demo modules. Output stays outside web/build so embed.go and the
 # Panel binary cannot ship it.
 set -euo pipefail
 
-cd "$(dirname "$0")/../web/carbon-panel"
+cd "$(dirname "$0")/../web"
 
 # The demo profile is the only selector. Refuse a contradictory inherited value
 # instead of compiling a tree whose aliases and output directory disagree, and
@@ -107,7 +107,7 @@ for attempt in $(seq 1 "$max_attempts"); do
 		else
 			runtime=bun
 		fi
-		"$runtime" ../../scripts/demo-gate/write-manifest.mjs demo-build "$revision" public-demo --stamp
+		"$runtime" ../scripts/demo-gate/write-manifest.mjs demo-build "$revision" public-demo --stamp
 		exit 0
 	fi
 	if [ "$rc" -ne 132 ] && [ "$rc" -ne 139 ]; then

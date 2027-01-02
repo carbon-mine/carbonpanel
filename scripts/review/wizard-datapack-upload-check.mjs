@@ -33,7 +33,7 @@ const worktreeStatus = execFileSync("git", ["status", "--porcelain"], {
   cwd: repoRoot,
   encoding: "utf8",
 }).trim();
-const project = path.resolve(here, "../../web/carbon-panel");
+const project = path.resolve(here, "../../web");
 const fixture = path.join(project, "e2e", "wizard-datapack-upload");
 const requireFrontend = createRequire(path.join(project, "package.json"));
 const { createServer } = await import(

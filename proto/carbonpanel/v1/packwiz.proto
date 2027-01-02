@@ -7,7 +7,7 @@ syntax = "proto3";
 
 package carbonpanel.v1;
 
-option go_package = "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1";
+option go_package = "carbonmine.dev/panel/gen/go/carbonpanel/v1;carbonpanelv1";
 
 // PackwizService is the generated control contract for Packwiz pack management.
 // It covers the JSON pack-control operations; binary upload/import, pack file

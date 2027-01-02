@@ -4,12 +4,12 @@ title: Unprivileged LXC node artifact lane
 description: Separate rootfs artifact lane for unprivileged LXC managed nodes; shares the ADR0019 contract and gates on nested-runtime capabilities.
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-lxc, packaging/node-lxc/node_lxc_artifact.py, packaging/node-lxc/config/provenance.json, packaging/node-lxc/config/provenance.fixture.json, packaging/node-lxc/qualification/QUALIFICATION.md, packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, packaging/node-lxc/tests/test_node_lxc.py, docs/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
+code_refs: [deploy/node/lxc, deploy/node/lxc/node_lxc_artifact.py, deploy/node/lxc/config/provenance.json, deploy/node/lxc/config/provenance.fixture.json, deploy/node/lxc/qualification/QUALIFICATION.md, deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md, deploy/node/lxc/tests/test_node_lxc.py, docs/deployment/node-lxc-mode.md, .github/workflows/lxc-boot-qualification.yml]
 sources:
   - title: ADR 0036 unprivileged LXC node template
     resource: ../../docs/adr/0036-node-lxc-template.md
   - title: Node LXC mode operations
-    resource: ../../docs/node-lxc-mode.md
+    resource: ../../docs/deployment/node-lxc-mode.md
 ---
 
 # Parts

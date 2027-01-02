@@ -5,8 +5,8 @@ description: The scoped allowlist dialog closes only on a real server switch or 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - web/carbon-panel/src/lib/features/players/allowlist-dialog-state.ts
-  - web/carbon-panel/src/lib/components/server-players.svelte
+  - web/src/lib/features/players/allowlist-dialog-state.ts
+  - web/src/lib/components/server-players.svelte
   - scripts/review/plan-showcase.json
 sources:
   - title: Player management identity and provenance

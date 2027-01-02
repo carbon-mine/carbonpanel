@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 // Protocol is the player-facing edition grammar a seed would boot.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // twoFactorFixture is a manager on a fake clock with one local user.

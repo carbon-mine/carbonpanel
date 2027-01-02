@@ -12,7 +12,7 @@ import (
 	"io"
 	"strings"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // ModSide describes which Minecraft side a mod artifact targets.

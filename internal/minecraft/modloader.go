@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/strmatch"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/domain/loadersearch"
 )
 
 // ModLoaderInfo contains information about a specific mod loader
@@ -448,7 +448,7 @@ var modpackLoaderNames = []string{
 }
 
 func MatchModLoader(input string) (models.ModLoader, bool) {
-	info, score, ok := strmatch.BestFunc(input, GetAllModLoaders(), func(i ModLoaderInfo) string {
+	info, score, ok := loadersearch.BestFunc(input, GetAllModLoaders(), func(i ModLoaderInfo) string {
 		return i.Name
 	})
 	if !ok || score < modLoaderMatchThreshold {
@@ -462,7 +462,7 @@ func DetectModpackLoader(candidates ...string) (models.ModLoader, bool) {
 	best := ""
 	bestScore := 0.0
 	for _, c := range candidates {
-		if m, ok := strmatch.Best(c, modpackLoaderNames); ok && m.Score > bestScore {
+		if m, ok := loadersearch.Best(c, modpackLoaderNames); ok && m.Score > bestScore {
 			best, bestScore = m.Value, m.Score
 		}
 	}

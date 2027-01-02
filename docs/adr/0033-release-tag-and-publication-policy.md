@@ -16,7 +16,7 @@ spelled inconsistently between the tooling, workflows and operations docs.
 ## Decision
 
 There is one publication boundary, enforced by `publication_allowed()` in
-`scripts/release.py`: only an operator `workflow_dispatch` with `publish=true`
+`scripts/releases/release.py`: only an operator `workflow_dispatch` with `publish=true`
 may write to a registry or GitHub release. Branch pushes, tag pushes, pull
 requests, `workflow_run` and every other automatic event only stage, build and
 verify. A version/tag ref is always safe to stage. The workflow derives its
@@ -39,7 +39,7 @@ preview/collision version numbers cannot be reused by a product tag. The
 current 1.0 rollback line is 1.0.40; this is today's published state, not a
 permanent ban on future 1.0.x maintenance, which may move `1.0` only through
 ordinary explicit monotonic promotion. The 84-tag classification with domain, provenance and evidence is
-checked in at `docs/release-history.md` and `docs/release-history.json` and
+checked in at `docs/releases/release-history.md` and `docs/release-history.json` and
 validated by `verify-release-history`; this extends the existing framework
 rather than creating a second one. Prereleases use their full version and move
 no stable alias; modules use `mod-vMAJOR.MINOR.PATCH`; managed node-runtime
@@ -114,7 +114,7 @@ qualified source path before it can publish.
 A monthly readiness review gives maintainers a checkpoint for grouping
 compatible features and deciding whether an upgrade needs an opt-in RC.
 Ship urgent patches through the same qualification and promotion gates as
-other Stable releases. See [release operations](../releases.md#release-model)
+other Stable releases. See [release operations](../releases/README.md#release-model)
 and [release model research](../research/release-models.md).
 
 Docker Hub is `atharvnaphade/carbonpanel`; GHCR is the lowercased GitHub
@@ -142,7 +142,7 @@ but three operator-facing changes (OIDC raw-claim role mapping locked out by
 default and no implicit first-user admin; explicit local admin linking;
 PROXY v2 trusted only from `trusted_proxy_cidrs`) require migration from an
 unchanged v1.0.40 configuration. The audit evidence and operator steps are in
-`docs/release-history.md` and `docs/releases.md`. Using the correct SemVer
+`docs/releases/release-history.md` and `docs/releases/README.md`. Using the correct SemVer
 boundary here is part of this decision; a future compatible release remains a
 MINOR under the same rules.
 
@@ -162,10 +162,13 @@ refs are refused and the workflows are not disabled. Verification uses
 per-SHA cancellable concurrency groups; publication uses a fixed channel-wide
 non-cancelling group so different commits serialize on the moving `:edge` and
 Pages destinations without cancelling an in-flight write.
-IndexNow notification is deliberately deferred because changed URLs come from a
-push diff while deployment happens on dispatch. These scoped gates need
+After a successful deployment, IndexNow may submit mapped URLs changed since
+the previous successful Pages deployment SHA. It skips notification without
+that baseline or during the ten-minute cooldown. The deployment SHA identifies
+the workflow revision, not necessarily the content served after rollback.
+These scoped gates need
 release-auditor review before held product merges are unblocked. Consumers
 relying on a moving alias must accept that it changes under explicit promotion;
 pinned versions and digests remain the reproducible reference. The reserved
 runtime naming creates no registry destination or workflow until that artifact
-is implemented. See [release operations](../releases.md) for the procedure.
+is implemented. See [release operations](../releases/README.md) for the procedure.

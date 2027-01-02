@@ -23,8 +23,8 @@ assumed from a template alone.
 ## Decision
 
 1. The unprivileged LXC mode is a **separately documented artifact lane** under
-   `packaging/node-lxc/`, with user-facing prerequisites in
-   `docs/node-lxc-mode.md`. It does not fork, redefine or mount the shared
+   `deploy/node/lxc/`, with user-facing prerequisites in
+   `docs/deployment/node-lxc-mode.md`. It does not fork, redefine or mount the shared
    enrollment/control contract of ADR 0019. There is no new RPC, credential
    type, TLS stack or product release in this lane.
 2. A **read-only nested-runtime capability gate** consumes a host-provided
@@ -92,7 +92,7 @@ assumed from a template alone.
 
 The 22 offline fixture scenarios (including eight real-GPG signed-archive
 scenarios) and exact evidence are reported in the
-external mode report and `packaging/node-lxc/qualification/`. They cover signed
+external mode report and `deploy/node/lxc/qualification/`. They cover signed
 build and verification; unsigned, tampered, wrong-key, secret-material,
 provenance-digest and platform refusals; real-pin acceptance plus
 synthetic/placeholder/unverified/moving-URL refusals; supported and seven
@@ -100,7 +100,7 @@ unsupported capability snapshots; unique first-boot identity with a verified
 `CSR_PRE` signature and no secret in metadata; volume import/backup/restore
 with tamper refusal; and staged upgrade/rollback with state preserved on
 refusal. Upstream pin verification is recorded in
-`packaging/node-lxc/qualification/RETRIEVAL-EVIDENCE.md`, and the end-to-end
+`deploy/node/lxc/qualification/RETRIEVAL-EVIDENCE.md`, and the end-to-end
 signed-archive byte verification in
-`packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md`; neither is live
+`deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md`; neither is live
 boot evidence.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Offline promotion adapter for the Cloudflare Workers Static Assets demo.
 
-``scripts/public_demo_artifact.py`` decides *whether* a packaged tree may be
+``scripts/demo/public_demo_artifact.py`` decides *whether* a packaged tree may be
 promoted. This module is the host seam that decides *how* the swap is
 rehearsed: it binds the uploaded Workers version to the digests verified by
 ``verify-promotion``, pins the version currently serving traffic, proves the
@@ -47,8 +47,8 @@ import sys
 import urllib.error
 import urllib.request
 
-try:  # ``python3 -m unittest scripts...`` and normal imports.
-    from scripts.public_demo_artifact import (
+if __package__:
+    from scripts.demo.public_demo_artifact import (
         ArtifactError,
         DIGEST,
         PROFILE,
@@ -57,8 +57,8 @@ try:  # ``python3 -m unittest scripts...`` and normal imports.
         utc_now,
         write_json,
     )
-except ImportError:  # pragma: no cover - direct ``python3 scripts/...`` execution.
-    from public_demo_artifact import (  # type: ignore[no-redef]
+else:  # Direct ``python3 scripts/...`` execution.
+    from demo.public_demo_artifact import (  # type: ignore[no-redef]
         ArtifactError,
         DIGEST,
         PROFILE,

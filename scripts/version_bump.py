@@ -5,7 +5,7 @@
 One command derives or validates EVERY affected surface on the SAME commit.
 It never creates a Git tag, publishes a release, writes a registry or marks a
 candidate published. Registry/Pages/GitHub have no atomic cross-provider
-transaction; see docs/website-publishing.md for the deterministic retry order.
+transaction; see docs/deployment/website-publishing.md for the deterministic retry order.
 """
 import argparse
 import copy
@@ -18,13 +18,13 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from scripts import version_contract as vc
-from scripts import dockerhub_description as hub_description
+from scripts.releases import dockerhub_description as hub_description, release
 
 ROOT = _ROOT
-BANNER = ROOT / "docs/carbon-panel/src/components/VersionBanner.astro"
-BUILDER = ROOT / "scripts/build_website.py"
+BANNER = ROOT / "website/src/components/VersionBanner.astro"
+BUILDER = ROOT / "scripts/website/build_website.py"
 PROTO = ROOT / "proto/carbonpanel/v1/auth.proto"
-CHANGELOG = ROOT / "docs/carbon-panel/src/content/docs/changelog.md"
+CHANGELOG = ROOT / "website/src/content/docs/changelog.md"
 # The README and the derived Docker Hub body share one release-channel section.
 # The gate checks its aliases and docs links, never a hardcoded Stable version:
 # a promotion changes the verified identity without invalidating this copy.
@@ -101,7 +101,7 @@ def verify_surfaces(root, contract, index):
     banner = BANNER.read_text(encoding="utf-8")
     if "../generated/version-index.json" not in banner or "data-version-switcher" not in banner:
         errors.append("VersionBanner must render the common switcher from the generated index")
-    switcher_asset = root / "docs/carbon-panel/public/version-switch.js"
+    switcher_asset = root / "website/public/version-switch.js"
     if ("/commit/" not in banner or "onchange=" in banner
             or "data-version-switcher-script" not in banner
             or "version-switch.js" not in banner or not switcher_asset.is_file()):
@@ -112,10 +112,11 @@ def verify_surfaces(root, contract, index):
     if "openapi_version.stamp_text" not in builder:
         errors.append("builder must stamp website OpenAPI copies with the exact product version")
     release_workflow = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    if "openapi_version.py stamp" not in release_workflow or \
-            "web/carbon-panel/build/schemav1.yaml" not in release_workflow:
+    stage_schema = ('CONSOLE_ROOT: ${{ steps.console.outputs.root }}\n'
+                    '        run: cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"')
+    if "openapi_version.py stamp" not in release_workflow or stage_schema not in release_workflow:
         errors.append("release workflow must stamp and stage the served schema")
-    release_tool = (root / "scripts/release.py").read_text(encoding="utf-8")
+    release_tool = release.release_source(root / "scripts/release.py")
     if "verify_text(" not in release_tool or "frontend / \"schemav1.yaml\"" not in release_tool:
         errors.append("release packaging must verify and embed the stamped served schema")
     changelog = CHANGELOG.read_text(encoding="utf-8")
@@ -136,7 +137,7 @@ def prepare(root, check_index, site):
     index = vc.version_index(contract, catalog, root)
     errors = verify_surfaces(root, contract, index)
     if site:
-        from scripts.check_website import check
+        from scripts.website.check_website import check
         check(Path(site))
     if errors:
         raise ValueError("version surface drift:\n- " + "\n- ".join(sorted(set(errors))))

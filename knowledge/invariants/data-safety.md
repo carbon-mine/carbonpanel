@@ -4,16 +4,16 @@ title: Data safety
 description: Worlds, databases, backups and snapshots are persistent user data and must survive build, development and cleanup commands.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/snapshot, internal/s3, internal/db, internal/module/manager.go, internal/rpc/services/server.go, internal/worldlib, internal/rpc/services/world.go, Makefile, docker-compose.yml, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/web-build.sh, scripts/dev.sh, scripts/review/devstack.sh, internal/docscheck/upgrade_safety_test.go, internal/docscheck/compose_upgrade_test.go]
+code_refs: [internal/snapshot, internal/s3, internal/db, internal/module/manager.go, internal/rpc/services/server.go, internal/worldlib, internal/rpc/services/world.go, Makefile, docker-compose.yml, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, deploy/panel/compose/snapshot-panel-db.sh, deploy/panel/compose/compose-upgrade.sh, deploy/panel/compose/compose-upgrade-rollback.sh, scripts/web-build.sh, scripts/dev.sh, scripts/review/devstack.sh, internal/docscheck/upgrade_safety_test.go, internal/docscheck/compose_upgrade_test.go]
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
-  - title: Backup confirmation issue
-    resource: ../../docs/issues/013-UI-5-backup-confirmation-dialogs.md
+  - title: Console restore and delete confirmation prompts (source assertions)
+    resource: ../../web/src/lib/utils/a11y-audit.test.ts
   - title: Panel database restore runbook
-    resource: ../../docs/runbook-panel-db-restore.md
+    resource: ../../docs/operations/runbook-panel-db-restore.md
   - title: Deployment modes
-    resource: ../../docs/deployment-modes.md
+    resource: ../../docs/deployment/deployment-modes.md
 verified: { by: agent:opencode-world-library, at: 2026-11-18 }
 review_after: 2027-01-23
 ---

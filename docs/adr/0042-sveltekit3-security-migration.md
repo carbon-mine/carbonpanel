@@ -64,7 +64,7 @@ test-script condition or `happy-dom` dependency is removed. The split is
 verified with real `bun run lint`, `bun run check`, the Bun test suite and both
 Chromium harnesses; advisories without a patched release or needing a
 coordinated migration follow the recurring path in
-`docs/dependency-security-review.md`. Per-directory security-update groups in
+`docs/development/dependency-security-review.md`. Per-directory security-update groups in
 `.github/dependabot.yml` keep security fixes able to land independently of any
 held routine bump.
 

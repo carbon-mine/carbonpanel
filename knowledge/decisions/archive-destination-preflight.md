@@ -7,11 +7,11 @@ owners: [oss-runtime]
 code_refs:
   - proto/carbonpanel/v1/server.proto
   - internal/rpc/services/server_archive_import.go
-  - web/carbon-panel/src/lib/features/servers/archive-import-session.ts
-  - web/carbon-panel/src/routes/servers/new/+page.svelte
+  - web/src/lib/features/servers/archive-import-session.ts
+  - web/src/routes/servers/new/+page.svelte
 sources:
   - title: Server portability archive format
-    resource: ../../docs/server-portability.md
+    resource: ../../docs/operations/server-portability.md
 ---
 
 # Decision

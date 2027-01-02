@@ -31,16 +31,59 @@ func repoRoot(t *testing.T) string {
 	return ""
 }
 
+func TestDocumentationMapLinksToCurrentGuides(t *testing.T) {
+	root := repoRoot(t)
+	index := readRepoFile(t, root, "docs/README.md")
+	for _, target := range []string{
+		"../website/src/content/docs/getting-started/docker-compose.mdx",
+		"operations/runbook-panel-db-restore.md",
+		"releases/README.md",
+		"development/README.md#checking-a-change-locally",
+	} {
+		if !strings.Contains(index, "]("+target+")") {
+			t.Errorf("docs/README.md must link to %s", target)
+		}
+		checkGuideTarget(t, root, target)
+	}
+}
+
+func checkGuideTarget(t *testing.T, root, target string) {
+	t.Helper()
+	path, fragment, _ := strings.Cut(target, "#")
+	text := readRepoFile(t, root, "docs/"+path)
+	if strings.TrimSpace(text) == "" || !hasMarkdownHeading(text, fragment) {
+		t.Errorf("docs/%s is empty or missing its heading", target)
+	}
+}
+
+// Archives and pinned guides still link to these paths on the default branch.
+func TestPublishedGuidePointers(t *testing.T) {
+	root := repoRoot(t)
+	for _, item := range []struct{ old, current string }{
+		{"releases.md", "releases/README.md"},
+		{"releases.md#downloads", "releases/README.md#downloads"},
+		{"releases.md#container-channels", "releases/README.md#container-channels"},
+		{"runbook-panel-db-restore.md", "operations/runbook-panel-db-restore.md"},
+		{"runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script", "operations/runbook-panel-db-restore.md#upgrade-snapshot-named-operator-script"},
+		{"runbook-panel-db-restore.md#verifying-snapshots-without-restoring", "operations/runbook-panel-db-restore.md#verifying-snapshots-without-restoring"},
+		{"runbook-mcp-smoke.md", "testing/runbook-mcp-smoke.md"},
+		{"website-publishing.md#build-and-verify", "deployment/website-publishing.md#build-and-verify"},
+	} {
+		checkGuideTarget(t, root, item.old)
+		checkGuideTarget(t, root, item.current)
+		path, _, _ := strings.Cut(item.old, "#")
+		if !strings.Contains(readRepoFile(t, root, "docs/"+path), "]("+item.current+")") {
+			t.Errorf("%s must point to %s", item.old, item.current)
+		}
+	}
+}
+
 // TestFeatureMatrixCitesExistingSource is the regression this package exists
 // for: a renamed or deleted package must fail here, not silently turn a matrix
 // row into a claim with no implementation.
 func TestFeatureMatrixCitesExistingSource(t *testing.T) {
 	root := repoRoot(t)
-	const matrix = "docs/plans/oss-feature-completeness-matrix.md"
-	if _, err := os.Stat(filepath.Join(root, matrix)); err != nil {
-		t.Skipf("%s is not present in this checkout: %v", matrix, err)
-	}
-
+	const matrix = "docs/testing/oss-feature-completeness-matrix.md"
 	problems, err := CheckMatrix(root, matrix)
 	if err != nil {
 		t.Fatalf("CheckMatrix: %v", err)
@@ -52,11 +95,7 @@ func TestFeatureMatrixCitesExistingSource(t *testing.T) {
 
 func TestAdminAuditInventoryIsSourceBacked(t *testing.T) {
 	root := repoRoot(t)
-	const inventory = "docs/plans/oss358-admin-action-audit-inventory.md"
-	if _, err := os.Stat(filepath.Join(root, inventory)); err != nil {
-		t.Fatalf("%s is not present in this checkout: %v", inventory, err)
-	}
-
+	const inventory = "docs/testing/oss358-admin-action-audit-inventory.md"
 	problems, err := CheckAuditInventory(root, inventory)
 	if err != nil {
 		t.Fatalf("CheckAuditInventory: %v", err)
@@ -68,7 +107,7 @@ func TestAdminAuditInventoryIsSourceBacked(t *testing.T) {
 
 func TestAdminAuditInventoryMissingFileFailsClosed(t *testing.T) {
 	root := t.TempDir()
-	if _, err := CheckAuditInventory(root, "docs/plans/missing-inventory.md"); err == nil {
+	if _, err := CheckAuditInventory(root, "docs/testing/missing-inventory.md"); err == nil {
 		t.Fatal("CheckAuditInventory accepted a missing inventory file")
 	}
 }
@@ -1275,9 +1314,9 @@ func TestReferencedPathStripsIdentifiers(t *testing.T) {
 func TestResolveAlias(t *testing.T) {
 	cases := map[string]string{
 		"Services/server.go":      "internal/rpc/services/server.go",
-		"Components/foo.svelte":   "web/carbon-panel/src/lib/components/foo.svelte",
-		"routes/servers/+page.ts": "web/carbon-panel/src/routes/servers/+page.ts",
-		"lib/utils/foo.ts":        "web/carbon-panel/src/lib/utils/foo.ts",
+		"Components/foo.svelte":   "web/src/lib/components/foo.svelte",
+		"routes/servers/+page.ts": "web/src/routes/servers/+page.ts",
+		"lib/utils/foo.ts":        "web/src/lib/utils/foo.ts",
 		"internal/docker":         "internal/docker",
 	}
 	for input, want := range cases {

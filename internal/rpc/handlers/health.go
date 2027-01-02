@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/health"
+	"carbonmine.dev/panel/internal/health"
 )
 
 // NewHealthHandler returns a JSON health endpoint.
