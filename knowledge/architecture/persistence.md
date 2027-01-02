@@ -4,12 +4,9 @@ title: Persistence
 description: SQLite is the controller's single-writer store, with embedded migrations and durable user data.
 status: stable
 owners: [oss-runtime]
-code_refs:
-  - internal/db
-  - internal/snapshot
-  - internal/s3
-  - scripts/snapshot-panel-db.sh
-  - scripts/compose-upgrade-rollback.sh
+code_refs: [internal/db, internal/snapshot, internal/s3,
+  scripts/snapshot-panel-db.sh, scripts/compose-upgrade-rollback.sh,
+  deploy/panel/compose/snapshot-panel-db.sh, deploy/panel/compose/compose-upgrade-rollback.sh]
 sources:
   - title: Panel SQLite snapshots
     resource: ../../docs/adr/0007-panel-sqlite-snapshots.md

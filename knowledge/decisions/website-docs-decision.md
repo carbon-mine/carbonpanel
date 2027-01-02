@@ -11,8 +11,8 @@ sources:
 # Decision
 
 - `website/` builds marketing pages and Starlight in one Astro invocation.
-  Stage each pin under its own route prefix. Read its original content and
-  public assets from that commit's layout, preserving historical backport paths.
+  Stage each pin under its own route prefix using its content and public assets.
+  Keep original backport paths, including `oidc/` or `deploy/examples/oidc/`.
 - Validation does not publish. Manual site-only deployment requires `workflow_dispatch`
   with `deploy=true` on trusted `refs/heads/main` and exact-commit main CI.
   Build and indexing stay read-only; only deploy gets `pages: write` and `id-token: write`.

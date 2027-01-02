@@ -4,8 +4,8 @@
 //
 // This is the readiness half of the server-archive acceptance rehearsal. It
 // reuses the pinned minecraft-protocol client and the login/position
-// acknowledgement pattern from scripts/qualify-compose-game.mjs, but takes the
-// endpoint as arguments so the rehearsal can probe a server on a separate
+// acknowledgement pattern from deploy/panel/compose/qualify-compose-game.mjs.
+// The endpoint is an argument so the rehearsal can probe a server on a separate
 // Docker engine without knowing anything else about it.
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -23,7 +23,7 @@ function required(name) {
 }
 
 function minecraftClient() {
-  const fallback = resolve(dirname(fileURLToPath(import.meta.url)), "..", "qualify-compose-client");
+  const fallback = resolve(dirname(fileURLToPath(import.meta.url)), "../../deploy/panel/compose/qualify-compose-client");
   const require = createRequire(resolve(process.env.QUALIFY_NPM_PREFIX || fallback, "package.json"));
   return require("minecraft-protocol").createClient;
 }

@@ -22,13 +22,14 @@ SHARED = {
     "scripts/module_build_scope.py", "scripts/test_module_build_scope.py", "scripts/ci_scope.py",
     "scripts/ci/module_build_scope.py", "scripts/ci/test_module_build_scope.py", "scripts/ci/ci_scope.py",
 }
-# Limit launcher skips to module-local source and recipes. Shared checkout and
-# toolchain controls keep the launcher even when found under a module directory.
-LAUNCHER_SKIP_INPUTS = (
-    "cmd/geyser/", "cmd/status/",
-    "docker/Dockerfile.geyser", "docker/Dockerfile.geyser.dockerignore",
-    "docker/Dockerfile.status", "docker/Dockerfile.status.dockerignore",
-)
+# A move/deletion may be reported under either recipe path.
+RECIPES = {
+    module: tuple(f"{directory}/Dockerfile.{module}{suffix}"
+                  for directory in ("docker", f"deploy/{module}") for suffix in ("", ".dockerignore"))
+    for module in MODULES
+}
+# Shared checkout and toolchain controls keep the launcher even under a module directory.
+LAUNCHER_SKIP_INPUTS = ("cmd/geyser/", "cmd/status/", *RECIPES["geyser"], *RECIPES["status"])
 
 
 def matches(path, inputs):
@@ -45,9 +46,7 @@ def scope_for_paths(paths):
         return MODULES, False
     modules = tuple(
         module for module in MODULES
-        if any(matches(path, DOCKER_INPUTS[module] + (
-            f"docker/Dockerfile.{module}", f"docker/Dockerfile.{module}.dockerignore",
-        )) or (
+        if any(matches(path, DOCKER_INPUTS[module] + RECIPES[module]) or (
             module == "status"
             and (matches(path, ("proto/", "buf.yaml", "buf.gen.yaml", "buf.lock"))
                  or path.startswith("scripts/proto-generate"))

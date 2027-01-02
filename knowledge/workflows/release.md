@@ -4,7 +4,7 @@ title: Release
 description: The checks and artifacts required before a tagged Carbon Panel release.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/releases/README.md, scripts/release.py, scripts/releases/release.py, scripts/releases/registry_mirror.py, scripts/releases/test_registry_mirror.py, scripts/go_mod_download.py, scripts/ci/go_mod_download.py, scripts/ci/test_go_mod_download.py, scripts/releases/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, docker/Dockerfile.release, docker/Dockerfile.carbon-panel]
+code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/releases/README.md, scripts/release.py, scripts/releases/release.py, scripts/releases/registry_mirror.py, scripts/releases/test_registry_mirror.py, scripts/go_mod_download.py, scripts/ci/go_mod_download.py, scripts/ci/test_go_mod_download.py, scripts/releases/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, deploy/release/Dockerfile.release, deploy/panel/Dockerfile.carbon-panel, deploy/panel/build.sh, deploy/panel/docker-cd.sh, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, scripts/ci/module_build_scope.py]
 sources:
   - title: Continuous integration
     resource: ../../.github/workflows/ci.yml
@@ -49,12 +49,9 @@ and served docs using the repository that owns the publication workflow.
 - [Release — Rules (part 4)](release-rules-4.md) — or reclassified as a successful check.
 - [Release — Read next](release-read-next.md) — Detailed guidance on read next.
 
-The developer-input check selects module image rehearsals on pull requests
-by comparing the verified base parent with the merge tree used by the build.
-Ambiguous comparisons and shared controls rehearse both modules. Main push
-and publication still use full verification.
-
-Both launcher OS checks run on workflow-triggering main pushes. On pull requests,
-they only skip when the same verified comparison touches exclusively Geyser or
-Status source, Dockerfiles or Dockerfile-specific ignore files. Keep both launcher
-checks when comparison evidence is missing or when any other path is changed.
+Make and the module workflow name only Geyser and Status, never other
+products or fixtures. Historical builds use their own checkout's recipes.
+PR checks compare the verified base parent to the build's merge tree. Shared
+controls or ambiguity rehearse both modules. Both launcher OS checks run unless
+the verified diff touches only Geyser or Status source, recipes or their ignore
+files. Triggered main pushes and publication retain full verification.

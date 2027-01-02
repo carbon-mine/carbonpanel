@@ -26,9 +26,9 @@ on:
     types: [opened, synchronize, reopened, edited]
     paths:
       - .github/workflows/compose-release-qualification.yml
-      - scripts/qualify-compose-*.*
-      - scripts/qualify-compose-client/**
-      - scripts/proxmox/qualify-existing-guest.py
+      - deploy/panel/compose/qualify-compose-*.*
+      - deploy/panel/compose/qualify-compose-client/**
+      - deploy/panel/proxmox/qualify-existing-guest.py
 
 permissions:
   actions: read
@@ -93,7 +93,7 @@ jobs:
           STAGED_RUN: ${{ steps.coordinates.outputs.staged_run }}
           STAGED_SHA: ${{ steps.coordinates.outputs.staged_sha }}
           BASELINE_TAG: ${{ steps.coordinates.outputs.baseline_tag }}
-        run: bash scripts/qualify-compose-artifacts.sh "$RUNNER_TEMP/compose-qualification" "$PWD/qualification-product"
+        run: bash deploy/panel/compose/qualify-compose-artifacts.sh "$RUNNER_TEMP/compose-qualification" "$PWD/qualification-product"
 
       - name: Prepare the pinned Minecraft client
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -104,13 +104,13 @@ jobs:
       - name: Install client dependencies and validate tooling
         run: |
           set -euo pipefail
-          npm ci --prefix scripts/qualify-compose-client --ignore-scripts --no-audit --no-fund
+          npm ci --prefix deploy/panel/compose/qualify-compose-client --ignore-scripts --no-audit --no-fund
           command -v sqlite3
-          bash -n scripts/qualify-compose-artifacts.sh
-          bash -n scripts/qualify-compose-release.sh
-          node --check scripts/qualify-compose-game.mjs
-          node --check scripts/qualify-world-swap.mjs
-          node scripts/test-qualify-world-swap.mjs
+          bash -n deploy/panel/compose/qualify-compose-artifacts.sh
+          bash -n deploy/panel/compose/qualify-compose-release.sh
+          node --check deploy/panel/compose/qualify-compose-game.mjs
+          node --check deploy/panel/compose/qualify-world-swap.mjs
+          node deploy/panel/compose/test-qualify-world-swap.mjs
 
       - name: Run the shipped install, upgrade and rollback entry points
         env:
@@ -123,8 +123,8 @@ jobs:
           QUALIFY_STAGED_RUN: ${{ steps.coordinates.outputs.staged_run }}
           QUALIFY_STAGED_SHA: ${{ steps.coordinates.outputs.staged_sha }}
         run: |
-          export QUALIFY_NPM_PREFIX="$PWD/scripts/qualify-compose-client"
-          bash scripts/qualify-compose-release.sh "$RUNNER_TEMP/compose-qualification" "$PWD/qualification-product" "$MODE"
+          export QUALIFY_NPM_PREFIX="$PWD/deploy/panel/compose/qualify-compose-client"
+          bash deploy/panel/compose/qualify-compose-release.sh "$RUNNER_TEMP/compose-qualification" "$PWD/qualification-product" "$MODE"
 
       - name: Exercise the existing-guest installer
         if: ${{ !cancelled() && matrix.mode == 'host' && steps.artifacts.outcome == 'success' }}
@@ -134,7 +134,7 @@ jobs:
           BASELINE_COMMIT: ${{ steps.artifacts.outputs.baseline_commit }}
           CANDIDATE_IMAGE: ${{ steps.artifacts.outputs.candidate_image }}
         run: |
-          python3 scripts/proxmox/qualify-existing-guest.py \
+          python3 deploy/panel/proxmox/qualify-existing-guest.py \
             --product "$PWD/qualification-product" \
             --baseline-image "$BASELINE_IMAGE" --baseline-commit "$BASELINE_COMMIT" \
             --candidate-image "$CANDIDATE_IMAGE" --candidate-commit "$STAGED_SHA"

@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = ROOT / "docker" / "mcp.server.json"
-DEFAULT_DOCKERFILE = ROOT / "docker" / "Dockerfile.mcp"
+DEFAULT_MANIFEST = ROOT / "deploy" / "mcp" / "mcp.server.json"
+DEFAULT_DOCKERFILE = ROOT / "deploy" / "mcp" / "Dockerfile.mcp"
 
 EXPECTED_SCHEMA = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
 EXPECTED_NAME = "io.github.carbon-mine/carbon-panel"

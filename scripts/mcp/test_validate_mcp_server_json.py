@@ -18,7 +18,7 @@ from pathlib import Path
 from . import validate_mcp_server_json as validator
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = json.loads((ROOT / "docker" / "mcp.server.json").read_text(encoding="utf-8"))
+BASELINE = json.loads((ROOT / "deploy" / "mcp" / "mcp.server.json").read_text(encoding="utf-8"))
 
 
 def published_listing() -> dict:
@@ -105,7 +105,7 @@ class ManifestContractTests(unittest.TestCase):
         self.assertTrue(BASELINE["packages"][0]["identifier"].startswith(coordinates["GHCR_IMAGE"] + ":"))
 
     def test_checked_in_dockerfile_label_matches(self):
-        label = validator.read_dockerfile_label(ROOT / "docker" / "Dockerfile.mcp")
+        label = validator.read_dockerfile_label(ROOT / "deploy" / "mcp" / "Dockerfile.mcp")
         self.assertEqual(label, validator.EXPECTED_NAME)
         self.assertEqual(errors_for(BASELINE, dockerfile_label=label), [])
 

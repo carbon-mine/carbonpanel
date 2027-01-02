@@ -45,8 +45,8 @@ class BuildOnlyPackagedSmokeScriptTests(unittest.TestCase):
             self.assertEqual(report["status"], "dry-run")
             self.assertEqual(report["mode"], "build-only-packaged-smoke")
             planned = report["planned_commands"]
-            self.assertEqual(planned["build_mock"][:4], ["docker", "build", "-f", "docker/Dockerfile.mcp-mock"])
-            self.assertEqual(planned["build_mcp"][:4], ["docker", "build", "-f", "docker/Dockerfile.mcp"])
+            self.assertEqual(planned["build_mock"][:4], ["docker", "build", "-f", "scripts/review/fixtures/mcp/Dockerfile.mcp-mock"])
+            self.assertEqual(planned["build_mcp"][:4], ["docker", "build", "-f", "deploy/mcp/Dockerfile.mcp"])
             self.assertIn("--internal", planned["create_network"])
             self.assertIn("--network-alias", planned["run_fixture"])
             self.assertIn("panel-fixture", planned["run_fixture"])

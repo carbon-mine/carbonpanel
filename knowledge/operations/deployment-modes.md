@@ -7,12 +7,16 @@ owners: [oss-runtime]
 code_refs:
   - docker-compose.yml
   - .github/workflows/compose-release-qualification.yml
-  - scripts/qualify-compose-artifacts.sh
-  - scripts/qualify-compose-release.sh
-  - scripts/qualify-compose-game.mjs
+  - deploy/panel/compose/qualify-compose-artifacts.sh
+  - deploy/panel/compose/qualify-compose-release.sh
+  - deploy/panel/compose/qualify-compose-game.mjs
+  - deploy/panel/compose/test-qualify-compose.sh
   - scripts/compose-upgrade.sh
+  - deploy/panel/compose/compose-upgrade.sh
   - scripts/compose-upgrade-rollback.sh
+  - deploy/panel/compose/compose-upgrade-rollback.sh
   - scripts/snapshot-panel-db.sh
+  - deploy/panel/compose/snapshot-panel-db.sh
   - Makefile
   - internal/docscheck/upgrade_safety_test.go
 sources:
@@ -32,6 +36,8 @@ that names Helm, Terraform or a deployment mode.
 - The shipped OSS install is Docker Compose (`docker-compose.yml`) or a native
   binary. Host directories listed in the compose file hold the panel database
   and server files across container recreates.
+- Edit helpers in `deploy/panel/compose/`. `internal/docscheck` requires matching
+  regular files in `scripts/` for Make and standalone bundles.
 - Upgrade a Compose install with `scripts/compose-upgrade.sh`: snapshot the
   controller database, then `docker compose up -d --pull always`. If the
   snapshot fails (disk-full or interrupted copy), stop before compose up.

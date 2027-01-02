@@ -4,7 +4,7 @@ title: "Container privileges — Review"
 description: "Reviewed 2026-10-24 by agent:mimo-v2.6-pro against the code and attested by"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, pkg/runtimeprofile, docker]
+code_refs: [internal/docker, pkg/runtimeprofile, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
 verified: { by: agent:opencode, at: 2026-11-19 }
 sources:
   - title: Parent concept

@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 
 SITE = "https://carbonpanel.dev"
-POLICY = Path(__file__).resolve().parents[2] / "packaging/website/cloudflare-response-rules.json"
+POLICY = Path(__file__).resolve().parents[2] / "deploy/website/cloudflare-response-rules.json"
 
 
 def check_headers(headers, expected):

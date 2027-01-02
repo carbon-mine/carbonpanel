@@ -23,13 +23,26 @@ on:
       - 'scripts/testdata/windows-firewall-control/**'
       - 'web/vite.config.ts'
       - 'Makefile'
+      - '.github/workflows/modules.yml'
       - '.air.toml'
       - 'docker/Dockerfile.geyser'
+      - 'deploy/geyser/Dockerfile.geyser'
       - 'docker/Dockerfile.status'
+      - 'deploy/status/Dockerfile.status'
       - 'docker/Dockerfile.carbon-panel'
+      - 'deploy/panel/Dockerfile.carbon-panel'
       - 'docker/Dockerfile.release'
+      - 'deploy/release/Dockerfile.release'
       - 'scripts/panel-image-smoke.sh'
+      - 'deploy/panel/panel-image-smoke.sh'
+      - 'scripts/build.sh'
+      - 'deploy/panel/build.sh'
+      - 'scripts/docker-cd.sh'
+      - 'deploy/panel/docker-cd.sh'
       - 'cmd/carbon-panel/healthcheck.go'
+      - 'deploy/panel/compose/rehearse_panel_image.py'
+      - 'deploy/panel/compose/snapshot-panel-db.sh'
+      - 'deploy/panel/compose/compose-upgrade-rollback.sh'
       # Not in the push list: cd.yml builds the main tip once CI passes.
       - 'scripts/web-build.sh'
       - 'cmd/geyser/**'
@@ -38,10 +51,14 @@ on:
       - 'go.mod'
       - 'go.sum'
       - '.dockerignore'
+      - 'deploy/**/Dockerfile.*.dockerignore'
+      - 'scripts/review/fixtures/mcp/Dockerfile.*.dockerignore'
       - '.gitattributes'
       - '**/.gitattributes'
       - 'docker/Dockerfile.geyser.dockerignore'
+      - 'deploy/geyser/Dockerfile.geyser.dockerignore'
       - 'docker/Dockerfile.status.dockerignore'
+      - 'deploy/status/Dockerfile.status.dockerignore'
       - 'scripts/ci_scope.py'
       - 'scripts/module_build_scope.py'
       - 'scripts/test_module_build_scope.py'
@@ -79,18 +96,25 @@ on:
       - 'scripts/testdata/windows-firewall-control/**'
       - 'web/vite.config.ts'
       - 'docker/Dockerfile.geyser'
+      - 'deploy/geyser/Dockerfile.geyser'
       - 'docker/Dockerfile.status'
+      - 'deploy/status/Dockerfile.status'
       - 'docker/Dockerfile.carbon-panel'
+      - 'deploy/panel/Dockerfile.carbon-panel'
       - 'cmd/geyser/**'
       - 'cmd/status/**'
       - 'pkg/proto/**'
       - 'go.mod'
       - 'go.sum'
       - '.dockerignore'
+      - 'deploy/**/Dockerfile.*.dockerignore'
+      - 'scripts/review/fixtures/mcp/Dockerfile.*.dockerignore'
       - '.gitattributes'
       - '**/.gitattributes'
       - 'docker/Dockerfile.geyser.dockerignore'
+      - 'deploy/geyser/Dockerfile.geyser.dockerignore'
       - 'docker/Dockerfile.status.dockerignore'
+      - 'deploy/status/Dockerfile.status.dockerignore'
       - 'scripts/ci_scope.py'
       - 'scripts/module_build_scope.py'
       - 'scripts/test_module_build_scope.py'
@@ -125,6 +149,17 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - run: python3 -m unittest scripts.ci.test_module_build_scope
+      - name: Check Make module selection without running builds
+        run: |
+          set -euo pipefail
+          make -n modules > "$RUNNER_TEMP/modules.txt"
+          for module in geyser status; do
+            grep -F "deploy/$module/Dockerfile.$module" "$RUNNER_TEMP/modules.txt"
+          done
+          test "$(grep -c '^docker build ' "$RUNNER_TEMP/modules.txt")" = 2
+          for other in carbon-panel release mcp mcp-mock; do
+            if make -n "module-$other"; then exit 1; fi
+          done
       - id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -204,7 +239,22 @@ jobs:
         if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build without publishing
-        run: docker buildx build --platform linux/amd64,linux/arm64 --file docker/Dockerfile.${{ matrix.module }} .
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -euo pipefail
+          recipe="deploy/$MODULE/Dockerfile.$MODULE"
+          image="carbonpanel-$MODULE:smoke"
+          docker buildx build --platform linux/amd64,linux/arm64 --file "$recipe" .
+          docker buildx build --platform linux/amd64 --file "$recipe" --load --tag "$image" .
+          docker image inspect --format '{{json .Config}}' "$image" | jq -e --arg module "$MODULE" '
+            if $module == "geyser" then
+              .Entrypoint == ["/usr/local/bin/geyser-entrypoint"] and
+              (.ExposedPorts | keys) == ["19132/udp"] and (.Volumes | keys) == ["/data"]
+            elif $module == "status" then
+              .Entrypoint == ["/usr/local/bin/status-panel"] and
+              (.ExposedPorts | length) == 0 and (.Volumes | length) == 0
+            else false end'
   panel-image:
     name: Build panel image
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
@@ -212,9 +262,15 @@ jobs:
       - name: Checkout Repository (Blacksmith)
         if: startsWith(runner.name, 'blacksmith-')
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Checkout Repository
         if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Setup Blacksmith Builder
         if: startsWith(runner.name, 'blacksmith-')
         uses: useblacksmith/setup-docker-builder@00b770997181b0ea829a64add3dbd306fe9cfa25 # v1.15.0
@@ -222,6 +278,10 @@ jobs:
         if: ${{ !startsWith(runner.name, 'blacksmith-') }}
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build without publishing
-        run: docker buildx build --load --tag carbon-panel:smoke --platform linux/amd64 --file docker/Dockerfile.carbon-panel .
+        run: docker buildx build --load --tag carbon-panel:smoke --platform linux/amd64 --file deploy/panel/Dockerfile.carbon-panel .
       - name: Start the panel and release images with the native probe
         run: bash scripts/panel-image-smoke.sh carbon-panel:smoke
+      - name: Recreate the panel on seeded PR-base storage
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        timeout-minutes: 30
+        run: python3 -m deploy.panel.compose.rehearse_panel_image

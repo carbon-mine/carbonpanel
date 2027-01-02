@@ -170,7 +170,7 @@ bytes need no delimiter. There is no length prefix and no canonical-JSON step.
   client-supplied expiry would let a caller extend the enrollment.
 
 **VM lane first-boot fixture conformance (resolved).** The checked-in VM
-first-boot fixture `packaging/node-vm/cloud-init/firstboot/enroll.py` now uses
+first-boot fixture `deploy/node/vm/cloud-init/firstboot/enroll.py` now uses
 the exact shared `ClaimContextRaw` encoding from the table above, not canonical
 JSON. Its `canonical_context()` joins the domain separator, node/enrollment/
 challenge IDs, server nonce, RFC3339Nano expiry, comma-joined proto capability

@@ -78,6 +78,34 @@ class SnapshotLayoutTests(unittest.TestCase):
                 self.assertEqual((snapshot / page).read_bytes(), b"reviewed")
                 self.assertIn(page, docs_backports.fingerprint(self.root, "nightly")[revision])
 
+    def test_oidc_examples_and_backports_keep_the_path_at_each_pin(self):
+        self.write("website/src/content/docs/index.md", "guide")
+        self.write("website/public/favicon.png", "icon")
+        self.write("deploy/panel/Dockerfile.carbon-panel", "not a docs input")
+        old = Path("oidc/keycloak/docker-compose.yaml")
+        new = Path("deploy/examples") / old
+        self.write(old, "original")
+        before = self.commit("original example")
+        self.git("rm", "-rq", "oidc")
+        self.write(new, "moved")
+        after = self.commit("move example")
+        self.write(new, "uncommitted")
+        for pin, path, other, expected in ((before, old, new, b"original"), (after, new, old, b"moved")):
+            with self.subTest(pin=pin):
+                snapshot = self.root / pin
+                export_snapshot(self.root, pin, snapshot)
+                self.assertEqual((snapshot / path).read_bytes(), expected)
+                self.assertFalse((snapshot / other).exists())
+                self.assertFalse((snapshot / "deploy/panel").exists())
+                overlay = docs_backports.NIGHTLY_DIRECTORY / pin
+                current = {"channel": "nightly", "commit": pin}
+                self.write(overlay / path, "reviewed")
+                docs_backports.apply(self.root, snapshot, current)
+                self.assertEqual((snapshot / path).read_bytes(), b"reviewed")
+                self.write(overlay / other, "wrong layout")
+                with self.assertRaisesRegex(ValueError, "target is missing"):
+                    docs_backports.apply(self.root, snapshot, current)
+
     def test_missing_partial_mixed_and_ambiguous_layouts_are_not_guessed(self):
         self.write("docker-compose.yml", "example")
         revisions = [self.commit("missing")]

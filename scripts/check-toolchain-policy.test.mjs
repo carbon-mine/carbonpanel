@@ -15,7 +15,10 @@ test('toolchain gate accepts consistent defaults and detects image and CI drift'
 			'toolchain-versions.json',
 			'go.mod',
 			'Makefile',
-			'docker',
+			'deploy/panel/Dockerfile.carbon-panel',
+			'deploy/geyser/Dockerfile.geyser',
+			'deploy/status/Dockerfile.status',
+			'deploy/mcp/Dockerfile.mcp',
 			'.github/workflows',
 			'scripts/proto-generate.mjs',
 			'scripts/check-toolchain-policy.mjs'
@@ -28,7 +31,7 @@ test('toolchain gate accepts consistent defaults and detects image and CI drift'
 				encoding: 'utf8'
 			});
 		assert.equal(check().status, 0);
-		const image = join(root, 'docker/Dockerfile.status');
+		const image = join(root, 'deploy/status/Dockerfile.status');
 		const imageSource = readFileSync(image, 'utf8');
 		writeFileSync(image, imageSource.replace(/golang:[^\s]+-alpine/, 'golang:0.0.0-alpine'));
 		const imageFailure = check();

@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - 'scripts/review/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
       - 'scripts/manual-review/**'
       - '.github/workflows/review-ownership.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/review/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
       - 'scripts/manual-review/**'
       - '.github/workflows/review-ownership.yml'
 permissions:

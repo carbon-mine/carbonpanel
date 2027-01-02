@@ -16,7 +16,7 @@ on:
       - 'web/src/routes/modpacks/studio/**'
       - 'docs/website-source.json'
       - 'docs/deployment/website-publishing.md'
-      - 'packaging/website/**'
+      - 'deploy/website/**'
       - 'docs/maintained-guides.json'
       - 'docs/changelog-source.json'
       - 'docs/release-notes/**'
@@ -95,7 +95,7 @@ jobs:
       - name: Test snapshot isolation, URL handling and version contract
         run: python3 -m unittest scripts.website.test_website scripts.test_version_contract scripts.website.test_maintained_guides scripts.website.test_landing_page scripts.website.test_design_system_page
       - name: Test the public roadmap snapshot boundary
-        run: node --test packaging/website/roadmap-worker/worker.test.mjs
+        run: node --test deploy/website/roadmap-worker/worker.test.mjs
       - name: Validate every version surface on the same commit
         run: python3 scripts/version_bump.py prepare --check
       - name: Build the homepage and exact-peel versioned docs

@@ -21,7 +21,7 @@ sources:
 # Decision
 
 - Move PR and main toolchain path filters with the generated console client.
-- Register Python suites in workflow commands; path filters alone do not run tests.
+- Run Python suites in `scripts/` and `deploy/` explicitly, including standalone fixtures.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Name checks `Category / Suite` except `Merge Queue Gate` and main’s `Go Race Detector`.

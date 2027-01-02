@@ -73,9 +73,11 @@ jobs:
       - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.releases.test_dockerhub_description scripts.test_version_bump_channels scripts.releases.test_dockerhub_publication_guard scripts.releases.test_dockerhub_tag_cleanup scripts.releases.test_registry_mirror scripts.releases.test_docker_readable_aliases
-      - run: python3 -m unittest scripts.test_node_vm_boot_qual scripts.test_node_vm_gpt
+      - run: python3 -m unittest deploy.node.vm.test_node_vm_boot_qual deploy.node.vm.test_node_vm_gpt
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
-      - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
+      - run: python3 -m unittest deploy.node.vm.test_node_vm_build deploy.node.vm.test_node_vm_enroll deploy.node.vm.test_node_vm_integrity deploy.node.vm.test_node_vm_upgrade deploy.node.vm.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
+      - name: Qualify LXC artifacts offline with synthetic archives and keys
+        run: bash deploy/node/lxc/run-fixtures.sh
 
   proxmox-installer:
     name: Installation / Proxmox
@@ -83,7 +85,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run installer fixtures (stub Docker; no live Proxmox)
-        run: bash scripts/proxmox/test-install-carbon-panel.sh
+        run: bash deploy/panel/proxmox/test-install-carbon-panel.sh
+      - name: Check standalone Compose bundles and staged product layouts
+        run: bash deploy/panel/compose/test-qualify-compose.sh
+      - name: Check panel image recovery evidence offline
+        run: python3 -m unittest deploy.panel.compose.test_rehearse_panel_image
 
   test-backend:
     name: Backend / Unit & Integration Tests
@@ -112,7 +118,7 @@ jobs:
       # under /run and /srv on the runner, and creates nothing there.
       - name: Run node installer fixtures
         timeout-minutes: 5
-        run: python3 scripts/test_node_installer_fixture.py
+        run: python3 -m deploy.node.installer.test_node_installer_fixture
 
   # OSS-406: the STRICT MCP full-coverage gate and the real-binary stdio
   # conformance harness are ordinary CI, not only the dispatch-only MCP

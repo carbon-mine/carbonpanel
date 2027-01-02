@@ -23,6 +23,7 @@ const refText = `(?:\{[^{}\s]*\}|[^\s"',])`
 // legal elsewhere, for example in a GitHub URL. Values computed at run time are
 // out of reach.
 var imageRefPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)`),
 	// image: owner/name:tag. A Python annotation such as "image: Path" has
 	// neither a slash nor a colon after it.
 	regexp.MustCompile(`^\s*(?:-\s+)?image:\s+["']?([^\s"']*[/:][^\s"']+)`),
@@ -57,15 +58,18 @@ var (
 	expansion = regexp.MustCompile(`\$\{\{.*?\}\}|\$\$?\{[^{}]*\}|\$\([^()]*\)|\$\$?(?:\w+|[*@])|\{[^{},]*\}|\{[^{}]*[\s(][^{}]*\}`)
 )
 
-// writesImageRefs selects the tracked workflows, Compose files, Makefile and
+// writesImageRefs selects the tracked workflows, Compose files, Dockerfiles, Makefile and
 // build scripts. Files named test* are left out: they may hold invalid input.
 func writesImageRefs(rel string) bool {
 	base, ext := path.Base(rel), path.Ext(rel)
+	if base == "Dockerfile" || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore") {
+		return true
+	}
 	switch ext {
 	case ".yml", ".yaml":
 		return strings.HasPrefix(rel, ".github/workflows/") || strings.Contains(base, "compose")
 	case ".sh", ".py":
-		return (strings.HasPrefix(rel, "scripts/") || strings.HasPrefix(rel, "packaging/")) &&
+		return (strings.HasPrefix(rel, "scripts/") || strings.HasPrefix(rel, "deploy/")) &&
 			!strings.HasPrefix(base, "test")
 	}
 	return rel == "Makefile"
@@ -146,7 +150,10 @@ func TestImageReferencesAreLowercase(t *testing.T) {
 		}
 	}
 	// A scan that stops finding references would otherwise pass.
-	for _, rel := range []string{"docker-compose.yml", "Makefile", "scripts/build.sh", ".github/workflows/modules.yml", ".github/workflows/release.yml"} {
+	for _, rel := range []string{"docker-compose.yml", "Makefile", "deploy/panel/build.sh",
+		"deploy/panel/Dockerfile.carbon-panel", "deploy/release/Dockerfile.release", "deploy/status/Dockerfile.status",
+		"deploy/geyser/Dockerfile.geyser", "deploy/mcp/Dockerfile.mcp", "scripts/review/fixtures/mcp/Dockerfile.mcp-mock",
+		".github/workflows/modules.yml", ".github/workflows/release.yml"} {
 		if found[rel] == 0 {
 			t.Errorf("found no image reference in %s; update the patterns or this list", rel)
 		}
@@ -156,10 +163,11 @@ func TestImageReferencesAreLowercase(t *testing.T) {
 func TestFindImageRefs(t *testing.T) {
 	// The first group has the lines that review of #7 reported.
 	refused := map[string]string{
+		"Dockerfile base":      `FROM --platform=$BUILDPLATFORM athNdev/carbonpanel:v1 AS builder`,
 		"workflow tag":         `              TAGS="--tag athNdev/mineserver-$name:latest"`,
 		"workflow version tag": `                TAGS="$TAGS --tag athNdev/mineserver-$name:$VERSION"`,
 		"metadata images":      "          images: |\n            athNdev/mineserver",
-		"make build":           "\t@docker build -t \"athNdev/mineserver-$*:latest\" -f \"docker/Dockerfile.$*\" .",
+		"make build":           "\t@docker build -t \"athNdev/mineserver-$*:latest\" -f \"deploy/$*/Dockerfile.$*\" .",
 		"make push":            "\t\t\tdocker push \"athNdev/mineserver-$$name:latest\"; \\",
 		"compose image":        "    image: athNdev/mineserver:dev",
 		"script registry":      `REGISTRY="athNdev"`,
@@ -229,6 +237,7 @@ func TestFindImageRefs(t *testing.T) {
 		"Git tag filter":    "    tags: Release-*",
 		"GitHub repository": `REPOSITORY = "athNdev/carbonpanel"`,
 		"Python expression": `HERO_IMAGE = ROOT / "hero.png"`,
+		"Python import":     `from PIL import Image`,
 		"Python annotation": "    image: Path",
 		"Python name":       `f"ghcr.io/{REPOSITORY}"`,
 		"Python call":       `f"ghcr.io/{REPOSITORY.replace('_', '-')}"`,

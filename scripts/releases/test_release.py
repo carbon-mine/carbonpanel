@@ -2163,6 +2163,95 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("github.event_name == 'push'", source)
 
 
+class ImageRecipeWorkflowTests(unittest.TestCase):
+    @staticmethod
+    def link_recipe_path(path):
+        if path.exists():
+            target = path.rename(path.with_name("linked"))
+            path.symlink_to(target.name, target_is_directory=target.is_dir())
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.symlink_to("missing")
+
+    def test_select_recipes_from_the_pinned_checkout_without_mixing_layouts(self):
+        import yaml
+        panel, assembly = "deploy/panel/Dockerfile.carbon-panel", "deploy/release/Dockerfile.release"
+        old_panel, old_assembly = "docker/Dockerfile.carbon-panel", "docker/Dockerfile.release"
+        for name, job, step_id, cases in (
+            ("cd", "build-and-push", "recipe", [
+                ([panel], [f"file={panel}"]), ([old_panel], [f"file={old_panel}"]),
+                ([panel, old_panel], []), ([], []),
+                ([panel], [], "deploy"), ([panel], [], "deploy/panel"), ([old_panel], [], "docker"),
+                ([panel], [], panel), ([old_panel], [], old_panel),
+                ([panel], [], old_panel), ([old_panel], [], panel),
+            ]),
+            ("release", "plan", "recipes", [
+                ([panel, assembly], [f"panel={panel}", f"release={assembly}"]),
+                ([old_panel, old_assembly], [f"panel={old_panel}", f"release={old_assembly}"]),
+                ([panel, old_assembly], []), ([panel, assembly, old_panel], []), ([panel], []), ([], []),
+                ([panel, assembly], [], "deploy"), ([panel, assembly], [], "deploy/panel"),
+                ([panel, assembly], [], "deploy/release"), ([old_panel, old_assembly], [], "docker"),
+                ([panel, assembly], [], assembly), ([old_panel, old_assembly], [], old_assembly),
+                ([panel, assembly], [], old_assembly), ([old_panel, old_assembly], [], assembly),
+            ]),
+        ):
+            source = (release.ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            steps = yaml.safe_load(source)["jobs"][job]["steps"]
+            selector = next(step["run"] for step in steps if step.get("id") == step_id)
+            for paths, expected, *links in cases:
+                with self.subTest(name=name, paths=paths, links=links), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    for path in paths:
+                        (root / path).parent.mkdir(parents=True, exist_ok=True)
+                        (root / path).touch()
+                    for link in links:
+                        self.link_recipe_path(root / link)
+                    output = root / "output"
+                    output.touch()
+                    result = subprocess.run([shutil.which("bash"), "-e", "-c", selector], cwd=root,
+                                            env={**os.environ, "GITHUB_OUTPUT": output.name},
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, bool(expected), result.stderr)
+                    self.assertEqual(output.read_text().splitlines(), expected)
+
+    def test_manual_review_and_pr_base_build_only_unlinked_checkout_recipes(self):
+        from deploy.panel.compose import rehearse_panel_image
+
+        review = release.ROOT / "scripts/manual-review/review.sh"
+        current, legacy = "deploy/panel/Dockerfile.carbon-panel", "docker/Dockerfile.carbon-panel"
+        for recipe, parents in ((current, ("deploy", "deploy/panel")), (legacy, ("docker",))):
+            for linked in (None, *parents, current, legacy):
+                with self.subTest(recipe=recipe, linked=linked), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    src = root / "src"
+                    (src / recipe).parent.mkdir(parents=True)
+                    (src / recipe).touch()
+                    if linked:
+                        self.link_recipe_path(src / linked)
+                    with self.subTest(consumer="manual-review"):
+                        result = subprocess.run([shutil.which("bash"), "-c", '''
+                            source "$1" help >/dev/null
+                            docker() { [[ $1 == build ]] || return 1; echo "CALL $*"; }
+                            build_image abc .
+                        ''', "bash", review.as_posix()], cwd=root, capture_output=True, text=True)
+                        self.assertEqual(result.returncode == 0, not linked, result.stderr)
+                        if linked:
+                            self.assertNotIn("CALL ", result.stdout)
+                        else:
+                            self.assertIn(f"-f ./src/{recipe} ", result.stdout)
+                    with self.subTest(consumer="pr-base"), patch.object(subprocess, "run") as run:
+                        with tarfile.open(root / "base.tar", "w") as archive:
+                            archive.add(src, arcname=".")
+                        if linked:
+                            with self.assertRaisesRegex(RuntimeError, "linked"):
+                                rehearse_panel_image.build_base(root, "abc")
+                            self.assertEqual(run.call_count, 1)  # git archive only
+                        else:
+                            rehearse_panel_image.build_base(root, "abc")
+                            self.assertEqual(run.call_args.args[0][-3:],
+                                             ["--file", root / "base" / recipe, root / "base"])
+
+
 class ReleaseConsoleWorkflowTests(unittest.TestCase):
     def setUp(self):
         import yaml

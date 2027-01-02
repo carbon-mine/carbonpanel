@@ -19,7 +19,7 @@
 # on an owned guest to execute. Read-only verbs (verify, status) run directly.
 #
 # Usage:
-#   scripts/install-node.sh <verb> [flags] [--apply]
+#   bash scripts/install-node.sh <verb> [flags] [--apply]
 #
 # Verbs:
 #   init|bundle|claim|verify|import|backup|recover|upgrade|rollback|status|render-daemon

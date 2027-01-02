@@ -136,7 +136,7 @@ jobs:
           fi
       - name: Validate manifest structure, static ownership and version pinning
         run: |
-          python3 -m scripts.mcp.validate_mcp_server_json --file docker/mcp.server.json
+          python3 -m scripts.mcp.validate_mcp_server_json --file deploy/mcp/mcp.server.json
           python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_onboarding_fixture scripts.mcp.test_mcp_stdio_smoke scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt scripts.mcp.test_mcp_build_only_packaged_smoke
       - name: Assert pinned version is not a moving alias
         env:
@@ -260,7 +260,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile.mcp
+          file: deploy/mcp/Dockerfile.mcp
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.GHCR_IMAGE }}:${{ inputs.version }}
@@ -331,7 +331,7 @@ jobs:
           mock_image="mcp-smoke-fixture:${GITHUB_RUN_ID}"
           trap 'docker rm -f "$fixture" >/dev/null 2>&1 || true; docker network rm "$network" >/dev/null 2>&1 || true' EXIT
           docker network create "$network"
-          docker build -f docker/Dockerfile.mcp-mock -t "$mock_image" .
+          docker build -f scripts/review/fixtures/mcp/Dockerfile.mcp-mock -t "$mock_image" .
           docker run -d --name "$fixture" --network "$network" \
             --network-alias panel-fixture "$mock_image"
           ready=0
@@ -441,7 +441,7 @@ jobs:
           jq --arg v "$MCP_VERSION" --arg d "$IMAGE_DIGEST" --arg image "$GHCR_IMAGE" \
             '.version = $v |
              .packages[0].identifier = $image + ":" + $v + "@" + $d' \
-            docker/mcp.server.json > .mcp-publish/server.json
+            deploy/mcp/mcp.server.json > .mcp-publish/server.json
           python3 -m scripts.mcp.validate_mcp_server_json --file .mcp-publish/server.json --require-real-digest
           cp .mcp-publish/server.json mcp-registry-submitted.json
           cp mcp-publisher .mcp-publish/mcp-publisher

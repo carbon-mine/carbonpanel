@@ -28,7 +28,7 @@ def _contents(directory):
                          and relative.suffix in {".md", ".mdx"}
                          and relative.name not in GENERATED_PAGES)
         compose_example = (relative == Path("docker-compose.yml")
-                           or re.fullmatch(r"oidc/[a-z0-9-]+/docker-compose\.yaml",
+                           or re.fullmatch(r"(?:deploy/examples/)?oidc/[a-z0-9-]+/docker-compose\.yaml",
                                            relative.as_posix()))
         if not (authored_page or compose_example):
             raise ValueError(f"Docs backport file is outside the docs and examples: {path}")

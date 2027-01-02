@@ -14,12 +14,15 @@ a create→join after upgrade.
 | Operator DB snapshot | `scripts/snapshot-panel-db.sh` / `make snapshot-panel-db` | Script writes beside the data dir; restore is copy-back | Snapshot on a running install before a real image bump |
 | Compose DB rollback | `scripts/compose-upgrade-rollback.sh` / `make compose-upgrade-rollback` | Copy-back onto `carbon-panel.db`; never a volumes-deleting compose down; worlds and backups dirs stay | Interrupted upgrade and disk-full while a world stays joinable |
 
-The compose upgrade path is:
+The operator scripts below are standalone copies of the helpers in
+`deploy/panel/compose/`. Keep `snapshot-panel-db.sh` beside `compose-upgrade.sh`
+when copying the upgrade bundle. Run the following commands from the repository
+root, or pass `--compose` with your install's Compose file:
 
 ```sh
-scripts/compose-upgrade.sh --data-dir /opt/carbon-panel/data
+bash scripts/compose-upgrade.sh --data-dir /opt/carbon-panel/data
 # review the printed commands, then:
-scripts/compose-upgrade.sh --data-dir /opt/carbon-panel/data --apply
+bash scripts/compose-upgrade.sh --data-dir /opt/carbon-panel/data --apply
 ```
 
 `--apply` snapshots the controller SQLite file, then runs
@@ -31,11 +34,11 @@ Bind-mounted worlds and backups stay on the host.
 Copy-back rollback (panel stopped):
 
 ```sh
-scripts/compose-upgrade-rollback.sh \
+bash scripts/compose-upgrade-rollback.sh \
   --data-dir /opt/carbon-panel/data \
   --snapshot /opt/carbon-panel/carbon-panel-db-YYYYMMDDTHHMMSSZ.sqlite
 # review the printed commands, then:
-scripts/compose-upgrade-rollback.sh \
+bash scripts/compose-upgrade-rollback.sh \
   --data-dir /opt/carbon-panel/data \
   --snapshot /opt/carbon-panel/carbon-panel-db-YYYYMMDDTHHMMSSZ.sqlite \
   --apply

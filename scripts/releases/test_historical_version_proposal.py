@@ -48,6 +48,29 @@ def all_tags(base=None):
 
 
 class RollbackReferenceTests(unittest.TestCase):
+    def test_audit_uses_target_checkout_ct_layout_and_refuses_mixed_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            current = root / "deploy/panel/ct"
+            cache = current / "__pycache__"
+            cache.mkdir(parents=True)
+            (cache / "__init__.cpython-312.pyc").touch()
+            legacy = "packaging/proxmox-controller-ct"
+            manifest = load_json("deploy/panel/ct/manifest.json")
+            pin = (ROOT / manifest["approved_pin"]).read_bytes()
+            old_pin = f"{legacy}/approved-pins/{manifest['controller']['version']}.json"
+            (root / old_pin).parent.mkdir(parents=True)
+            (root / old_pin).write_bytes(pin)
+            manifest["controller"]["source"] = manifest["approved_pin"] = old_pin
+            (root / legacy / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual(proposal_tool._ct_manifest_path(root), f"{legacy}/manifest.json")
+            self.assertEqual(proposal_tool.ct_source_errors(root, manifest, {}), [])
+            manifest["controller"]["source"] = f"deploy/panel/ct/approved-pins/{Path(old_pin).name}"
+            self.assertIn("versioned approved pin", proposal_tool.ct_source_errors(root, manifest, {})[0])
+            (current / "__init__.py").touch()
+            with self.assertRaisesRegex(ValueError, "mixed controller CT layouts"):
+                proposal_tool._ct_manifest_path(root)
+
     def test_cache_only_checkout_uses_flat_sources_but_partial_package_refuses(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -74,7 +97,7 @@ class HistoricalVersionReplacementTests(unittest.TestCase):
         self.catalog = load_json("docs/release-history.json")
         self.contract = load_json("docs/website-source.json")
         self.index = load_json("docs/version-index.json")
-        self.ct_manifest = load_json("packaging/proxmox-controller-ct/manifest.json")
+        self.ct_manifest = load_json("deploy/panel/ct/manifest.json")
 
     def validate(self, proposal=None, tags=None, **overrides):
         return proposal_tool.validate(
@@ -442,9 +465,11 @@ class HistoricalVersionReplacementTests(unittest.TestCase):
                         ["agrees_with_trusted_source"])
         self.assertEqual(report["consumer_dependencies"]["proxmox_controller_ct"]
                          ["version"], self.ct_manifest["controller"]["version"])
+        self.assertEqual(report["retained_manifests"]["proxmox_controller_ct"]["path"],
+                         "deploy/panel/ct/manifest.json")
         self.assertIn("docs/releases/README.md", report["rollback_references"])
         if not self.ct_manifest.get("approved_pin"):
-            self.assertIn("packaging/proxmox-controller-ct/manifest.json", report["rollback_references"])
+            self.assertIn("deploy/panel/ct/manifest.json", report["rollback_references"])
         self.assertIn("CHANGELOG.md", report["public_timeline_references"])
         self.assertTrue(any("no qualified replacement artifacts" in item
                             for item in report["blockers"]))
@@ -527,6 +552,9 @@ class HistoricalVersionReplacementTests(unittest.TestCase):
         self.assertEqual(data["pre_change"]["stable"]["commit"], STABLE_COMMIT)
         self.assertEqual(data["refs"]["v1.0.40"]["peeled_commit"], STABLE_COMMIT)
         self.assertFalse(data["public_actions"]["refs_moved"])
+        ct_path = "deploy/panel/ct/manifest.json"
+        self.assertEqual(data["pre_change"]["files"][ct_path]["sha256"],
+                         proposal_tool._sha256(ROOT / ct_path))
         for timeline in ("web/src/lib/changelog.md", "website/src/content/docs/changelog.md",
                          "website/src/pages/index.astro"):
             self.assertIn(timeline, data["pre_change"]["files"])

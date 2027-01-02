@@ -197,8 +197,8 @@ class VersionAndOwnershipTests(unittest.TestCase):
             ra.assert_no_app_release(VERSION, "vhdx")
 
     def test_build_script_allowlist(self):
-        self.assertEqual(ra.build_script_for("qcow2"), "scripts/build-runtime-qcow2.sh")
-        self.assertEqual(ra.build_script_for("installer"), "scripts/build-runtime-installer.sh")
+        self.assertEqual(ra.build_script_for("qcow2"), "deploy/node/vm/build-runtime-qcow2.sh")
+        self.assertEqual(ra.build_script_for("installer"), "deploy/node/installer/build-runtime-installer.sh")
         for bad in ("vhdx", "vdi", "vmdk", "ova", "bhyve"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 ra.build_script_for(bad)
@@ -291,8 +291,10 @@ class BuildStepReachabilityTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt" or shutil.which("bash") is None,
                      "shell entry-point check runs on POSIX with bash")
     def test_wrapper_preflight_shell_entry_points_are_reachable(self):
-        for artifact, wrapper in self.fixture["wrappers"].items():
-            with self.subTest(artifact=artifact):
+        wrappers = list(self.fixture["wrappers"].items())
+        wrappers.append(("qcow2", "scripts/build-runtime-qcow2.sh"))
+        for artifact, wrapper in wrappers:
+            with self.subTest(artifact=artifact, wrapper=wrapper):
                 result = subprocess.run(
                     ["bash", str(ra.ROOT / wrapper), "--preflight"],
                     cwd=str(ra.ROOT), text=True, capture_output=True,
@@ -300,6 +302,64 @@ class BuildStepReachabilityTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(self.fixture["delegates"][artifact],
                               result.stdout)
+
+
+@unittest.skipUnless(shutil.which("bash"), "LXC entry points require bash")
+class LxcEntryPointTests(unittest.TestCase):
+    bash = shutil.which("bash")
+
+    def test_flat_launcher_builds_offline_fixture_from_another_directory(self):
+        launcher = ra.ROOT / "scripts/build-runtime-lxc.sh"
+        self.assertEqual(ra.build_script_for("lxc-rootfs"), "deploy/node/lxc/build-runtime-lxc.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            args = [self.bash, launcher.as_posix(), "--version", VERSION, "--commit", SHA, "--output", "fixture bundle"]
+            result = subprocess.run(args, cwd=tmp, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            bundle = Path(tmp) / "fixture bundle"
+            record = json.loads((bundle / "BUILD-PREFLIGHT.json").read_text(encoding="utf-8"))
+            self.assertEqual(record["delegate"], ra.resolve_build_delegate("lxc-rootfs"))
+            self.assertIs(record["live_build"], False)
+            self.assertEqual(record["mode"], "offline-fixture")
+            self.assertTrue((bundle / "rootfs/etc/carbon-node/config.template.toml").is_file())
+            retry = subprocess.run(args, cwd=tmp, capture_output=True, text=True, timeout=60)
+            self.assertEqual(retry.returncode, 1, retry.stderr)
+            self.assertIn("OUTPUT_NOT_EMPTY", retry.stdout)
+            self.assertEqual(json.loads((bundle / "BUILD-PREFLIGHT.json").read_text(encoding="utf-8")), record)
+
+    def test_manual_boot_workflow_uses_one_complete_checkout_layout(self):
+        import yaml
+        workflow = ra.ROOT / ".github/workflows/lxc-boot-qualification.yml"
+        steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]["qualify"]["steps"]
+        command = next(step["run"] for step in steps if step.get("id") == "qualify")
+        # Capture the workflow invocation without fetching an archive or running a host probe.
+        script = 'python3() { printf "%s\\n" "$@" >args; return 19; }\n' + command
+        current, legacy = "deploy/node/lxc", "packaging/node-lxc"
+        both = (current, legacy)
+        for tools, pins, expected in (
+            ((current,), (current,), current), ((legacy,), (legacy,), legacy),
+            ((), (), None), (both, both, None), ((current,), (legacy,), None),
+            ((), (current,), None), ((legacy,), (), None),
+        ):
+            with self.subTest(tools=tools, pins=pins), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for layout in tools:
+                    (root / layout).mkdir(parents=True)
+                    (root / layout / "node_lxc_artifact.py").touch()
+                for layout in pins:
+                    (root / layout / "config").mkdir(parents=True)
+                    (root / layout / "config/provenance.json").touch()
+                env = dict(os.environ, RUNNER_TEMP=".", GITHUB_OUTPUT="output", ARCH="amd64")
+                result = subprocess.run([self.bash, "-c", script], cwd=root, env=env,
+                                        capture_output=True, text=True, timeout=30)
+                args = root / "args"
+                if expected is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(args.exists())
+                else:
+                    self.assertEqual(result.returncode, 19, result.stderr)
+                    self.assertEqual(args.read_text().splitlines()[:4], [
+                        expected + "/node_lxc_artifact.py", "boot-qualify", "--provenance",
+                        expected + "/config/provenance.json"])
 
 
 class IdentityAssertionTests(unittest.TestCase):

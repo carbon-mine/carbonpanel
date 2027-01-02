@@ -32,7 +32,12 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The standalone scripts/ bundle and deployment sources share these bytes.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+case "$SCRIPT_DIR" in
+*/deploy/panel/compose) ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)" ;;
+*) ROOT="$(cd "$SCRIPT_DIR/.." && pwd)" ;;
+esac
 COMPOSE="${COMPOSE_FILE:-$ROOT/docker-compose.yml}"
 DATA_DIR="/opt/carbon-panel/data"
 APPLY=false
@@ -86,7 +91,7 @@ if grep -Eiq 'docker[[:space:]]+compose[[:space:]]+down[[:space:]]+(-v|--volumes
 	exit 1
 fi
 
-SNAPSHOT_CMD=("bash" "$ROOT/scripts/snapshot-panel-db.sh" "--data-dir" "$DATA_DIR")
+SNAPSHOT_CMD=("bash" "$SCRIPT_DIR/snapshot-panel-db.sh" "--data-dir" "$DATA_DIR")
 UP_CMD=(docker compose -f "$COMPOSE" up -d --pull always)
 
 echo "Compose upgrade (bind mounts stay on the host; worlds and the controller DB are not deleted)."

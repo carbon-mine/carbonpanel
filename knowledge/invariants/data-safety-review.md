@@ -4,7 +4,7 @@ title: "Data safety — Review"
 description: "Reviewed 2026-10-24 by agent:mimo-v2.6-pro against the code and attested by"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/snapshot, internal/s3, internal/db, internal/module/manager.go, internal/rpc/services/server.go, internal/worldlib, internal/rpc/services/world.go, Makefile, docker-compose.yml, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, scripts/web-build.sh, scripts/dev.sh, scripts/review/devstack.sh, internal/docscheck/upgrade_safety_test.go, internal/docscheck/compose_upgrade_test.go]
+code_refs: [internal/snapshot, internal/s3, internal/db, internal/module/manager.go, internal/rpc/services/server.go, internal/worldlib, internal/rpc/services/world.go, Makefile, docker-compose.yml, scripts/snapshot-panel-db.sh, scripts/compose-upgrade.sh, scripts/compose-upgrade-rollback.sh, deploy/panel/compose/snapshot-panel-db.sh, deploy/panel/compose/compose-upgrade.sh, deploy/panel/compose/compose-upgrade-rollback.sh, scripts/web-build.sh, scripts/dev.sh, scripts/review/devstack.sh, internal/docscheck/upgrade_safety_test.go, internal/docscheck/compose_upgrade_test.go]
 verified: { by: agent:opencode-world-library, at: 2026-11-18 }
 sources:
   - title: Parent concept
