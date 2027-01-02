@@ -340,7 +340,7 @@ func stopManagedContainer(ctx context.Context, log *logger.Logger, store *storag
 	}
 	// Inspection leaves time for another operation to claim the server.
 	// Only the journal owner may issue the stop commands.
-	_, err = operation.RunJournaledOutcome(ctx, store, log, current, "stop", "", "", func(ctx context.Context) (bool, error) {
+	_, err = operation.RunShutdownStop(ctx, store, log, current, func(ctx context.Context) (bool, error) {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}

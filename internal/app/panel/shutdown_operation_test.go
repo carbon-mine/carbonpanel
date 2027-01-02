@@ -99,6 +99,7 @@ func TestStopManagedContainerJournalsStop(t *testing.T) {
 				}
 				ops, err := boot.store.ListActiveServerOperations(ctx)
 				if err != nil || len(ops) != 1 || ops[0].Kind != "stop" || ops[0].Phase != storage.ServerOperationExecuting ||
+					ops[0].LastError != operation.UncertainOutcomeMarker ||
 					ops[0].ServerID != server.ID || ops[0].NodeID != server.NodeID || ops[0].ContainerID != server.ContainerID {
 					t.Errorf("%s without executing stop: %+v, %v", r.URL.Path, ops, err)
 				}
