@@ -207,7 +207,7 @@ knowledge-mcp-git:
 	npx -y @cyanheads/git-mcp-server@2.15.3
 
 knowledge-mcp-smoke:
-	node scripts/mcp-smoke.mjs
+	node scripts/mcp/mcp-smoke.mjs
 
 proto:
 	@echo "Generating protocol buffer code (using Docker)..."

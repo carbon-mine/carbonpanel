@@ -210,7 +210,7 @@ jobs:
           test "$LIVE_STABLE_COMMIT" = "$PINNED_COMMIT"
           test "$LIVE_STABLE_DIGEST" = "$PINNED_DIGEST"
           # Independently verify the public Stable marker and the exact product release record.
-          python3 -c 'import sys; from scripts.release import verify_live_stable; verify_live_stable(*sys.argv[1:])' \
+          python3 -c 'import sys; from scripts.releases.release import verify_live_stable; verify_live_stable(*sys.argv[1:])' \
             "$LIVE_STABLE_TAG" "$LIVE_STABLE_COMMIT" "$LIVE_STABLE_DIGEST"
           python3 scripts/release.py verify-release-record --version "$PINNED_TAG" \
             --commit "$PINNED_COMMIT" --digest "$PINNED_DIGEST"

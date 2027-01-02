@@ -209,7 +209,7 @@ test('a packaged root recomputes the declared digest and still rejects other dri
     execFileSync(
       pythonBinary(),
       [
-        resolve(ROOT, 'scripts', 'public_demo_artifact.py'),
+        resolve(ROOT, 'scripts', 'demo', 'public_demo_artifact.py'),
         'package',
         '--site',
         site,

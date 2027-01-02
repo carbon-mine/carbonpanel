@@ -32,7 +32,7 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
 | `docs` | [Documentation map](../docs/README.md), design system and backports. Use `operations/` for runbooks, `deployment/` for installation and publishing, `development/` and `releases/` for contributor workflows, `testing/` for acceptance matrices and action inventories |
 | `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
-| `scripts/review/fixtures` | Reusable qualification fixtures, including the disposable rootless Docker rehearsal |
+| [Script index](../scripts/README.md) | Command owners and supported launchers; import family packages instead. `scripts/review/fixtures` holds qualification fixtures including the disposable rootless Docker rehearsal. |
 | `packaging` | Reproducible deployment artifacts (node VM QCOW2/cloud-init build definitions) |
 | `packaging/node-lxc` | Unprivileged LXC rootfs artifact lane (see [Node LXC artifact](architecture/node-lxc-artifact.md)) |
 | `packaging/proxmox-controller-ct` | Debian 13 unprivileged system CT rootfs for the controller (see [Proxmox controller CT](architecture/proxmox-controller-ct.md)) |

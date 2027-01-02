@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.event.repository.id }}
         run: |
-          result=$(python3 -m scripts.public_demo_preflight reconcile-publication \
+          result=$(python3 -m scripts.demo.public_demo_preflight reconcile-publication \
             --manifest "$RUNNER_TEMP/pinned/public-demo-$SOURCE/artifact/public-demo-manifest.json" \
             --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID")
           if [[ "$result" == current=false ]]; then
@@ -81,7 +81,7 @@ jobs:
           REPOSITORY_ID: ${{ github.event.repository.id }}
           SEED: ${{ vars.PUBLIC_DEMO_LAST_GOOD_ARTIFACT_ID }}
         run: |
-          python3 -m scripts.public_demo_requalification discover --seed "$SEED" \
+          python3 -m scripts.demo.public_demo_requalification discover --seed "$SEED" \
             --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID" \
             --selection "$RUNNER_TEMP/served.json" >> "$GITHUB_OUTPUT"
       - name: Download the deployed checkpoint
@@ -105,7 +105,7 @@ jobs:
           PACKAGING_RUN: ${{ github.event.workflow_run.id }}
           PACKAGING_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
-          python3 -m scripts.public_demo_requalification requalify \
+          python3 -m scripts.demo.public_demo_requalification requalify \
             --source "$SOURCE" --cd-artifact "$CD_ARTIFACT" --cd-run "$CD_RUN" \
             --package-id "$PACKAGE_ID" --evidence-id "$EVIDENCE_ID" \
             --package "$RUNNER_TEMP/pinned/public-demo-$SOURCE" \
@@ -200,7 +200,7 @@ jobs:
           CD_RUN: ${{ inputs.publication_run }}
         run: |
           manifest="$RUNNER_TEMP/approved-rollout/public-demo-$SOURCE/artifact/public-demo-manifest.json"
-          resolved=$(python3 -m scripts.public_demo_preflight reconcile-publication \
+          resolved=$(python3 -m scripts.demo.public_demo_preflight reconcile-publication \
             --manifest "$manifest" --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID")
           if [[ "$resolved" == current=false ]]; then
             echo 'hold=The approved CD publication no longer matches live Nightly.' >> "$GITHUB_OUTPUT"
@@ -218,7 +218,7 @@ jobs:
           BOOTSTRAP_ID: ${{ vars.PUBLIC_DEMO_LAST_GOOD_ARTIFACT_ID }}
           REPOSITORY_ID: ${{ github.event.repository.id }}
         run: |
-          python3 -m scripts.public_demo_preflight discover-checkpoint --bootstrap-id "$BOOTSTRAP_ID" \
+          python3 -m scripts.demo.public_demo_preflight discover-checkpoint --bootstrap-id "$BOOTSTRAP_ID" \
             --repository "$GITHUB_REPOSITORY" --repository-id "$REPOSITORY_ID" \
             --output "$RUNNER_TEMP/rollout-records/checkpoint-selection.json" >> "$GITHUB_OUTPUT"
       - name: Download the immutable retained checkpoint
@@ -239,7 +239,7 @@ jobs:
           PUBLIC_DEMO_WORKERS_ACCOUNT_ID: ${{ vars.PUBLIC_DEMO_WORKERS_ACCOUNT_ID }}
           PUBLIC_DEMO_WORKERS_TOKEN: ${{ secrets.PUBLIC_DEMO_WORKERS_TOKEN }}
         run: |
-          python3 -m scripts.public_demo_worker_rollout --phase prepare \
+          python3 -m scripts.demo.public_demo_worker_rollout --phase prepare \
             --source-commit "$SOURCE" --retained-source "$RETAINED_SOURCE" \
             --host-commit "$(git rev-parse HEAD)" --repository . \
             --candidate "$RUNNER_TEMP/approved-rollout/public-demo-$SOURCE" \
@@ -250,7 +250,7 @@ jobs:
           echo "action=$(jq -er '.action' "$RUNNER_TEMP/rollout-records/rollout.json")" >> "$GITHUB_OUTPUT"
           if [[ $(jq -r .action "$RUNNER_TEMP/rollout-records/rollout.json") == prepared ]]; then
             echo "marker=$(jq -er .intent "$RUNNER_TEMP/rollout-records/rollout.json")" >> "$GITHUB_OUTPUT"
-            name=$(python3 -m scripts.public_demo_pending_checkpoint intent-name \
+            name=$(python3 -m scripts.demo.public_demo_pending_checkpoint intent-name \
               --intent "$RUNNER_TEMP/next-checkpoint/activation-intent.json")
             echo "intent_name=$name" >> "$GITHUB_OUTPUT"
           fi
@@ -289,7 +289,7 @@ jobs:
           PUBLIC_DEMO_WORKERS_ACCOUNT_ID: ${{ vars.PUBLIC_DEMO_WORKERS_ACCOUNT_ID }}
           PUBLIC_DEMO_WORKERS_TOKEN: ${{ secrets.PUBLIC_DEMO_WORKERS_TOKEN }}
         run: |
-          python3 -m scripts.public_demo_worker_rollout --phase activate \
+          python3 -m scripts.demo.public_demo_worker_rollout --phase activate \
             --intent "$RUNNER_TEMP/retained-activation-intent/activation-intent.json" --expected-marker "$EXPECTED_MARKER" \
             --source-commit "$SOURCE" --retained-source "$RETAINED_SOURCE" \
             --host-commit "$(git rev-parse HEAD)" --repository . \

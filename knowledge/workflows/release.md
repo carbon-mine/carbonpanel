@@ -4,7 +4,7 @@ title: Release
 description: The checks and artifacts required before a tagged Carbon Panel release.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/release.py, scripts/registry_mirror.py, scripts/test_registry_mirror.py, scripts/go_mod_download.py, scripts/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, docker/Dockerfile.release, docker/Dockerfile.carbon-panel]
+code_refs: [.github/workflows, Makefile, CHANGELOG.md, scripts/releases/README.md, scripts/release.py, scripts/releases/release.py, scripts/releases/registry_mirror.py, scripts/releases/test_registry_mirror.py, scripts/go_mod_download.py, scripts/ci/go_mod_download.py, scripts/ci/test_go_mod_download.py, scripts/releases/upgrade_rehearsal_ci.py, .github/workflows/upgrade-rehearsal.yml, internal/buildinfo, docker/Dockerfile.release, docker/Dockerfile.carbon-panel]
 sources:
   - title: Continuous integration
     resource: ../../.github/workflows/ci.yml

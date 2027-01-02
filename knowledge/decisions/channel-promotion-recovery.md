@@ -8,8 +8,8 @@ code_refs:
   - .github/workflows/cd.yml
   - .github/workflows/release.yml
   - .github/workflows/stable-recover.yml
-  - scripts/stable_recovery.py
-  - scripts/release.py
+  - scripts/releases/stable_recovery.py
+  - scripts/releases/release.py
   - docs/adr/0052-channel-promotion-gates.md
 sources:
   - title: Channel promotion decision

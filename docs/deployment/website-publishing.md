@@ -101,7 +101,7 @@ refreshes both channels and their attested digests on the next build with no
 manifest edit. Channel identity, pinned prose outside the declared files, aliases
 and generated schema are never rewritten. An allowlist path, missing or
 duplicate entry, absent source blob, absent pinned slug, floating ref or broken
-fragment anchor aborts the build. `scripts/test_maintained_guides.py` exercises
+fragment anchor aborts the build. `scripts/website/test_maintained_guides.py` exercises
 the real pinned snapshots for both active channels and the no-manifest-edit
 refresh at the integration seam; Website Checks runs it on every docs change.
 The decision and its rationale are in
@@ -149,8 +149,8 @@ published a probe or rollback artifact serves bytes built from an earlier
 commit, so once that artifact has expired it is refused before any rebuild. A
 missing or unverified baseline blocks the deployment. Management of these gates
 lives in
-`scripts/docs_publication_gate.py` and
-`scripts/test_docs_publication_gate.py`; the channel-promotion lane reuses the
+`scripts/releases/docs_publication_gate.py` and
+`scripts/releases/test_docs_publication_gate.py`; the channel-promotion lane reuses the
 same successful-deployment identity and byte-qualified artifact check.
 
 ## Multi-version documentation
@@ -222,6 +222,10 @@ records the original proposals.
 
 ## Build and verify
 
+The website maintainers (`oss-runtime`) support the existing `scripts/` command
+paths below. Keep these entry points with the checkout: their implementations
+and tests live in `scripts/website/`. Run tests by package name from the root.
+
 Requirements: Git with the pinned commits and Stable tag available, Python 3.12+,
 Node.js 24.22.1, Bun 1.4.2, npm and Buf 1.50.0. Network access is needed for
 locked packages and the versioned Buf generator. No application, Docker daemon
@@ -230,7 +234,7 @@ For a standalone dependency check, use `npm ci --prefix website` for Astro
 and `(cd web && bun install --frozen-lockfile)` for the console fragments.
 
 ```sh
-python3 -m unittest scripts.test_website scripts.test_version_contract scripts.test_maintained_guides scripts.test_landing_page scripts.test_design_system_page
+python3 -m unittest scripts.website.test_website scripts.test_version_contract scripts.website.test_maintained_guides scripts.website.test_landing_page scripts.website.test_design_system_page
 python3 scripts/check_brand_assets.py
 python3 scripts/version_bump.py prepare --check
 python3 scripts/build_website.py

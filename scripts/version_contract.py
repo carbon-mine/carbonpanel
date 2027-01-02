@@ -166,7 +166,7 @@ def release_build_contract(contract, environ=None):
                               "CARBONPANEL_STABLE_DIGEST"))
     if not any((tag, revision, digest)):
         return contract
-    from scripts import release
+    from scripts.releases import release
     allowed, reason = release.publication_candidate_decision(tag)
     if not allowed or tag == release.OCCUPIED_PRODUCT_TAG:
         raise ValueError("Unpublishable stable identity: " + reason)
@@ -279,7 +279,7 @@ def validate(contract, catalog, root=ROOT, peel=None):
 
     # Reuse the release lane's catalog verification instead of restating it.
     try:
-        from scripts.release import verify_release_history
+        from scripts.releases.release import verify_release_history
         ok, history_problems = verify_release_history(catalog)
         if not ok:
             problems.extend(f"catalog: {item}" for item in history_problems)

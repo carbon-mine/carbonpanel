@@ -85,7 +85,7 @@ canonical promotion receipt is the index semantic identity `final-<sha>`. Later
 moving label:
 
 ```sh
-python3 scripts/public_demo_artifact.py pin-channel-receipt \
+python3 scripts/demo/public_demo_artifact.py pin-channel-receipt \
   --receipt channel-receipt.json \
   --artifact-id 16358367907 \
   --expect-commit <sha> \
@@ -205,7 +205,7 @@ Before any future promotion, run the recheck against the live Nightly. It writes
 decision but performs no deployment:
 
 ```sh
-python3 scripts/public_demo_artifact.py recheck \
+python3 scripts/demo/public_demo_artifact.py recheck \
   --manifest public-demo-manifest.json \
   --artifact . \
   --nightly-url https://carbonpanel.dev/version-index.json \
@@ -238,7 +238,7 @@ fetches the index and never deploys: every input is a local file, so a
 disagreement fails closed before any swap.
 
 ```sh
-python3 scripts/public_demo_artifact.py verify-promotion \
+python3 scripts/demo/public_demo_artifact.py verify-promotion \
   --archive public-demo-<sha>.zip \
   --receipt public-demo-archive.json \
   --source-commit <sha> \
@@ -394,11 +394,16 @@ closed.
 The focused tests for the contract and adapter are:
 
 ```sh
-python3 -m unittest scripts.test_public_demo_artifact -v
+python3 -m unittest scripts.demo.test_public_demo_artifact -v
 python3 -m unittest scripts.test_cloudflare_workers_promotion -v
 ```
 
 ## Workflow and commands
+
+Run these commands from the repository root. For compatibility across pinned
+revisions, packaging uses `python3 scripts/public_demo_artifact.py` from the
+selected checkout. On current revisions this forwards to the standalone
+`scripts/demo/public_demo_artifact.py` in that same checkout.
 
 `.github/workflows/public-demo-artifact.yml` runs after a qualified main Nightly
 publication, or on explicit main dispatch. It has read-only `contents`/`actions`
@@ -554,28 +559,28 @@ rollback checkpoint to a later preflight.
 ```sh
 CARBONPANEL_BUILD_PROFILE=demo CARBONPANEL_DEMO_SOURCE=<full-sha> \
   APP_VERSION=public-demo-local bash scripts/web-demo-build.sh
-python3 scripts/public_demo_artifact.py nightly-receipt \
+python3 scripts/demo/public_demo_artifact.py nightly-receipt \
   --url https://carbonpanel.dev/version-index.json --output nightly.json
-python3 scripts/public_demo_artifact.py package \
+python3 scripts/demo/public_demo_artifact.py package \
   --site web/demo-build --output .public-demo/artifact \
   --source-commit <full-sha> --source-ref refs/heads/main \
   --ci-workflow ci.yml --ci-run-id <run-id> --ci-sha <full-sha> \
   --ci-event push --ci-ref refs/heads/main \
   --ci-status completed --ci-conclusion success \
   --nightly-receipt nightly.json
-python3 scripts/public_demo_artifact.py validate \
+python3 scripts/demo/public_demo_artifact.py validate \
   --artifact .public-demo/artifact --expect-source-commit <full-sha>
-python3 scripts/public_demo_artifact.py archive \
+python3 scripts/demo/public_demo_artifact.py archive \
   --artifact .public-demo/artifact --output .public-demo/public-demo.zip \
   --receipt .public-demo/public-demo-archive.json
-python3 scripts/public_demo_artifact.py validate-archive \
+python3 scripts/demo/public_demo_artifact.py validate-archive \
   --archive .public-demo/public-demo.zip --receipt .public-demo/public-demo-archive.json
 ```
 
 The focused tests are:
 
 ```sh
-python3 -m unittest scripts.test_public_demo_artifact -v
+python3 -m unittest scripts.demo.test_public_demo_artifact -v
 node --test scripts/web-build-selector.test.mjs
 ```
 

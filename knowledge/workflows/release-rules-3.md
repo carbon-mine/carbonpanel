@@ -4,7 +4,7 @@ title: "Release — Rules (part 3)"
 description: "the existing edge image is not a fresh nightly."
 status: stable
 owners: [oss-runtime]
-code_refs: [scripts/dockerhub_tag_cleanup.py, scripts/test_dockerhub_tag_cleanup.py]
+code_refs: [scripts/releases/dockerhub_tag_cleanup.py, scripts/releases/test_dockerhub_tag_cleanup.py]
 sources:
   - title: Container channels
     resource: ../../docs/releases/README.md

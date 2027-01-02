@@ -7,10 +7,12 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from scripts import docs_backports, version_contract as vc
-from scripts.build_website import export_snapshot, render_versions_page
-from scripts.check_website import check_channels, check_marker, check_versions
+from scripts import version_bump, version_contract as vc
+from scripts.website import docs_backports
+from scripts.website.build_website import export_snapshot, render_versions_page
+from scripts.website.check_website import check_channels, check_marker, check_versions
 
 ROOT = Path(__file__).resolve().parent.parent
 STABLE_SHA = "f88748be6a216b187e675bbb1f110df07e544148"
@@ -107,6 +109,14 @@ class SnapshotLayoutTests(unittest.TestCase):
 class VersionContractTests(unittest.TestCase):
     def setUp(self):
         self.contract, self.catalog = vc.load(ROOT)
+
+    def test_version_probe_checks_the_builder_implementation_not_the_cli(self):
+        index = vc.version_index(self.contract, self.catalog, ROOT)
+        self.assertEqual(version_bump.verify_surfaces(ROOT, self.contract, index), [])
+        with patch.object(version_bump, "BUILDER", ROOT / "scripts/build_website.py"):
+            errors = version_bump.verify_surfaces(ROOT, self.contract, index)
+        self.assertIn("builder must generate the identity page and snapshot each exact peeled commit", errors)
+        self.assertIn("builder must stamp website OpenAPI copies with the exact product version", errors)
 
     def test_exact_stable_render_input_sets_version_source_download_and_schema(self):
         env = {"CARBONPANEL_STABLE_TAG": "carbonpanel-v2.0.1",

@@ -102,7 +102,7 @@ Validate changes to the website or this docs site with the commands below. The
 lists the tools they need.
 
 ```bash
-python3 -m unittest scripts.test_website scripts.test_version_contract scripts.test_maintained_guides scripts.test_landing_page scripts.test_design_system_page
+python3 -m unittest scripts.website.test_website scripts.test_version_contract scripts.website.test_maintained_guides scripts.website.test_landing_page scripts.website.test_design_system_page
 python3 scripts/version_bump.py prepare --check
 python3 scripts/build_website.py
 python3 scripts/check_website.py

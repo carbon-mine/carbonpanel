@@ -33,8 +33,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-try:  # ``python3 -m unittest scripts...`` and normal imports.
-    from scripts.public_demo_artifact import (
+if __package__:
+    from scripts.demo.public_demo_artifact import (
         ArtifactError,
         DIGEST,
         PROFILE,
@@ -45,8 +45,8 @@ try:  # ``python3 -m unittest scripts...`` and normal imports.
         utc_now,
         write_json,
     )
-except ImportError:  # pragma: no cover - direct ``python3 scripts/...`` execution.
-    from public_demo_artifact import (  # type: ignore[no-redef]
+else:  # Direct ``python3 scripts/...`` execution.
+    from demo.public_demo_artifact import (  # type: ignore[no-redef]
         ArtifactError,
         DIGEST,
         PROFILE,

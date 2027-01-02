@@ -27,13 +27,13 @@ dispatch. They have only `contents: read`, no deployment credentials and no
 publication step. Each checks out the PR head SHA (the same value exported as
 `STAGED_SHA`), builds the `carbon-panel` and `carbon-storage` binaries and a
 controller image with the commit revision label, then calls
-`scripts/qualify-server-archive-hosted.sh`.
+`scripts/releases/qualify-server-archive-hosted.sh`.
 
 The `rehearsal` job builds an empty frontend embed and runs the RPC round trip.
 The `ui` job sets `ARCHIVE_UI=1`, builds the exact production frontend with
 `APP_VERSION="$CANDIDATE_VERSION"`, and runs the same wrapper and Python
 harness. The Python harness then executes three browser phases through
-`scripts/qualify-archive-ui-hosted.mjs`:
+`scripts/releases/qualify-archive-ui-hosted.mjs`:
 
 1. `refusal` — open the real detail-route export modal while the source is
    running and prove the warning and both controls are disabled without calling
@@ -75,7 +75,7 @@ the fixture provenance.
 
 The controller starts as a container with an exact same-path workspace mount, a
 loopback listener and a dedicated managed network. Before any controller write,
-`scripts/server_archive_rehearsal_ci.py` requires a GitHub-hosted caller, a fresh
+`scripts/releases/server_archive_rehearsal_ci.py` requires a GitHub-hosted caller, a fresh
 `RUNNER_TEMP` subdirectory, a clean exact checkout and an exclusively created
 fixture record that identifies the exact checkout, controller and destination
 engine. The harness verifies both containers through the local Docker socket,

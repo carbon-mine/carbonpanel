@@ -45,7 +45,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            python3 scripts/ci_scope.py
+            python3 scripts/ci/ci_scope.py
           else
             echo "presentation_only=false" >> "$GITHUB_OUTPUT"
           fi
@@ -62,12 +62,13 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.test_release scripts.test_docs_publication_gate scripts.test_go_mod_download scripts.test_runtime_artifacts scripts.test_historical_version_proposal scripts.test_acceptance_matrix scripts.test_ci_scope scripts.test_ci_runner_fallback scripts.test_race_ci scripts.test_check_rulesets
-      - run: python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt
+      - run: python3 -m unittest scripts.releases.test_release scripts.releases.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.releases.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
+      - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
-      - run: python3 -m unittest scripts.test_dockerhub_description scripts.test_version_bump_channels scripts.test_dockerhub_publication_guard scripts.test_dockerhub_tag_cleanup scripts.test_registry_mirror scripts.test_docker_readable_aliases
+      - run: python3 -m unittest scripts.releases.test_dockerhub_description scripts.test_version_bump_channels scripts.releases.test_dockerhub_publication_guard scripts.releases.test_dockerhub_tag_cleanup scripts.releases.test_registry_mirror scripts.releases.test_docker_readable_aliases
+      - run: python3 -m unittest scripts.test_node_vm_boot_qual scripts.test_node_vm_gpt
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
-      - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image
+      - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
 
   proxmox-installer:
     name: Proxmox installer fixtures
@@ -132,10 +133,10 @@ jobs:
       # Reused verbatim from the publication lane. No continue-on-error: the
       # gate (and its fail-closed negative fixture) must fail this job.
       - name: STRICT MCP full-coverage gate (fail-closed)
-        run: bash scripts/mcp-full-coverage-gate.sh
+        run: bash scripts/mcp/mcp-full-coverage-gate.sh
 
       - name: Assert generated MCP artifacts are byte-reproducible
-        run: bash scripts/mcp-generated-artifacts-check.sh
+        run: bash scripts/mcp/mcp-generated-artifacts-check.sh
 
       - name: Build the real MCP stdio binary
         run: go build -o "$RUNNER_TEMP/carbonpanel-mcp" ./cmd/carbonpanel-mcp
@@ -143,8 +144,11 @@ jobs:
       # Reuses the existing harness: PUBLIC tools/list + a read-only
       # tools/call against the compiled cmd/carbonpanel-mcp over real stdio,
       # with a disposable owned Connect mock (no live panel or real credential).
+      - name: Check the supported MCP smoke launcher
+        shell: bash
+        run: python3 scripts/test_mcp_real_binary.py --help | grep -F -- --binary
       - name: stdio conformance against cmd/carbonpanel-mcp
-        run: python3 scripts/test_mcp_real_binary.py --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json
+        run: python3 -m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json
 
   test-windows-compile:
     needs: scope
@@ -292,8 +296,8 @@ jobs:
           status=0
           golangci-lint run --output.json.path=validation/lint/findings.json --output.text.path=validation/lint/findings.txt ./... || status=$?
           printf '%s\n' "$status" > validation/lint/exit-code.txt
-          python3 -m unittest scripts.test_check_lint_report
-          python3 scripts/check_lint_report.py validation/lint/findings.json "$status"
+          python3 -m unittest scripts.ci.test_check_lint_report
+          python3 scripts/ci/check_lint_report.py validation/lint/findings.json "$status"
 
       - name: Upload full lint report
         if: always()
@@ -370,12 +374,12 @@ jobs:
 
       - name: Fetch dependencies with bounded transport retries
         timeout-minutes: 10
-        run: python3 scripts/go_mod_download.py
+        run: python3 scripts/ci/go_mod_download.py
 
       - name: Run race detector
         env:
           RACE_LANE: ${{ matrix.lane }}
-        run: python3 scripts/race_ci.py "$RACE_LANE"
+        run: python3 scripts/ci/race_ci.py "$RACE_LANE"
 
   lint-proto:
     name: Proto Lint
@@ -710,7 +714,7 @@ jobs:
 
       - name: Check landing page and brand assets
         run: |
-          python3 -m unittest scripts.test_landing_page scripts.test_design_system_page
+          python3 -m unittest scripts.website.test_landing_page scripts.website.test_design_system_page
           python3 scripts/check_brand_assets.py
 
   knowledge:
@@ -737,7 +741,7 @@ jobs:
       # servers. This proves the protocol surface only; Zed-editor end-to-end
       # use remains an interactive, human-owned verification step.
       - name: MCP stdio capability smoke
-        run: node scripts/mcp-smoke.mjs
+        run: node scripts/mcp/mcp-smoke.mjs
 
   # Require this single, unfiltered check on main. Recheck the combined source
   # tree on the queue while keeping platform, race and browser depth on the PR.

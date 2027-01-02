@@ -200,14 +200,19 @@ test('node VM arm64 acceptance runs at exact same-repo PR heads without secrets'
   assert.match(source, /permissions:\n  contents: read/);
   assert.match(source, /disk_size:\n/);
   assert.match(source, /--disk-size "\$DISK_SIZE"/);
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--restrict-user-network/
-  );
-  assert.match(
-    readFileSync(join(root, 'scripts', 'node_vm_arm64_acceptance.py'), 'utf8'),
-    /--disk-size/
-  );
+  assert.match(source, /python3 -m scripts\.node\.node_vm_arm64_acceptance /);
+  for (const path of [
+    'scripts/node_vm_arm64_acceptance.py',
+    'scripts/node/__init__.py',
+    'scripts/node/node_vm_arm64_acceptance.py',
+    'scripts/node/test_node_vm_arm64_acceptance.py',
+  ]) {
+    assert.ok(source.includes(`      - '${path}'`), `Missing arm64 path: ${path}`);
+  }
+  assert.match(read('ci.yml'), /^ +- run: python3 -m unittest .*\bscripts\.node\.test_node_vm_arm64_acceptance\b/m);
+  const driver = readFileSync(join(root, 'scripts', 'node', 'node_vm_arm64_acceptance.py'), 'utf8');
+  assert.match(driver, /--restrict-user-network/);
+  assert.match(driver, /--disk-size/);
   assert.equal((source.match(/secrets\./g) ?? []).length, 0);
 });
 
@@ -232,7 +237,7 @@ test('server archive UI rehearsal keeps the RPC job and adds a read-only disposa
     source,
     /name: server-archive-rehearsal-\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/
   );
-  assert.match(source, /bash scripts\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-rehearsal"/);
+  assert.match(source, /bash scripts\/releases\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-rehearsal"/);
 
   const uiStart = source.indexOf('\n  ui:\n');
   assert.ok(uiStart >= 0, 'the production UI job is missing');
@@ -245,10 +250,10 @@ test('server archive UI rehearsal keeps the RPC job and adds a read-only disposa
   assert.match(ui, /persist-credentials: false/);
   // The production frontend mode is explicit and uses the shared hosted wrapper.
   assert.match(ui, /ARCHIVE_UI: '1'/);
-  assert.match(ui, /bash scripts\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-ui"/);
+  assert.match(ui, /bash scripts\/releases\/qualify-server-archive-hosted\.sh "\$RUNNER_TEMP\/server-archive-ui"/);
   // The browser driver is validated offline before any disposable service starts.
-  assert.match(ui, /node --test scripts\/qualify-archive-ui-hosted\.test\.mjs/);
-  assert.match(ui, /node --check scripts\/qualify-archive-ui-hosted\.mjs/);
+  assert.match(ui, /node --test scripts\/releases\/qualify-archive-ui-hosted\.test\.mjs/);
+  assert.match(ui, /node --check scripts\/releases\/qualify-archive-ui-hosted\.mjs/);
   // Evidence survives a failed run but no write scope or credential is added.
   assert.match(
     ui,
@@ -469,6 +474,8 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
   const source = read('build-inputs.yml');
   const inspector = jobSection(source, 'module-scope');
   assert.match(inspector, /^    if: github\.event_name == 'pull_request'$/m);
+  assert.match(inspector, /^      - run: python3 -m unittest scripts\.ci\.test_module_build_scope$/m);
+  assert.match(inspector, /^        run: python3 -m scripts\.ci\.module_build_scope$/m);
   assert.match(inspector, /^      skip_launcher: \$\{\{ steps\.scope\.outputs\.skip_launcher \}\}$/m);
 
   const launcher = jobSection(source, 'launcher');
@@ -518,7 +525,7 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(scope, /fetch-depth: 2/);
   assert.match(scope, /persist-credentials: false/);
-  assert.match(scope, /python3 scripts\/ci_scope\.py/);
+  assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
 
   assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
 });
@@ -691,7 +698,7 @@ test('PR race lanes share one aggregate dependency and main keeps the full lane'
   const gate = jobSection(source, 'merge-queue-gate');
   assert.match(race, /fail-fast: false/);
   assert.match(race, /fromJSON\(github\.event_name == 'pull_request' && '\["packages","services-1","services-2"\]' \|\| '\["full"\]'\)/);
-  assert.match(race, /run: python3 scripts\/race_ci\.py "\$RACE_LANE"/);
+  assert.match(race, /run: python3 scripts\/ci\/race_ci\.py "\$RACE_LANE"/);
   assert.match(gate, /^      - test-race$/m);
 });
 
@@ -700,7 +707,7 @@ test('pull requests run the tests of the ruleset check', () => {
   // request, so this job is what stops a change that breaks the check.
   const tools = jobSection(read('ci.yml'), 'release-tools');
   assert.doesNotMatch(tools, /^    if:/m);
-  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.test_check_rulesets(?: \S+)*$/m);
+  assert.match(tools, /^      - run: python3 -m unittest (?:\S+ )*scripts\.ci\.test_check_rulesets(?: \S+)*$/m);
 });
 
 test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
@@ -725,7 +732,7 @@ test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', ()
       assert.match(source, /permissions:\n\s+contents: read\n\s+actions: write/);
       assert.match(source, /github\.event\.workflow_run\.conclusion == 'failure' && github\.event\.workflow_run\.run_attempt == 1/);
       assert.match(source, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/);
-      assert.match(source, /run: python3 scripts\/ci_runner_fallback\.py/);
+      assert.match(source, /run: python3 scripts\/ci\/ci_runner_fallback\.py/);
       continue;
     }
     const allowed = expected.get(name);

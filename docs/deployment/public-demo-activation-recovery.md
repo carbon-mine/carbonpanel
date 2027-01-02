@@ -8,8 +8,10 @@ Use the original approved rollout on the repository's maintained workflow. Verif
 
 Run recovery with the Worker rollout serialized, using its scoped credential and the trusted checkout. Supply the marker from the verified run. If an acknowledged promotion record survived, supply its path with `--acknowledged-record`.
 
+Run from the repository root. The original `python3 -m scripts.public_demo_worker_rollout` entry point remains supported for existing recovery procedures.
+
 ```sh
-python3 -m scripts.public_demo_worker_rollout --phase recover \
+python3 -m scripts.demo.public_demo_worker_rollout --phase recover \
   --source-commit "$CANDIDATE_SHA" --retained-source "$PREVIOUS_SHA" \
   --intent "$INTENT_ARTIFACT/activation-intent.json" --expected-marker "$MARKER" \
   --retained "$PREVIOUS_CHECKPOINT" --scratch "$RECOVERY_RECORDS" \

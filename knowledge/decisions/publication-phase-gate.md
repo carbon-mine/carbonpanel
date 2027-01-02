@@ -7,7 +7,8 @@ owners: [oss-runtime]
 code_refs:
   - .github/workflows/release.yml
   - scripts/release.py
-  - scripts/test_release.py
+  - scripts/releases/release.py
+  - scripts/releases/test_release.py
 sources:
   - title: Channel promotion decision
     resource: ../../docs/adr/0052-channel-promotion-gates.md

@@ -91,7 +91,7 @@ Summarised from [`VM-BOOT-QUALIFICATION.md`](VM-BOOT-QUALIFICATION.md) sections
   production controller listener.
 - The helper now selects `-cpu max` (TCG) or `-cpu host` (KVM) for aarch64,
   because QEMU's `virt` default is a 32-bit ARM CPU. A checked hosted path
-  (`scripts/node_vm_arm64_acceptance.py` and
+  (`scripts/node/node_vm_arm64_acceptance.py` and
   `.github/workflows/node-vm-arm64-acceptance.yml`) runs two distinct
   instance-ids on an ephemeral `ubuntu-24.04-arm` runner, checks out
   `github.sha`, and uploads only an allowlisted receipt. It was prepared but not

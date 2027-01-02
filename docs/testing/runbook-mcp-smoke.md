@@ -21,11 +21,12 @@ this runbook.
 | GHCR image | `ghcr.io/carbon-mine/carbonpanel-mcp` |
 | Platforms | `linux/amd64` and `linux/arm64` |
 
-Check locally before any remote step:
+Check locally from the repository root before any remote step. The
+[MCP command index](../../scripts/mcp/README.md) lists supported legacy paths.
 
 ```bash
-python3 scripts/validate_mcp_server_json.py --file docker/mcp.server.json
-python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_onboarding_fixture scripts.test_mcp_stdio_smoke scripts.test_mcp_ghcr_preflight
+python3 -m scripts.mcp.validate_mcp_server_json --file docker/mcp.server.json
+python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_onboarding_fixture scripts.mcp.test_mcp_stdio_smoke scripts.mcp.test_mcp_ghcr_preflight
 ```
 
 The validator checks the exact GHCR image and requires the OCI identifier's tag
@@ -84,7 +85,7 @@ the uncreated Carbon Mine package.
 | Anonymous GHCR pull-token manifest GET | `403`, empty body | ambiguous — refuse |
 | Authenticated `GET /orgs/carbon-mine/packages/container/carbonpanel-mcp/versions` | `404 {"message":"Package not found.","status":"404"}` | **definitive absence** |
 
-`scripts/mcp_ghcr_preflight.py` therefore first calls the authenticated GitHub
+`scripts/mcp/mcp_ghcr_preflight.py` therefore first calls the authenticated GitHub
 Packages API. A definitive `404 Package not found.` for the canonical
 organization package is the only accepted proof of first-tag absence.
 A `200` means the package exists and the strict
@@ -159,7 +160,7 @@ docker build -f docker/Dockerfile.mcp-mock -t "mcp-smoke-fixture:${GITHUB_RUN_ID
 docker run -d --name "$fixture" --network "$network" \
   --network-alias panel-fixture "mcp-smoke-fixture:${GITHUB_RUN_ID}"
 # wait for GET /ready on 127.0.0.1:8080 inside the fixture container, then:
-python3 scripts/mcp_stdio_smoke.py --expect-tool list_servers \
+python3 -m scripts.mcp.mcp_stdio_smoke --expect-tool list_servers \
   --expect-version '<PINNED_MCP_VERSION>' \
   --call-tool list_servers --url http://panel-fixture:8080 \
   --evidence mcp-stdio-smoke.json -- \
@@ -177,12 +178,12 @@ packaged container actually reached the scoped read-only fixture by service
 DNS. Retain the smoke JSON (tool list, `tool_call` with `isError: false`, exit
 code, stderr bytes), the fixture log and a JSON record of the network/container
 names and image digest. A host-installed binary can use
-`python3 scripts/test_mcp_real_binary.py --binary <PATH>` for a separate
+`python3 -m scripts.mcp.test_mcp_real_binary --binary <PATH>` for a separate
 host-side check; it does not substitute for the packaged-container path.
 Neither fixture contacts a live or shared panel.
 
 For a **local build-only** seam (no GHCR push, pull or registry write),
-`scripts/mcp_build_only_packaged_smoke.py` builds `docker/Dockerfile.mcp` and
+`scripts/mcp/mcp_build_only_packaged_smoke.py` builds `docker/Dockerfile.mcp` and
 `docker/Dockerfile.mcp-mock` from the current checkout, starts the owned fixture
 on an isolated Docker network, and runs the same packaged `stdio` smoke against
 the locally built MCP image. It requires a local Docker daemon and does not
@@ -257,7 +258,7 @@ authorized registry dispatch, verify the listing with a read-only GET:
 curl --fail --silent --show-error \
   --output mcp-registry-verification.json \
   "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.carbon-mine%2Fcarbon-panel/versions/<PINNED_MCP_VERSION>"
-python3 scripts/validate_mcp_server_json.py --file <SUBMITTED_SERVER_JSON> \
+python3 -m scripts.mcp.validate_mcp_server_json --file <SUBMITTED_SERVER_JSON> \
   --listing mcp-registry-verification.json
 ```
 
@@ -317,7 +318,7 @@ call returning `isError: false`. Evidence:
 No image was built or pushed, no live panel was contacted and no real credential
 was used. The **packaged container entrypoint on the isolated fixture network**
 (section 3) is unexecuted in this authoring environment: no Docker daemon is
-available here. `scripts/mcp_build_only_packaged_smoke.py` provides the local
+available here. `scripts/mcp/mcp_build_only_packaged_smoke.py` provides the local
 build-only seam for environments with Docker, but it does not substitute for
 verification of a public immutable digest or for the authorized dispatch path.
 Packaged-container smoke must pass before any registry listing or advertisement.

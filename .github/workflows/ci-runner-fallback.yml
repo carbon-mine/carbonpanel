@@ -45,4 +45,4 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        run: python3 scripts/ci_runner_fallback.py
+        run: python3 scripts/ci/ci_runner_fallback.py

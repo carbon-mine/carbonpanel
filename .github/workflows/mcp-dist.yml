@@ -120,11 +120,11 @@ jobs:
             exit 1
           fi
       - name: Assert MCP generated artifacts are reproducible
-        run: bash scripts/mcp-generated-artifacts-check.sh
+        run: bash scripts/mcp/mcp-generated-artifacts-check.sh
       - name: STRICT full-coverage publication gate (must stay green to publish)
         id: fullcoverage
         continue-on-error: true
-        run: bash scripts/mcp-full-coverage-gate.sh
+        run: bash scripts/mcp/mcp-full-coverage-gate.sh
       - name: Block publication while the full-coverage gate is RED
         env:
           FULL_COVERAGE: ${{ steps.fullcoverage.outcome }}
@@ -136,8 +136,8 @@ jobs:
           fi
       - name: Validate manifest structure, static ownership and version pinning
         run: |
-          python3 scripts/validate_mcp_server_json.py --file docker/mcp.server.json
-          python3 -m unittest scripts.test_validate_mcp_server_json scripts.test_mcp_onboarding_fixture scripts.test_mcp_stdio_smoke scripts.test_mcp_ghcr_preflight scripts.test_mcp_ghcr_receipt scripts.test_mcp_build_only_packaged_smoke
+          python3 -m scripts.mcp.validate_mcp_server_json --file docker/mcp.server.json
+          python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_onboarding_fixture scripts.mcp.test_mcp_stdio_smoke scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt scripts.mcp.test_mcp_build_only_packaged_smoke
       - name: Assert pinned version is not a moving alias
         env:
           MCP_VERSION: ${{ inputs.version }}
@@ -225,7 +225,7 @@ jobs:
           EXPECTED_DIGEST: ${{ inputs.expected_digest }}
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 scripts/mcp_ghcr_preflight.py --image "$GHCR_IMAGE"
+          python3 -m scripts.mcp.mcp_ghcr_preflight --image "$GHCR_IMAGE"
           --version "$MCP_VERSION" --expected-digest "$EXPECTED_DIGEST"
       - name: Verify the original publication receipt for historical reuse
         if: ${{ inputs.publication_run_id != '' || inputs.publication_artifact_id != '' }}
@@ -244,7 +244,7 @@ jobs:
             echo "::error::historical publication receipts require verified immutable digest reuse"
             exit 1
           fi
-          python3 -m scripts.mcp_ghcr_receipt --head "$CURRENT_SOURCE" \
+          python3 -m scripts.mcp.mcp_ghcr_receipt --head "$CURRENT_SOURCE" \
             --version "$MCP_VERSION" --digest "$IMAGE_DIGEST" --run-id "$ORIGINAL_RUN" \
             --artifact-id "$ORIGINAL_ARTIFACT"
       - name: Sign in to GHCR only for a new push
@@ -286,7 +286,7 @@ jobs:
           PINNED_COMMIT: ${{ steps.receipt.outputs.image_source || steps.pinned.outputs.sha }}
           MCP_VERSION: ${{ inputs.version }}
         run: >-
-          python3 scripts/mcp_ghcr_identity.py --image "$GHCR_IMAGE"
+          python3 -m scripts.mcp.mcp_ghcr_identity --image "$GHCR_IMAGE"
           --digest "$IMAGE_DIGEST" --revision "$PINNED_COMMIT"
           --version "$MCP_VERSION" --expected-name "$MCP_SERVER_NAME"
 
@@ -342,7 +342,7 @@ jobs:
             sleep 1
           done
           test "$ready" = '1' || { echo "::error::fixture never became ready" >&2; exit 1; }
-          python3 scripts/mcp_stdio_smoke.py --expect-tool list_servers \
+          python3 -m scripts.mcp.mcp_stdio_smoke --expect-tool list_servers \
             --expect-version "$MCP_VERSION" \
             --call-tool list_servers --url http://panel-fixture:8080 \
             --evidence mcp-stdio-smoke.json -- \
@@ -442,7 +442,7 @@ jobs:
             '.version = $v |
              .packages[0].identifier = $image + ":" + $v + "@" + $d' \
             docker/mcp.server.json > .mcp-publish/server.json
-          python3 scripts/validate_mcp_server_json.py --file .mcp-publish/server.json --require-real-digest
+          python3 -m scripts.mcp.validate_mcp_server_json --file .mcp-publish/server.json --require-real-digest
           cp .mcp-publish/server.json mcp-registry-submitted.json
           cp mcp-publisher .mcp-publish/mcp-publisher
           (cd .mcp-publish && ./mcp-publisher validate)
@@ -459,7 +459,7 @@ jobs:
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --max-time 30 \
             --output mcp-registry-verification.json \
             "https://registry.modelcontextprotocol.io/v0.1/servers/$name/versions/$version"
-          python3 scripts/validate_mcp_server_json.py --file .mcp-publish/server.json \
+          python3 -m scripts.mcp.validate_mcp_server_json --file .mcp-publish/server.json \
             --listing mcp-registry-verification.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.registry-read.outcome != 'skipped'

@@ -16,7 +16,7 @@ from uuid import UUID
 import zipfile
 
 from scripts import cloudflare_workers_promotion as promotion
-from scripts import public_demo_artifact as artifact
+from scripts.demo import public_demo_artifact as artifact
 
 
 def upload_qualified_version(qualification, source_commit, archive_path, receipt_path,

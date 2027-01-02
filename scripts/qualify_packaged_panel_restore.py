@@ -22,7 +22,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
-from scripts.upgrade_rehearsal_ci import binary_version, sha256_file, stable_archive_name
+from scripts.releases.upgrade_rehearsal_ci import binary_version, sha256_file, stable_archive_name
 
 
 DOCKER_HOST = "unix:///var/run/docker.sock"

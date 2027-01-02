@@ -8,7 +8,7 @@ code_refs:
   - .github/workflows/cd.yml
   - .github/workflows/landing.yml
   - .github/workflows/release.yml
-  - scripts/release.py
+  - scripts/releases/release.py
   - docs/adr/0052-channel-promotion-gates.md
 sources:
   - title: Channel promotion decision

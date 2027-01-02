@@ -9,14 +9,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-try:
+if __package__:
     from scripts import cloudflare_workers_promotion as promotion
     from scripts import cloudflare_workers_legacy_bootstrap as bootstrap
-    from scripts.public_demo_artifact import canonical_json, sha256_bytes
-except ImportError:  # pragma: no cover - direct ``python3 scripts/...`` execution.
+    from scripts.demo.public_demo_artifact import canonical_json, sha256_bytes
+else:  # Direct ``python3 scripts/...`` execution.
     import cloudflare_workers_promotion as promotion  # type: ignore[no-redef]
     import cloudflare_workers_legacy_bootstrap as bootstrap  # type: ignore[no-redef]
-    from public_demo_artifact import canonical_json, sha256_bytes  # type: ignore[no-redef]
+    from demo.public_demo_artifact import canonical_json, sha256_bytes  # type: ignore[no-redef]
 
 SCRIPT = "carbonpanel-demo"
 LEGACY_VERSION = "bdbe23bc-a374-421f-b613-9b9acbffe4b7"

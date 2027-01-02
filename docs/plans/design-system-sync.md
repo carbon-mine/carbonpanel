@@ -31,7 +31,7 @@ is missing for each incoming idiom, lists the drift between the system and the t
 and sequences the work so implementation agents land code and design-system sync together without
 churn.
 
-The contract that forces "together": `scripts/test_design_system_page.py` (run in CI via
+The contract that forces "together": `scripts/website/test_design_system_page.py` (run in CI via
 `.github/workflows/ci.yml` and `docs.yml`) fails when any export in
 `web/carbon-panel/src/lib/components/carbon/index.ts` lacks a documented section with a props
 table on `docs/design-system/index.html`. A new component or token cannot land in one commit and
@@ -129,7 +129,7 @@ change/propagation workflow); `motion-and-elevation.md` is the motion/elevation 
 
 ### 2.4 Contract tests
 
-- `scripts/test_design_system_page.py` — every export must have an `id="c-{kebab}"` section that
+- `scripts/website/test_design_system_page.py` — every export must have an `id="c-{kebab}"` section that
   names the component and contains a `props-table`; also type faces, button kinds, tokens link,
   theme toggle, HTML lang, social metadata. **Runs in CI (ci.yml, docs.yml).**
 - `design-system/tokens.test.ts` — WCAG contrast for text roles on `--background`/`--card`, 3:1 for
@@ -162,7 +162,7 @@ token-clean, a11y-tested review panel with apply-window semantics and CarbonButt
 
 At this head, `web/carbon-panel/src/lib/components/carbon/index.ts` exports 21 components, including
 `CarbonSpinner` and `CarbonFloatingActionBar`. `docs/design-system/index.html` documents
-`c-spinner` and `c-floating-action-bar`, and `python scripts/test_design_system_page.py` passes.
+`c-spinner` and `c-floating-action-bar`, and `python scripts/website/test_design_system_page.py` passes.
 The earlier "nineteen exports / missing `c-spinner`" gap described here is resolved; keep the export
 count and component sections in sync when the inventory changes.
 
@@ -334,7 +334,7 @@ strings (e.g. server-mods "No mods installed" vs mod-browser "No matching mods f
 
 | # | Location | Drift | Fix |
 | --- | --- | --- | --- |
-| 1 | `docs/design-system/index.html` | Resolved at this head: `c-spinner` and `c-floating-action-bar` are documented and `python scripts/test_design_system_page.py` passes | Keep sections/counts in sync with `index.ts` (§3) |
+| 1 | `docs/design-system/index.html` | Resolved at this head: `c-spinner` and `c-floating-action-bar` are documented and `python scripts/website/test_design_system_page.py` passes | Keep sections/counts in sync with `index.ts` (§3) |
 | 2 | `src/lib/components/fragments/ServerLifecycleActions.svelte` | Hardcoded hexes: `bg-[#8a3ffc]`/`hover:bg-[#6929c4]` (purple accent), `hover:bg-[#ba1b23]` (danger hover), `bg-[#198038]`/`hover:bg-[#0e6027]` (success), `hover:bg-[#d2a106]` (warning hover); raw bespoke buttons instead of CarbonButton; `Loader2` spinners | Rebuild on CarbonButton kinds + tokens (add a purple "deepsleep" accent decision to the tag/attention palette or use `--chart-4` token); re-run `bun run build:homepage` |
 | 3 | `src/lib/components/server-mods.svelte` | Bespoke rows + chips; `p-3.5`/`gap-3.5` off-scale; icon-only actions without `aria-label`; hand-rolled empty/loading | Adopt CarbonResultCard + CarbonTag mapping + CarbonEmptyState + token spacing (§4.3–4.5) |
 | 4 | `src/lib/components/mod-browser-dialog.svelte` | bits-UI Dialog/Input/Badge/Tabs/Card/Alert alongside CarbonButton/CarbonTag; dead `rounded-lg`; `Loader2` ×4; hand-rolled empty/error | Migrate shell to CarbonModal, badges to CarbonTag, states to Carbon* (§4.3); keep bits-UI only where Carbon has no equivalent until a dedicated migration item exists |
@@ -440,7 +440,7 @@ note under Elevation.
 
 ### 6.5 Contract test changes
 
-- `scripts/test_design_system_page.py`: keep the existing assertions; optionally add a footer-count
+- `scripts/website/test_design_system_page.py`: keep the existing assertions; optionally add a footer-count
   consistency check (`"N components"` string matches the export count) so the count claims cannot
   rot again.
 - `design-system/tokens.test.ts`: assert every `--carbon-animation-*` shorthand references a
@@ -464,7 +464,7 @@ change → verify surfaces) make splitting them churn-prone. Sequencing keeps la
 
 1. **Phase 0 — design-system page contract (resolved at this head).** `index.ts` exports 21
    components and `docs/design-system/index.html` documents them, including `c-spinner` and
-   `c-floating-action-bar`; `python scripts/test_design_system_page.py` passes. Keep the export
+   `c-floating-action-bar`; `python scripts/website/test_design_system_page.py` passes. Keep the export
    count and component sections in sync when the inventory changes.
 2. **Phase 1 — foundations (resolved 2026-12-08).** `tokens.css` publishes the z-scale and shake
    tokens; `app.css`'s `.carbon-floating-action-bar[data-shake]` rule consumes
@@ -498,7 +498,7 @@ rather than reinvent.
 ## 8. Verification
 
 - `(cd web && bun install --frozen-lockfile && bun run check && bun run test)`
-- `python -m unittest scripts.test_design_system_page` (and `scripts.test_landing_page` after the
+- `python -m unittest scripts.website.test_design_system_page` (and `scripts.website.test_landing_page` after the
   fragment rebuild)
 - [Build and preview the combined site](../deployment/website-publishing.md#build-and-verify) after any
   fragment/token change; check that the homepage renders the updated fragments with the

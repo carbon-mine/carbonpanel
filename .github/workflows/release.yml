@@ -4,7 +4,7 @@ name: Carbon Panel Release
 # v*, mod-* and inherited tags are separate historical domains and never start
 # a panel release. Publication is a separate, explicit operator action:
 # workflow_dispatch with publish=true. The decision is enforced by
-# scripts/release.py publication_allowed() and verify-publication-ref; no
+# scripts/releases/release.py publication_allowed() and verify-publication-ref; no
 # automatic event can write to a registry or a GitHub release. Staging a tag
 # does not assert that its target commit is current main: tags can point at old
 # commits and a workflow reflects that target's history. The trusted publish
@@ -20,9 +20,12 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'scripts/release.py'
-      - 'scripts/test_release.py'
-      - 'scripts/stable_recovery.py'
-      - 'scripts/test_stable_recovery.py'
+      - 'scripts/__init__.py'
+      - 'scripts/releases/__init__.py'
+      - 'scripts/releases/release.py'
+      - 'scripts/releases/test_release.py'
+      - 'scripts/releases/stable_recovery.py'
+      - 'scripts/releases/test_stable_recovery.py'
       - '.github/workflows/stable-recover.yml'
       - 'scripts/openapi_version.py'
       - 'scripts/test_openapi_version.py'
@@ -120,7 +123,14 @@ jobs:
           RELEASE_COMMIT=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
           python3 scripts/release.py verify-publication-ref --commit "$RELEASE_COMMIT" --ref "$RELEASE_REF"
       - name: Check release tooling
-        run: python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery
+        # These tests belong to the requested revision, not the dispatch SHA.
+        run: |
+          packaged=$(python3 -c 'from pathlib import Path; print(any(Path("scripts/releases").glob("*.py")))')
+          if [[ "$packaged" == True ]]; then
+            python3 -m unittest scripts.releases.test_release scripts.test_openapi_version scripts.releases.test_stable_recovery
+          else
+            python3 -m unittest scripts.test_release scripts.test_openapi_version scripts.test_stable_recovery
+          fi
       - name: Check the checked-in release history catalog
         run: python3 scripts/release.py verify-release-history
       - name: Validate source and version
@@ -149,7 +159,7 @@ jobs:
           [[ "$STAGED_RUN" =~ ^[0-9]+$ && "$EXPECTED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGED_RUN" > "$RUNNER_TEMP/run.json"
           gh run download "$STAGED_RUN" --name qualified-stable-stage --dir "$RUNNER_TEMP/stage"
-          PYTHONPATH=.trusted-release python3 -P -m scripts.stable_recovery verify-stage --source-run "$RUNNER_TEMP/run.json" \
+          PYTHONPATH=.trusted-release python3 -P -m scripts.releases.stable_recovery verify-stage --source-run "$RUNNER_TEMP/run.json" \
             --journal "$RUNNER_TEMP/stage/stage.json"
           echo "run=$STAGED_RUN" >> "$GITHUB_OUTPUT"
 
@@ -658,7 +668,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
-          from scripts import release
+          from pathlib import Path
+          if any(Path("scripts/releases").glob("*.py")):
+              from scripts.releases import release
+          else:  # A staged revision can predate the package.
+              from scripts import release
           tag = os.environ["RELEASE_VERSION"]
           record = release.get_release(tag)
           if record.get("tag_name") != tag or not record.get("id"):
@@ -963,7 +977,7 @@ jobs:
           PRIOR_ARTIFACT: ${{ steps.prior.outputs.prior_artifact }}
           RELEASE_ID: ${{ needs.prepare-draft.outputs.release_id }}
         run: |
-          PYTHONPATH=.trusted-release python3 -P -m scripts.stable_recovery journal --prior .website-build/prior-site \
+          PYTHONPATH=.trusted-release python3 -P -m scripts.releases.stable_recovery journal --prior .website-build/prior-site \
             --candidate .website-build/site --journal .website-build/transaction.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

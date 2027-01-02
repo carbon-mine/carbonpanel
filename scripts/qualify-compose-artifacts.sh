@@ -75,7 +75,7 @@ if (( stage_count == 1 )); then
   stage="$work/qualified-stable-stage/stage.json"
   stage_digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' "$stage")
   RELEASE_VERSION="carbonpanel-v$candidate_version" RELEASE_COMMIT="$STAGED_SHA" \
-    EXPECTED_DIGEST="$stage_digest" python3 -m scripts.stable_recovery verify-stage \
+    EXPECTED_DIGEST="$stage_digest" python3 -m scripts.releases.stable_recovery verify-stage \
     --source-run "$work/run.json" --journal "$stage"
   fetch_artifact verified-release-oci
   oci_tar="$work/verified-release-oci/image.oci.tar"

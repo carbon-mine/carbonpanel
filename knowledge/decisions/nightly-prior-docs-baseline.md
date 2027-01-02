@@ -7,6 +7,7 @@ owners: [oss-runtime]
 code_refs:
   - .github/workflows/cd.yml
   - scripts/docs_publication_gate.py
+  - scripts/releases/docs_publication_gate.py
 sources:
   - title: Parent concept
     resource: channel-promotion-recovery.md

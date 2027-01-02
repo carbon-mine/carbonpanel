@@ -13,9 +13,13 @@ on:
       - 'go.sum'
       - 'cmd/carbonpanel-mcp/**'
       - 'internal/mcp/**'
+      - 'scripts/__init__.py'
+      - 'scripts/mcp/__init__.py'
       - 'scripts/mcp_build_only_packaged_smoke.py'
-      - 'scripts/mcp_mock_controller.py'
       - 'scripts/mcp_stdio_smoke.py'
+      - 'scripts/mcp/mcp_build_only_packaged_smoke.py'
+      - 'scripts/mcp/mcp_mock_controller.py'
+      - 'scripts/mcp/mcp_stdio_smoke.py'
   workflow_call:
     inputs:
       version:
@@ -63,7 +67,7 @@ jobs:
       - name: Run packaged stdio against the isolated fixture
         run: |
           set -euo pipefail
-          python3 scripts/mcp_build_only_packaged_smoke.py --skip-build \
+          python3 -m scripts.mcp.mcp_build_only_packaged_smoke --skip-build \
             --version "$MCP_VERSION" \
             --image-tag carbonpanel-mcp:packaged-smoke \
             --mock-tag carbonpanel-mcp-mock:packaged-smoke \

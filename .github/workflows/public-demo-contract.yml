@@ -22,6 +22,10 @@ on:
       - '.github/workflows/public-demo-worker-rollout.yml'
       - '.github/workflows/public-demo-serialized-activation.yml'
       - 'proto/carbonpanel/v1/**'
+      - 'scripts/__init__.py'
+      - 'scripts/demo/__init__.py'
+      - 'scripts/demo/public_demo_*.py'
+      - 'scripts/demo/test_public_demo_*.py'
       - 'scripts/demo-gate/**'
       - 'scripts/manual-review/e2e/bun.lock'
       - 'scripts/manual-review/e2e/package.json'
@@ -48,6 +52,10 @@ on:
       - '.github/workflows/public-demo-worker-rollout.yml'
       - '.github/workflows/public-demo-serialized-activation.yml'
       - 'proto/carbonpanel/v1/**'
+      - 'scripts/__init__.py'
+      - 'scripts/demo/__init__.py'
+      - 'scripts/demo/public_demo_*.py'
+      - 'scripts/demo/test_public_demo_*.py'
       - 'scripts/demo-gate/**'
       - 'scripts/manual-review/e2e/bun.lock'
       - 'scripts/manual-review/e2e/package.json'
@@ -103,11 +111,12 @@ jobs:
       - name: Test the public-demo artifact contract
         run: |
           python3 -m unittest \
-            scripts.test_public_demo_artifact scripts.test_public_demo_preflight scripts.test_public_demo_checkpoint \
+            scripts.demo.test_public_demo_artifact scripts.demo.test_public_demo_preflight scripts.demo.test_public_demo_checkpoint \
+            scripts.test_cloudflare_workers_legacy_bootstrap \
             scripts.test_cloudflare_workers_promotion scripts.test_cloudflare_workers_version_upload \
-            scripts.test_cloudflare_workers_upload_proof scripts.test_public_demo_worker_rollout \
-            scripts.test_public_demo_activation_intent scripts.test_public_demo_requalification \
-            scripts.test_public_demo_pending_checkpoint scripts.test_public_demo_checkpoint_recovery
+            scripts.test_cloudflare_workers_upload_proof scripts.demo.test_public_demo_worker_rollout \
+            scripts.demo.test_public_demo_activation_intent scripts.demo.test_public_demo_requalification \
+            scripts.demo.test_public_demo_pending_checkpoint scripts.demo.test_public_demo_checkpoint_recovery
 
       # The full directory run also includes gate-browser.test.mjs, which drives
       # Chromium. This step keeps only the unit suites; the artifact gate below

@@ -88,14 +88,14 @@ registry or release query**.
 The tracked rollback identity is still `1.0.40` / `f88748be…` /
 `sha256:ead260ef…` in:
 
-- `scripts/release.py` (`LEGACY_STABLE_TAG`, `LEGACY_STABLE_COMMIT`,
+- `scripts/releases/release.py` (`LEGACY_STABLE_TAG`, `LEGACY_STABLE_COMMIT`,
   `LEGACY_STABLE_DIGEST`, `ROLLBACK_MINOR`, `ROLLBACK_VERSION`);
 - `docs/website-source.json` and `docs/version-index.json`
   (`artifacts.compatibility.rollback_version`);
 - `docs/releases/README.md` upgrade notes and container table;
 - `.github/workflows/upgrade-rehearsal.yml`,
   `.github/workflows/qualify-panel-systemd.yml` and `.github/workflows/cd.yml`;
-- `scripts/docker_readable_aliases.py`, `scripts/upgrade_rehearsal_ci.py`;
+- `scripts/releases/docker_readable_aliases.py`, `scripts/releases/upgrade_rehearsal_ci.py`;
 - `packaging/proxmox-controller-ct/manifest.json`.
 
 ### Published assets and metadata

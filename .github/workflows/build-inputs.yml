@@ -45,6 +45,11 @@ on:
       - 'scripts/ci_scope.py'
       - 'scripts/module_build_scope.py'
       - 'scripts/test_module_build_scope.py'
+      - 'scripts/__init__.py'
+      - 'scripts/ci/__init__.py'
+      - 'scripts/ci/ci_scope.py'
+      - 'scripts/ci/module_build_scope.py'
+      - 'scripts/ci/test_module_build_scope.py'
       - 'toolchain-versions.json'
       - 'go.work'
       - 'go.work.sum'
@@ -89,6 +94,11 @@ on:
       - 'scripts/ci_scope.py'
       - 'scripts/module_build_scope.py'
       - 'scripts/test_module_build_scope.py'
+      - 'scripts/__init__.py'
+      - 'scripts/ci/__init__.py'
+      - 'scripts/ci/ci_scope.py'
+      - 'scripts/ci/module_build_scope.py'
+      - 'scripts/ci/test_module_build_scope.py'
       - 'toolchain-versions.json'
       - 'go.work'
       - 'go.work.sum'
@@ -114,12 +124,12 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - run: python3 -m unittest scripts.test_module_build_scope
+      - run: python3 -m unittest scripts.ci.test_module_build_scope
       - id: scope
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 -m scripts.module_build_scope
+        run: python3 -m scripts.ci.module_build_scope
 
   generated-proto:
     name: Generated proto output (${{ matrix.os }})

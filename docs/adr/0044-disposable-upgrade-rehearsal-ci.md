@@ -13,7 +13,7 @@ The v1.0.40 → 2.0.0 migration policy documents additive SQLite schema growth
 (35 → 45 tables at the historical baseline; the archive-import branch adds
 `archive_imports` for 46) and a copy-back/restore rollback. A real-binary rehearsal
 existed only as evidence on the OSS-366 PR head, and the checked-in
-`scripts/rehearse_upgrade.py` is explicitly a synthetic MODEL. Nothing in CI
+`scripts/releases/rehearse_upgrade.py` is explicitly a synthetic MODEL. Nothing in CI
 ran an upgrade rehearsal, so a schema regression could merge without a live
 check. The rehearsal must not become a publication gate or touch the stable
 publisher, live worlds, a host or a registry (OSS-406 implementation rules).
@@ -25,7 +25,7 @@ weekly `schedule` plus a path-gated `pull_request` and a manual
 `workflow_dispatch`. It has only `contents: read` and `actions: read`; it never
 dispatches another workflow, pushes an image, creates a tag or writes a release.
 
-`scripts/upgrade_rehearsal_ci.py` performs TWO cases entirely inside a
+`scripts/releases/upgrade_rehearsal_ci.py` performs TWO cases entirely inside a
 caller-owned disposable workspace (a GitHub `$RUNNER_TEMP` directory):
 
 1. **Legacy baseline** — the explicit `v1.0.40` migration path from the release
@@ -39,7 +39,7 @@ caller-owned disposable workspace (a GitHub `$RUNNER_TEMP` directory):
 2. **Current stable** — the highest published product stable derived from the
    authoritative GitHub release record through the OSS-395 product version
    contract (`published_stable_versions()` / `verified_previous_release_tag()`
-   in `scripts/release.py`), never from a hardcoded literal. Its archive and
+   in `scripts/releases/release.py`), never from a hardcoded literal. Its archive and
    records are verified the same way; its commit comes from the verified
    manifest. When a new stable is published the weekly case follows it. No
    table count is hardcoded here: the real binary defines its own baseline and
@@ -65,7 +65,7 @@ caller-owned disposable workspace (a GitHub `$RUNNER_TEMP` directory):
 
 Every check is aggregated; any failed check exits non-zero. There is no
 `continue-on-error` and no skip path that reports green without running the
-real binaries. `scripts/test_upgrade_rehearsal_ci.py` covers the fail-closed
+real binaries. `scripts/releases/test_upgrade_rehearsal_ci.py` covers the fail-closed
 fixture and mutation-detection helpers offline.
 
 ## Consequences

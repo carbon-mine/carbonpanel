@@ -1,5 +1,8 @@
 # Development commands
 
+See the [script index](../../scripts/README.md) for command owners, supported
+launchers and test registration.
+
 ## Merging to main
 
 Wait for **Merge Queue Gate** and any review or change-specific checks to pass.
@@ -76,7 +79,9 @@ python3 scripts/check_rulesets.py export
 
 The daily **Ruleset drift** workflow fails when the live rulesets and the files
 differ, and prints the difference. Run `python3 scripts/check_rulesets.py check`
-for the same comparison locally. Neither covers bypass actors, which GitHub shows
+for the same comparison locally. This supported command uses the same
+`scripts/ci/check_rulesets.py` implementation as the workflow.
+Neither covers bypass actors, which GitHub shows
 only to accounts that can edit the ruleset: review those in the settings. Classic
 branch protection rules are not covered either.
 

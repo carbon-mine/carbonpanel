@@ -8,11 +8,15 @@ code_refs:
   - .github/workflows/ci.yml
   - .github/workflows/toolchain-policy.yml
   - .github/workflows/registry-mirror.yml
-  - scripts/ci_scope.py
-  - scripts/test_ci_scope.py
-  - scripts/race_ci.py
-  - scripts/test_race_ci.py
+  - .github/workflows/build-inputs.yml
+  - scripts/ci/module_build_scope.py
+  - scripts/ci/test_module_build_scope.py
+  - scripts/ci/ci_scope.py
+  - scripts/ci/test_ci_scope.py
+  - scripts/ci/race_ci.py
+  - scripts/ci/test_race_ci.py
   - scripts/workflow-contract.test.mjs
+  - scripts/ci/python-discovery.test.mjs
 sources:
   - title: GitHub required status check behavior
     resource: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
@@ -22,9 +26,8 @@ sources:
 
 # Decision
 
-- Run the toolchain workflow on generated console client changes in PRs
-  and main pushes. Move both filters with the client tree so its path
-  assertions run even when a move changes no workflow files.
+- Move PR and main toolchain path filters with the generated console client.
+- Register Python suites in workflow commands; path filters alone do not run tests.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Skip PR-only Go race and Windows checks for presentation changes only when
@@ -37,6 +40,9 @@ sources:
   Partition the long services race package on PRs from its compiled test inventory.
   Run the remaining race packages in parallel. Main retains the original unsharded
   race command for exact-commit publication qualification.
+- Keep the module selector's old and current paths and package initializers in
+  both build-input filters and the shared controls. Changes to those inputs
+  require both module images and the launcher.
 - Mirror followers that cannot write use no shared publication queue. A
   read-only `gate` job verifies `workflow_dispatch` on `main` or a successful
   publication-verification step inside the triggering attempt of an allowlisted

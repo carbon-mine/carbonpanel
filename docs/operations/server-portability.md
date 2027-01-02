@@ -200,8 +200,8 @@ a preparation state rather than presenting these as ordinary metadata calls.
 `.github/workflows/server-archive-rehearsal.yml` runs two CI-only jobs at the
 exact candidate head. Both create an isolated controller container and a second
 registered Docker engine on its own bridge with separate storage, and share
-`scripts/qualify-server-archive-hosted.sh` and
-`scripts/server_archive_rehearsal_ci.py`.
+`scripts/releases/qualify-server-archive-hosted.sh` and
+`scripts/releases/server_archive_rehearsal_ci.py`.
 
 - **RPC round trip** builds the controller with an empty frontend embed, creates
   a managed Vanilla source without Docker overrides, requires the specific
@@ -210,7 +210,7 @@ registered Docker engine on its own bridge with separate storage, and share
   and creates both imports stopped, and then confirms Minecraft readiness on
   both.
 - **Production UI** builds the exact SvelteKit frontend into the controller and
-  drives it in Chromium through `scripts/qualify-archive-ui-hosted.mjs`: the
+  drives it in Chromium through `scripts/releases/qualify-archive-ui-hosted.mjs`: the
   real `/servers/[id]` route refuses an export while the source is running,
   prepares and downloads ZIP and tar.gz through the export panel, then uploads
   each downloaded file through the real `/servers/new` create-from-archive

@@ -4,7 +4,7 @@ title: MCP artifact distribution
 description: Build and verify the MCP image independently of Carbon Panel releases.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows/mcp-dist.yml, .github/workflows/mcp-packaged-smoke.yml, docker/Dockerfile.mcp, docker/mcp.server.json, scripts/validate_mcp_server_json.py, scripts/mcp_ghcr_receipt.py]
+code_refs: [.github/workflows/mcp-dist.yml, .github/workflows/mcp-packaged-smoke.yml, docker/Dockerfile.mcp, docker/mcp.server.json, scripts/mcp/validate_mcp_server_json.py, scripts/mcp/mcp_ghcr_receipt.py]
 sources:
   - title: Artifact distribution ADR
     resource: ../../docs/adr/0034-mcp-server-distribution.md

@@ -18,11 +18,11 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 from scripts import version_contract as vc
-from scripts import dockerhub_description as hub_description
+from scripts.releases import dockerhub_description as hub_description, release
 
 ROOT = _ROOT
 BANNER = ROOT / "website/src/components/VersionBanner.astro"
-BUILDER = ROOT / "scripts/build_website.py"
+BUILDER = ROOT / "scripts/website/build_website.py"
 PROTO = ROOT / "proto/carbonpanel/v1/auth.proto"
 CHANGELOG = ROOT / "website/src/content/docs/changelog.md"
 # The README and the derived Docker Hub body share one release-channel section.
@@ -116,7 +116,7 @@ def verify_surfaces(root, contract, index):
                     '        run: cp .website-build/release-schema/openapi.yaml "$CONSOLE_ROOT/build/schemav1.yaml"')
     if "openapi_version.py stamp" not in release_workflow or stage_schema not in release_workflow:
         errors.append("release workflow must stamp and stage the served schema")
-    release_tool = (root / "scripts/release.py").read_text(encoding="utf-8")
+    release_tool = release.release_source(root / "scripts/release.py")
     if "verify_text(" not in release_tool or "frontend / \"schemav1.yaml\"" not in release_tool:
         errors.append("release packaging must verify and embed the stamped served schema")
     changelog = CHANGELOG.read_text(encoding="utf-8")
@@ -137,7 +137,7 @@ def prepare(root, check_index, site):
     index = vc.version_index(contract, catalog, root)
     errors = verify_surfaces(root, contract, index)
     if site:
-        from scripts.check_website import check
+        from scripts.website.check_website import check
         check(Path(site))
     if errors:
         raise ValueError("version surface drift:\n- " + "\n- ".join(sorted(set(errors))))

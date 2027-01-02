@@ -4,7 +4,7 @@ title: Protected public demo Worker rollout
 description: Promote a specific successful Nightly demo package through a protected Worker rollout.
 status: stable
 owners: [oss-runtime]
-code_refs: [.github/workflows/public-demo-checkpoint-recovery.yml, scripts/public_demo_checkpoint_recovery.py, .github/workflows/public-demo-worker-rollout.yml, .github/workflows/public-demo-serialized-activation.yml, scripts/public_demo_requalification.py, scripts/public_demo_worker_rollout.py, scripts/public_demo_activation_intent.py, scripts/public_demo_pending_checkpoint.py, scripts/test_public_demo_worker_rollout.py, scripts/test_public_demo_activation_intent.py]
+code_refs: [.github/workflows/public-demo-checkpoint-recovery.yml, scripts/demo/public_demo_checkpoint_recovery.py, .github/workflows/public-demo-worker-rollout.yml, .github/workflows/public-demo-serialized-activation.yml, scripts/demo/public_demo_requalification.py, scripts/demo/public_demo_worker_rollout.py, scripts/public_demo_worker_rollout.py, scripts/demo/public_demo_activation_intent.py, scripts/demo/public_demo_pending_checkpoint.py, scripts/demo/test_public_demo_worker_rollout.py, scripts/demo/test_public_demo_activation_intent.py]
 sources:
   - title: Interrupted activation recovery
     resource: ../../docs/deployment/public-demo-activation-recovery.md
