@@ -608,8 +608,27 @@ test('fixed CI job IDs retain distinct category and suite names and the required
     'test-landing': 'Documentation / Landing Page',
     knowledge: 'Documentation / Knowledge Base',
     'merge-queue-gate': 'Merge Queue Gate',
+    'ci-report': 'CI / Run Report',
   });
   assert.equal(new Set(fixedNames.map(([, name]) => name)).size, fixedNames.length);
+});
+
+test('CI summaries are optional and downstream of the permissionless gate', () => {
+  const jobs = ciJobs(read('ci.yml'));
+  const report = jobs.get('ci-report');
+  assert.ok(report);
+  assert.match(report, /^    needs: \[scope, merge-queue-gate\]$/m);
+  assert.match(report, /^    if: always\(\) && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)$/m);
+  assert.match(report, /^    continue-on-error: true$/m);
+  assert.match(report, /permissions:\n      contents: read\n    runs-on:/);
+  assert.doesNotMatch(report, /github\.token|GITHUB_TOKEN|actions: read/);
+  assert.match(report, /persist-credentials: false/);
+  assert.match(report, /run: python3 -m scripts\.ci\.ci_report/);
+  assert.doesNotMatch(report, /: write|secrets\.|upload-artifact|download-artifact/);
+  assert.ok(jobs.get('test-race').includes("CI_RACE_SUMMARY: ${{ github.event_name == 'pull_request' && '1' || '0' }}"));
+  for (const [id, job] of jobs) {
+    if (id !== 'ci-report') assert.doesNotMatch(job, /needs\.ci-report|^ +(?:needs:.*|- )ci-report/m);
+  }
 });
 
 test('merge groups run the unfiltered CI gate on the exact combined commit', () => {
@@ -623,7 +642,7 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(gate, /^    if: always\(\) && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)$/m);
   assert.match(gate, /^    permissions: \{\}$/m);
   const dependencies = [...gate.matchAll(/^      - ([\w-]+)$/gm)].map(([, id]) => id);
-  assert.deepEqual(dependencies.sort(), [...byId.keys()].filter((id) => id !== 'merge-queue-gate').sort());
+  assert.deepEqual(dependencies.sort(), [...byId.keys()].filter(id => !['merge-queue-gate', 'ci-report'].includes(id)).sort());
 
   assert.equal(dependencies.length, 17);
   const inventory = gate.match(/expected = \{([\s\S]*?)^ {10}\}/m)?.[1];
@@ -634,7 +653,7 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.doesNotMatch(gate, /uses:|continue-on-error:/);
 
   for (const [id, block] of byId) {
-    if (id === 'merge-queue-gate') continue;
+    if (id === 'merge-queue-gate' || id === 'ci-report') continue;
     const platform = ['test-windows-compile', 'test-windows-files', 'test-race'].includes(id);
     const browser = ['test-frontend-a11y', 'test-frontend-a11y-cross-engine'].includes(id);
     if (!platform && !browser) {
@@ -690,7 +709,7 @@ test('the inline CI gate checks every dependency, decision and event-specific sk
   const source = gate.match(/python3 - <<'PY'\n([\s\S]*?)^ {10}PY$/m)?.[1];
   assert.ok(source, 'gate evaluator is missing');
   const script = source.replace(/^ {10}/gm, '');
-  const ids = [...jobs.keys()].filter(id => id !== 'merge-queue-gate');
+  const ids = [...jobs.keys()].filter(id => !['merge-queue-gate', 'ci-report'].includes(id));
   const platform = ['test-windows-compile', 'test-windows-files', 'test-race'];
   const browsers = ['test-frontend-a11y', 'test-frontend-a11y-cross-engine'];
   const pilot = {

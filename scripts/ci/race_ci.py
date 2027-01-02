@@ -11,7 +11,9 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from decimal import Decimal
+import html
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -35,6 +37,8 @@ PACKAGE_PATTERNS = (
 )
 TEST_FLAGS = ("-race", "-timeout", "35m", "-count=1")
 GNU_TIME = "/usr/bin/time" if sys.platform == "linux" and os.access("/usr/bin/time", os.X_OK) else None
+SUMMARY_SLOW_TEST_LIMIT = 5
+SUMMARY_PR_EVENTS = {"pull_request"}
 
 # OSS-590 median whole-package elapsed milliseconds, not sums of test events.
 # These hints neither select packages nor match descendants by prefix.
@@ -120,6 +124,137 @@ def pending():
     return {"status": "unknown", "seconds": "unknown"}
 
 
+def new_report(lane):
+    return {"lane": lane, "revision": os.environ.get("GITHUB_SHA", "unknown"),
+            "compile_seconds": "unknown", "status": "fail", "packages": {}}
+
+
+def summary_path(lane):
+    if lane == "full" or os.environ.get("CI_RACE_SUMMARY") != "1":
+        return None
+    if os.environ.get("GITHUB_EVENT_NAME") not in SUMMARY_PR_EVENTS:
+        return None
+    destination = os.environ.get("GITHUB_STEP_SUMMARY")
+    return Path(destination) if destination else None
+
+
+def summary_cell(value):
+    text = html.escape(str(value), quote=True)
+    text = text.replace("\\", "\\\\")
+    for marker in "`[]()!":
+        text = text.replace(marker, "\\" + marker)
+    text = text.replace("@", "&#64;")
+    return text.replace("|", "&#124;").replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+
+
+def status_label(status):
+    return "missing/cancelled" if status == "unknown" else status
+
+
+def seconds_value(value):
+    if type(value) not in (int, float, Decimal):
+        return None
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds < 0:
+        return None
+    return seconds
+
+
+def format_seconds(value):
+    seconds = seconds_value(value)
+    return "unknown" if seconds is None else f"{seconds:.3f}s"
+
+
+def status_counts(results):
+    counts = {"pass": 0, "skip": 0, "fail": 0, "unknown": 0}
+    for result in results:
+        status = result.get("status", "unknown")
+        counts[status if status in counts else "unknown"] += 1
+    return counts
+
+
+def counts_text(counts):
+    return ", ".join(f"{counts[status]} {status_label(status)}" for status in ("pass", "skip", "fail", "unknown"))
+
+
+def top_level_tests(report):
+    tests = []
+    for package, result in report.get("packages", {}).items():
+        for name, test in result.get("tests", {}).items():
+            tests.append((package, name, test))
+    return tests
+
+
+def slow_tests(report, limit=SUMMARY_SLOW_TEST_LIMIT):
+    tests = []
+    for package, name, result in top_level_tests(report):
+        seconds = seconds_value(result.get("seconds"))
+        if seconds is not None:
+            tests.append((seconds, package, name, result))
+    return sorted(tests, key=lambda item: (-item[0], item[1], item[2]))[:limit]
+
+
+def race_summary(report):
+    packages = report.get("packages", {})
+    tests = top_level_tests(report)
+    package_counts = status_counts(packages.values())
+    test_counts = status_counts(test for _, _, test in tests)
+    lines = [
+        f"### Go race shard: {summary_cell(report.get('lane', 'unknown'))}",
+        "",
+        "| Metric | Value |",
+        "| --- | --- |",
+        f"| Status | {summary_cell(status_label(report.get('status', 'unknown')))} |",
+        f"| Revision | {summary_cell(report.get('revision', 'unknown'))} |",
+        f"| Elapsed | {summary_cell(format_seconds(report.get('lane_seconds')))} |",
+        f"| Packages | {len(packages)} ({summary_cell(counts_text(package_counts))}) |",
+        f"| Top-level tests | {len(tests)} ({summary_cell(counts_text(test_counts))}) |",
+        "",
+        "#### Packages",
+        "",
+    ]
+    if packages:
+        lines.extend(["| Package | Top-level tests | Elapsed | Status |", "| --- | ---: | ---: | --- |"])
+        for package, result in sorted(packages.items()):
+            lines.append("| " + " | ".join([
+                summary_cell(package),
+                str(len(result.get("tests", {}))),
+                summary_cell(format_seconds(result.get("seconds"))),
+                summary_cell(status_label(result.get("status", "unknown"))),
+            ]) + " |")
+    else:
+        lines.append("No package results were captured; the shard may have failed before test execution or been cancelled.")
+    lines.extend(["", "#### Slowest top-level tests", ""])
+    slow = slow_tests(report)
+    if slow:
+        lines.extend(["| Package | Test | Elapsed | Status |", "| --- | --- | ---: | --- |"])
+        for seconds, package, name, result in slow:
+            lines.append("| " + " | ".join([
+                summary_cell(package),
+                summary_cell(name),
+                summary_cell(format_seconds(seconds)),
+                summary_cell(status_label(result.get("status", "unknown"))),
+            ]) + " |")
+    else:
+        lines.append("No top-level test durations were captured.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_step_summary(path, report):
+    with Path(path).open("a", encoding="utf-8") as output:
+        output.write(race_summary(report))
+
+
+def write_step_summary_best_effort(path, report):
+    if path is None:
+        return
+    try:
+        write_step_summary(path, report)
+    except Exception:
+        pass
+
+
 def record_event(packages, event):
     """Keep only terminal timings; never put Go output or nested tests in the report."""
     action = event.get("Action")
@@ -141,6 +276,28 @@ def observe(command, report, packages, *, cwd=None, selected=()):
         package: {**pending(), "tests": {name: pending() for name in selected}}
         for package in packages
     }
+    if report.get("summary_only"):
+        # Drain even malformed streams. Only the child process determines
+        # success; explicit timing captures below still require exact evidence.
+        with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
+            for line in process.stdout:
+                try:
+                    event = json.loads(line)
+                    if event.get("Action") in ("output", "build-output"):
+                        # Keep diagnostics in the step log, even on cancellation.
+                        print(event.get("Output", ""), end="", flush=True)
+                    record_event(results, event)
+                except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+                    report["incomplete"] = True
+            if process.wait():
+                raise subprocess.CalledProcessError(process.returncode, command)
+        for result in results.values():
+            tests = result["tests"]
+            if (result["status"] not in ("pass", "skip")
+                    or any(t["status"] not in ("pass", "skip") for t in tests.values())
+                    or (selected and tests.keys() != set(selected))):
+                report["incomplete"] = True
+        return
     # JSON mode implies verbose output. Replay diagnostics on failure, like
     # ordinary go test, without retaining raw logs in the timing artifact.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as diagnostics, \
@@ -170,19 +327,29 @@ def observe(command, report, packages, *, cwd=None, selected=()):
 
 
 def run(lane, timings=None, **options):
-    if timings is None:
+    summary = None if timings is not None else summary_path(lane)
+    if timings is None and summary is None:
         return run_lane(lane, None, **options)
-    report = {"lane": lane, "revision": os.environ.get("GITHUB_SHA", "unknown"),
-              "compile_seconds": "unknown", "status": "fail", "packages": {}}
-    # Reserve a fresh destination before running a potentially long suite.
-    with timings.open("x", encoding="utf-8") as output:
+    report = new_report(lane)
+    if summary is not None:
+        report["summary_only"] = True
+    output = None
+    try:
+        # Reserve a fresh destination before running a potentially long suite.
+        if timings is not None:
+            output = timings.open("x", encoding="utf-8")
         started = time.monotonic()
         try:
             run_lane(lane, report, **options)
-            report["status"] = "pass"
+            report["status"] = "incomplete evidence" if report.get("incomplete") else "pass"
         finally:
             report["lane_seconds"] = time.monotonic() - started
-            print(json.dumps(report, indent=2, sort_keys=True), file=output)
+            if output is not None:
+                print(json.dumps(report, indent=2, sort_keys=True), file=output)
+            write_step_summary_best_effort(summary, report)
+    finally:
+        if output is not None:
+            output.close()
 
 
 def run_lane(lane, report, *, delegated=(), target=None, index=None, count=None, parallel=None):
@@ -268,6 +435,9 @@ def run_binary(lane, report, target, index, count=None, package=None):
         if count is None and report is None:
             subprocess.run(command, cwd=directory, check=True)
             return
+        if package is None and details.get("summary_only"):
+            # The ordinary services command never needs an extra go list.
+            package = directory.removeprefix("./")
         if package is None:
             package, = list_packages(directory)
         observe(test_events(package, command), details, [package], cwd=directory, selected=details["selected"])
