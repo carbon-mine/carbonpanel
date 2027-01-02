@@ -122,7 +122,15 @@ class CIScopeTests(unittest.TestCase):
         script = Path(__file__).with_name("ci_scope.py").resolve()
         output = self.root / "output"
         summary = self.root / "summary"
-        for enabled, attempt, expected in ((False, "1", "full"), (True, "1", "browsers"), (True, "2", "full")):
+        # Roll back on the identical verified tree. A fresh PR decision and a
+        # full rerun both restore browsers; reruns also ignore a stale opt-in.
+        for enabled, attempt, expected in (
+            (False, "1", "full"),
+            (True, "1", "browsers"),
+            (False, "1", "full"),
+            (False, "2", "full"),
+            (True, "2", "full"),
+        ):
             with self.subTest(enabled=enabled, attempt=attempt):
                 env = dict(os.environ, **PILOT, GITHUB_SHA=merge, BASE_SHA=base, HEAD_SHA=head,
                            GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(summary))
