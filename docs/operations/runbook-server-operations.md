@@ -44,8 +44,10 @@ force shutdown.
 
 Allow time for a server to save its world. Once a stop is dispatched, the
 panel gives it a separate save window. If Docker loses the reply and the
-outcome is unknown, the operation stays locked for recovery. Inspect the
-recorded node and operation before retrying.
+outcome is unknown, the operation stays locked for recovery. A running server
+may still be saving. Automatic recovery needs confirmation that the recorded
+container exited on the original node. Inspect the node and operation before
+retrying; a replacement container is not evidence that the old one stopped.
 
 If the panel cannot confirm a container on its recorded node, check the shutdown
 logs and inspect that node before restarting the panel. Do not stop a similarly

@@ -168,11 +168,25 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 			defer cancel()
 			scan, expire := context.WithCancel(ctx)
 			defer expire()
-			var dispatched, inspected, reachable atomic.Bool
-			remote := shutdownDocker(t, func(w http.ResponseWriter, r *http.Request) {
+			var dispatched, inspected atomic.Bool
+			// Recovery first loses contact, then sees a save still in progress and
+			// an unrelated exit. Only a confirmed exit of the recorded ID is final.
+			var recovery atomic.Int32
+			remote := shutdownDockerHost(t, func(w http.ResponseWriter, r *http.Request) {
 				switch {
 				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/managed/json"):
-					if !dispatched.Load() {
+					if phase := recovery.Load(); phase != 0 {
+						switch phase {
+						case 1:
+							http.Error(w, "unavailable", http.StatusServiceUnavailable)
+						case 2:
+							_, _ = io.WriteString(w, active)
+						case 3:
+							_, _ = io.WriteString(w, `{"Id":"other","State":{"Status":"exited"}}`)
+						case 4:
+							_, _ = io.WriteString(w, `{"Id":"managed","State":{"Status":"exited"}}`)
+						}
+					} else if !dispatched.Load() {
 						_, _ = io.WriteString(w, active)
 					} else if inspected.Swap(true) {
 						t.Error("repeated final inspection")
@@ -199,20 +213,19 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 					}
 					w.WriteHeader(http.StatusNoContent)
 				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/json"):
-					if !reachable.Load() {
+					if recovery.Load() == 1 {
 						http.Error(w, "unavailable", http.StatusServiceUnavailable)
 						return
 					}
-					_, _ = io.WriteString(w, `[{"Id":"managed","State":"exited"}]`)
+					_, _ = io.WriteString(w, `[{"Id":"managed","State":"running"}]`)
 				default:
 					t.Errorf("unexpected Docker request: %s %s", r.Method, r.URL.Path)
 					panic(http.ErrAbortHandler)
 				}
 			})
-			pool := docker.NewClientPool(boot.store, nil, boot.log)
+			pool := docker.NewClientPool(boot.store, nil, boot.log, docker.ClientConfig{InstallationID: "ours"})
 			defer func() { _ = pool.Close() }()
-			pool.RegisterClient("remote", remote)
-			if err := boot.store.CreateNode(ctx, &storage.Node{ID: "remote", Name: "Remote", Host: remote.GetDockerClient().DaemonHost(), Enabled: true}); err != nil {
+			if err := boot.store.CreateNode(ctx, &storage.Node{ID: "remote", Name: "Remote", Host: remote, Enabled: true}); err != nil {
 				t.Fatal(err)
 			}
 			server := &storage.Server{ID: "world", NodeID: "remote", ContainerID: "managed", Status: storage.StatusStarting}
@@ -240,12 +253,17 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 				t.Fatalf("unconfirmed stop = %+v, %v", view, stopErr)
 			}
 			locator := docker.NewLocator(pool, nil, boot.store)
-			_, review := recoverOperations(ctx, boot, locator)
-			if len(review) != 1 || review[0] != view.ID || !errors.Is(boot.store.AssertNoServerOperation(ctx, server.ID), storage.ErrServerOperationActive) {
-				t.Fatalf("unreachable node did not retain stop for review: %v", review)
+			var observer operation.Observer
+			var review []string
+			for phase := int32(1); phase <= 3; phase++ {
+				recovery.Store(phase)
+				observer, review = recoverOperations(ctx, boot, locator)
+				if len(review) != 1 || review[0] != view.ID || !errors.Is(boot.store.AssertNoServerOperation(ctx, server.ID), storage.ErrServerOperationActive) {
+					t.Fatalf("recovery phase %d did not retain stop for review: %v", phase, review)
+				}
 			}
-			reachable.Store(true)
-			recoverOperations(ctx, boot, locator)
+			recovery.Store(4)
+			operation.RetryReview(ctx, boot.store, observer, boot.log, review, time.Millisecond)
 			recovered, err := boot.store.GetServerOperation(ctx, view.ID)
 			if err != nil || recovered.Phase != storage.ServerOperationRecovered || recovered.ActiveServer != nil {
 				t.Fatalf("after observation = %+v, %v", recovered, err)

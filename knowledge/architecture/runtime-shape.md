@@ -27,7 +27,7 @@ service recovery. Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
 The panel attaches handlers with the prepared credentials before `startRuntime`.
 Losing NodeControl leaves the panel available. Only [orderly shutdown](../../docs/operations/runbook-server-operations.md#stop-the-panel) stops managed workloads.
-Drain handlers and join producers before scanning. Give stops their save window; keep uncertain stops locked.
+Drain handlers and join producers before scanning. Give stops their save window; keep uncertain stops locked until the recorded container exits on its node.
 Scheduler and snapshot rollback borrow one pool. Log followers join before it closes.
 The pool fences acquisition and joins probes and network setup before client and store disposal.
 
