@@ -11,6 +11,7 @@ code_refs:
   - deploy/status/Dockerfile.status
   - deploy/mcp/Dockerfile.mcp
   - deploy/panel/panel-image-smoke.sh
+  - deploy/panel/compose/rehearse_panel_image.py
   - cmd/carbon-panel/healthcheck.go
   - .github/dependabot.yml
   - scripts/panel-image-smoke.sh
@@ -46,6 +47,10 @@ is started with `-config`, the check needs the same value.
 `scripts/panel-image-smoke.sh` starts the panel and release images both ways,
 and the panel image job in CI runs it on amd64. It checks the effective command,
 mounts and privileges using tmpfs for disposable data, not an installed volume.
+On same-repository PRs the panel job also builds the exact PR base and
+recreates the candidate on temporary seeded binds. Check identity, inventory,
+world and backup after interruption, restart and rollback. This isolated
+no-network check does not qualify released bundles or live installations.
 The module and packaged MCP jobs inspect the native image configuration after
 the cross-platform build.
 
