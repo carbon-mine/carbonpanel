@@ -387,8 +387,8 @@ flowchart LR
     Commit["Git Push / PR"] --> CI["GitHub Actions CI (ci.yml)"]
 
     subgraph CI ["Automated CI Suite"]
-        BE["Backend Test Suite\n(Go 1.25, full go test ./... + vet + lint)"]
-        FE["Frontend Quality Gate\n(Bun, check + unit tests + Vite build)"]
+        BE["Backend / Unit & Integration Tests\nBackend / Lint & Vet"]
+        FE["Frontend / Quality & Build\n(Bun, check + unit tests + Vite build)"]
     end
 
     Commit -->|"push to main / tag v*"| CD["Docker Hub CD (cd.yml)"]
@@ -406,9 +406,9 @@ flowchart LR
     end
 ```
 
-- **`ci.yml` — Backend Test Suite**: runs on every push to `main` and every PR into `main` against **Go 1.25.0**. It runs the full backend test suite (`make test`, i.e. `go test ./...`), so CI, the Makefile, and local dev all agree on what "the test suite" means. It also runs `go vet ./...` and `golangci-lint` (scoped to changed lines via `--new-from-rev` against the PR base SHA or the previous push commit, since the codebase has a pre-existing baseline of findings that are out of scope to fix en masse).
-- **`ci.yml` — Proto Lint**: runs `buf lint` against the proto schemas.
-- **`ci.yml` — Frontend Quality Gate**: runs `bun install --frozen-lockfile`, `bun run check` (SvelteKit/TS type diagnostics), `bun run test` (Bun's built-in test runner over `src/**/*.test.ts`), and `bun run build` (production Vite build).
+- **`ci.yml` — Backend / Unit & Integration Tests**: runs the full backend test suite (`go test ./...`) using the Go version from `go.mod`. **Backend / Lint & Vet** runs vet and checks changed lines with `golangci-lint`.
+- **`ci.yml` — Protocol / Lint**: runs `buf lint` against the proto schemas.
+- **`ci.yml` — Frontend / Quality & Build**: installs frozen dependencies with Bun, checks types, runs isolated browser-condition unit tests, lints and builds the production frontend.
 - **`cd.yml` — Docker Hub CD**: builds and pushes a multi-arch (`linux/amd64`, `linux/arm64`) image via Buildx with GHA layer caching. For pushes to `main` it now triggers on `workflow_run` of `ci.yml` (only when the CI run was a push to `main` that **succeeded**), so a broken `:latest` image can no longer be published from a commit that failed CI. Tag pushes (`v*`) and manual `workflow_dispatch` still publish directly.
 - **`release.yml` — Tag-triggered Release**: on `v*` tags, generates proto artifacts, builds the frontend, cross-compiles binaries for linux/darwin/windows (amd64/arm64) using **Go 1.25.0**, builds/pushes a Docker image, cuts a GitHub Release, and posts a Discord notification.
 - **Go version**: a single version — **Go 1.25.0** — is pinned across `go.mod`, `ci.yml`, and `release.yml`, so CI, the module directive, and release binaries all use the same language/stdlib version.

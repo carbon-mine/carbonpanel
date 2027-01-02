@@ -4,19 +4,13 @@ title: Pull request CI scope and publication queues
 description: Use exact merge-tree evidence to scope platform fixtures and reserve the shared deployment queue for eligible writers.
 status: stable
 owners: [oss-runtime]
-code_refs:
-  - .github/workflows/ci.yml
-  - .github/workflows/toolchain-policy.yml
-  - .github/workflows/registry-mirror.yml
-  - .github/workflows/build-inputs.yml
-  - scripts/ci/module_build_scope.py
-  - scripts/ci/test_module_build_scope.py
-  - scripts/ci/ci_scope.py
-  - scripts/ci/test_ci_scope.py
-  - scripts/ci/race_ci.py
-  - scripts/ci/test_race_ci.py
-  - scripts/workflow-contract.test.mjs
-  - scripts/ci/python-discovery.test.mjs
+code_refs: [
+  .github/workflows/ci.yml, .github/workflows/toolchain-policy.yml,
+  .github/workflows/registry-mirror.yml, .github/workflows/build-inputs.yml,
+  scripts/ci/module_build_scope.py, scripts/ci/test_module_build_scope.py,
+  scripts/ci/ci_scope.py, scripts/ci/test_ci_scope.py, scripts/ci/race_matrix.py,
+  scripts/ci/race_ci.py, scripts/ci/test_race_ci.py,
+  scripts/workflow-contract.test.mjs, scripts/ci/python-discovery.test.mjs]
 sources:
   - title: GitHub required status check behavior
     resource: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
@@ -30,11 +24,16 @@ sources:
 - Register Python suites in workflow commands; path filters alone do not run tests.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
+- Name checks `Category / Suite` except `Merge Queue Gate` and main’s `Go Race Detector`.
+  Number PR shards by suite in `race_matrix.py`; only `lane` selects the command.
 - Skip PR-only Go race and Windows checks for presentation changes only when
   the checked-out GitHub merge commit has the event's exact base and head
   parents and the diff to its base touches only allowlisted presentation files.
   Count both sides of a rename. A missing object, unrecognized path, empty diff
   or unavailable comparison retains full PR checks.
+- Frontend scope is observation-only. Report internal test and Go candidates
+  from the same verified diff, requiring regular files without mode changes.
+  Keep the active frontend scope full; candidate summaries never authorize skips.
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
   checks, publication contracts and the established merge-group policy.
   Partition the long services race package on PRs from its compiled test inventory.

@@ -491,11 +491,40 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
   }
 });
 
-test('merge groups run the unfiltered CI gate on the exact combined commit', () => {
-  const source = read('ci.yml');
+function ciJobs(source) {
   const jobs = source.slice(source.indexOf('\njobs:\n'));
   const entries = [...jobs.matchAll(/^  ([a-z][a-z0-9-]*):\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:|$(?![\s\S]))/gm)];
-  const byId = new Map(entries.map(([, id, block]) => [id, block]));
+  return new Map(entries.map(([, id, block]) => [id, block]));
+}
+
+test('fixed CI job IDs retain distinct category and suite names and the required gate', () => {
+  const fixedNames = [...ciJobs(read('ci.yml'))].filter(([id]) => id !== 'test-race')
+    .map(([id, block]) => [id, block.match(/^    name: (.+)$/m)?.[1]]);
+  assert.deepEqual(Object.fromEntries(fixedNames), {
+    scope: 'CI / Change Scope',
+    'release-tools': 'Release / Tooling Contracts',
+    'proxmox-installer': 'Installation / Proxmox',
+    'test-backend': 'Backend / Unit & Integration Tests',
+    'mcp-coverage': 'MCP / Coverage & Conformance',
+    'test-windows-compile': 'Windows / Compilation',
+    'test-windows-files': 'Windows / Runtime',
+    'lint-backend': 'Backend / Lint & Vet',
+    govulncheck: 'Backend / Vulnerability Check',
+    'lint-proto': 'Protocol / Lint',
+    'proto-breaking': 'Protocol / Breaking Changes',
+    'test-frontend': 'Frontend / Quality & Build',
+    'test-frontend-a11y': 'Browser / Accessibility, World View, OIDC & Recovery',
+    'test-frontend-a11y-cross-engine': 'Browser / Firefox & WebKit',
+    'test-landing': 'Documentation / Landing Page',
+    knowledge: 'Documentation / Knowledge Base',
+    'merge-queue-gate': 'Merge Queue Gate',
+  });
+  assert.equal(new Set(fixedNames.map(([, name]) => name)).size, fixedNames.length);
+});
+
+test('merge groups run the unfiltered CI gate on the exact combined commit', () => {
+  const source = read('ci.yml');
+  const byId = ciJobs(source);
   const gate = byId.get('merge-queue-gate');
   assert.ok(gate);
   assert.match(source, /on:\n  push:\n    branches:\n      - main\n[\s\S]*?^  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n\npermissions:\n  contents: read\n\nconcurrency:/m);
@@ -526,6 +555,9 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /fetch-depth: 2/);
   assert.match(scope, /persist-credentials: false/);
   assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
+  assert.ok(scope.includes('frontend_scope: ${{ steps.scope.outputs.frontend_scope }}'));
+  assert.ok(scope.includes('echo "frontend_scope=full" >> "$GITHUB_OUTPUT"'));
+  assert.doesNotMatch(read('ci.yml'), /needs\.scope\.outputs\.frontend_scope/);
 
   assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
 });
@@ -692,14 +724,62 @@ test('registry mirror deploy serialization matches its mutating job eligibility'
   }
 });
 
-test('PR race lanes share one aggregate dependency and main keeps the full lane', () => {
+test('race checks use per-suite numbering, unchanged lane arguments and one gate dependency', () => {
   const source = read('ci.yml');
+  const policy = read('toolchain-policy.yml');
+  for (const trigger of ['pull_request', 'push']) {
+    assert.ok(jobSection(policy, trigger).includes("'scripts/ci/race_matrix.py'"));
+  }
+  const scope = jobSection(source, 'scope');
   const race = jobSection(source, 'test-race');
-  const gate = jobSection(source, 'merge-queue-gate');
+  assert.match(scope, /^      race_matrix: \$\{\{ steps\.race\.outputs\.race_matrix \}\}$/m);
+  assert.match(scope, /id: race\n        if: github\.event_name == 'pull_request'\n        run: python3 scripts\/ci\/race_matrix\.py >> "\$GITHUB_OUTPUT"/);
+  assert.match(race, /^    needs: scope$/m);
   assert.match(race, /fail-fast: false/);
-  assert.match(race, /fromJSON\(github\.event_name == 'pull_request' && '\["packages","services-1","services-2"\]' \|\| '\["full"\]'\)/);
-  assert.match(race, /run: python3 scripts\/ci\/race_ci\.py "\$RACE_LANE"/);
-  assert.match(gate, /^      - test-race$/m);
+  assert.match(race, /RACE_LANE: \$\{\{ matrix\.lane \}\}\n        run: python3 scripts\/ci\/race_ci\.py "\$RACE_LANE"/);
+  assert.match(jobSection(source, 'merge-queue-gate'), /^      - test-race$/m);
+
+  // Render the workflow's guarded include and format expressions locally.
+  const guard = race.match(/^    if: github\.event_name != '([^']+)' && needs\.scope\.outputs\.presentation_only != '([^']+)'$/m);
+  const include = race.match(/^        include: \$\{\{ fromJSON\(github\.event_name != '([^']+)' && '([^']+)' \|\| needs\.scope\.outputs\.race_matrix\) \}\}$/m);
+  const name = race.match(/^    name: \$\{\{ matrix\.lane == 'full' && '([^']+)' \|\| format\('([^']+)', matrix\.suite, matrix\.index, matrix\.total\) \}\}$/m);
+  assert.ok(guard && include && name);
+  const render = (event, matrix = '', presentationOnly = 'false') => {
+    if (event === guard[1] || presentationOnly === guard[2]) return [];
+    const rows = JSON.parse((event !== include[1] && include[2]) || matrix);
+    const names = rows.map(({ lane, suite, index, total }) => lane === 'full' ? name[1] :
+      name[2].replace('{0}', suite).replace('{1}', index).replace('{2}', total));
+    assert.equal(new Set(names).size, names.length);
+    return names;
+  };
+  assert.deepEqual(render('push'), ['Go Race Detector']);
+  assert.deepEqual(render('merge_group'), []);
+  assert.deepEqual(render('pull_request', '', 'true'), []);
+  assert.throws(() => render('pull_request'), SyntaxError, 'missing PR output cannot select full');
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const generate = (...args) => {
+    const result = spawnSync(python, args, { cwd: root, encoding: 'utf8' });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const output = generate('scripts/ci/race_matrix.py');
+  assert.match(output, /^race_matrix=\[.*\]$/);
+  const current = output.slice('race_matrix='.length);
+  assert.deepEqual(JSON.parse(current).map(({ lane }) => lane), ['packages', 'services-1', 'services-2']);
+  assert.deepEqual(render('pull_request', current), [
+    'Race / Packages · 1 of 1', 'Race / Services · 1 of 2', 'Race / Services · 2 of 2',
+  ]);
+  const trial = (packages, services) => render('pull_request', generate('-c',
+    `import json; from scripts.ci.race_matrix import race_matrix; print(json.dumps(race_matrix(${packages}, ${services})))`));
+  assert.deepEqual(trial(3, 2), [
+    'Race / Packages · 1 of 3', 'Race / Packages · 2 of 3', 'Race / Packages · 3 of 3',
+    'Race / Services · 1 of 2', 'Race / Services · 2 of 2',
+  ]);
+  assert.deepEqual(trial(2, 3), [
+    'Race / Packages · 1 of 2', 'Race / Packages · 2 of 2',
+    'Race / Services · 1 of 3', 'Race / Services · 2 of 3', 'Race / Services · 3 of 3',
+  ]);
 });
 
 test('pull requests run the tests of the ruleset check', () => {

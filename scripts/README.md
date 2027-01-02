@@ -73,8 +73,10 @@ For instance, use the flat launchers or dotted modules for the website builder
 and Arm64 acceptance driver; their nested files require package imports.
 Import implementations rather than the compatibility launchers. For example,
 use `from scripts.releases import release`. The [CI scope](ci/ci_scope.py),
-[module selector](ci/module_build_scope.py), [race driver](ci/race_ci.py) and
-[lint report check](ci/check_lint_report.py) are internal workflow tools.
+[module selector](ci/module_build_scope.py), [race driver](ci/race_ci.py),
+[race matrix](ci/race_matrix.py) and [lint report check](ci/check_lint_report.py)
+are internal workflow tools. See [race splits](ci/race_timings.md) and the
+[offline CI simulator](../docs/research/ci-simulator.md) for research commands.
 
 
 Keep a test beside the implementation it exercises. Use dotted module names
