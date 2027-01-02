@@ -13,8 +13,8 @@ services:
   carbon-panel:
     # Build from the repository checkout.
     build:
-      context: ../../
-      dockerfile: docker/Dockerfile.carbon-panel
+      context: ../../../../
+      dockerfile: deploy/panel/Dockerfile.carbon-panel
     container_name: carbon-panel
     restart: unless-stopped
     network_mode: host

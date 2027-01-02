@@ -48,4 +48,4 @@ services:
 
       # Authentication: local login is enabled by default.
       # - CARBONPANEL_AUTH_LOCAL_ALLOW_REGISTRATION=true
-      # For single sign-on examples, see oidc/ in the repository.
+      # For single sign-on examples, see deploy/examples/oidc/ in the repository.

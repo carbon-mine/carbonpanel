@@ -17,7 +17,7 @@ before starting the stack. Run these commands from a full checkout on an
 isolated Linux Docker host:
 
 ```sh
-cd oidc/authelia
+cd deploy/examples/oidc/authelia
 ./gen-dev-tls.sh
 docker compose config --quiet
 docker compose up -d --build

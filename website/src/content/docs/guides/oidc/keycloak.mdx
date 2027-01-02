@@ -15,8 +15,8 @@ one at https://mozilla.org/MPL/2.0/.
 
 import { Code, Aside } from '@astrojs/starlight/components';
 import YamlExample from '../../../../components/YamlExample.astro';
-import composeFile from '../../../../../../oidc/keycloak/docker-compose.yaml?raw';
-import realmJson from '../../../../../../oidc/keycloak/config/realm.json?raw';
+import composeFile from '../../../../../../deploy/examples/oidc/keycloak/docker-compose.yaml?raw';
+import realmJson from '../../../../../../deploy/examples/oidc/keycloak/config/realm.json?raw';
 
 This guide walks through running Carbon Panel with [Keycloak](https://www.keycloak.org/) as an OIDC identity provider using a ready-made Docker Compose stack. The included realm config pre-creates a client, roles, groups, protocol mappers, and a default admin user so everything works out of the box.
 
@@ -33,12 +33,12 @@ The sample builds Carbon Panel from source and uses host networking, port `8080`
 From the root of a full Carbon Panel checkout, run:
 
 ```bash
-cd oidc/keycloak
+cd deploy/examples/oidc/keycloak
 docker compose config --quiet
 docker compose up -d --build
 ```
 
-<YamlExample code={composeFile} title="oidc/keycloak/docker-compose.yaml" />
+<YamlExample code={composeFile} title="deploy/examples/oidc/keycloak/docker-compose.yaml" />
 
 Open `http://localhost:8080` and create the first local administrator if needed. [Link your local administrator to SSO](/guides/oidc/admin-linking/) before using that account with the provider. When changing hosts, update the callback URL in Compose and at the provider.
 
@@ -65,7 +65,7 @@ The fixture configures:
 - **Protocol mappers**: a `groups` mapper that puts group membership into the `groups` claim on all tokens, and a `realm-roles` mapper for the `roles` claim
 - **Default user**: `admin` / `admin` with both `admin` and `user` groups
 
-<Code code={realmJson} lang="json" title="oidc/keycloak/config/realm.json" />
+<Code code={realmJson} lang="json" title="deploy/examples/oidc/keycloak/config/realm.json" />
 
 ## Default credentials
 

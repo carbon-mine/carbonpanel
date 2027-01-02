@@ -8,7 +8,7 @@
 # Generates the self-signed certificate the local Authelia dev compose mounts.
 #
 # The private key is deliberately not committed (see .gitignore), so a fresh
-# clone must run this once before `docker compose -f oidc/authelia/docker-compose.yaml up`.
+# clone must run this once before `docker compose -f deploy/examples/oidc/authelia/docker-compose.yaml up`.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config"

@@ -15,9 +15,9 @@ one at https://mozilla.org/MPL/2.0/.
 
 import { Aside } from '@astrojs/starlight/components';
 import YamlExample from '../../../../components/YamlExample.astro';
-import composeFile from '../../../../../../oidc/authelia/docker-compose.yaml?raw';
-import configYml from '../../../../../../oidc/authelia/config/configuration.yml?raw';
-import usersYml from '../../../../../../oidc/authelia/config/users_database.yml?raw';
+import composeFile from '../../../../../../deploy/examples/oidc/authelia/docker-compose.yaml?raw';
+import configYml from '../../../../../../deploy/examples/oidc/authelia/config/configuration.yml?raw';
+import usersYml from '../../../../../../deploy/examples/oidc/authelia/config/users_database.yml?raw';
 
 This guide walks through running Carbon Panel with [Authelia](https://www.authelia.com/) as an OIDC identity provider using a ready-made Docker Compose stack. Authelia provides a file-based user store, so no external database is needed.
 
@@ -38,13 +38,13 @@ The sample builds Carbon Panel from source and uses host networking, port `8080`
 From the root of a full Carbon Panel checkout, run:
 
 ```bash
-cd oidc/authelia
+cd deploy/examples/oidc/authelia
 ./gen-dev-tls.sh
 docker compose config --quiet
 docker compose up -d --build
 ```
 
-<YamlExample code={composeFile} title="oidc/authelia/docker-compose.yaml" />
+<YamlExample code={composeFile} title="deploy/examples/oidc/authelia/docker-compose.yaml" />
 
 Open `http://localhost:8080` and create the first local administrator if needed. [Link your local administrator to SSO](/guides/oidc/admin-linking/) before using that account with the provider. When changing hosts, update the callback URL in Compose and at the provider.
 
@@ -61,7 +61,7 @@ Open `http://localhost:8080` and create the first local administrator if needed.
 
 ## Authelia configuration
 
-<YamlExample code={configYml} title="oidc/authelia/config/configuration.yml" />
+<YamlExample code={configYml} title="deploy/examples/oidc/authelia/config/configuration.yml" />
 
 ### Notable sections
 
@@ -74,7 +74,7 @@ Open `http://localhost:8080` and create the first local administrator if needed.
 
 Authelia stores users in `config/users_database.yml`. Each key under `users` is a username. The development example contains one administrator. Replace the sample password hash before production use.
 
-<YamlExample code={usersYml} title="oidc/authelia/config/users_database.yml" />
+<YamlExample code={usersYml} title="deploy/examples/oidc/authelia/config/users_database.yml" />
 
 ### Generating password hashes
 
