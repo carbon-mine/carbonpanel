@@ -23,8 +23,10 @@ controls differed between trials. Do not add savings across rows.
 The package campaign retained a failed backend attempt separately. Successful
 race observations reconciled 2,573 top-level outcomes including five skips on
 the trial source. This is not a current inventory guarantee: the Go module
-moved and [#1233](https://github.com/carbon-mine/carbonpanel/pull/1233) expanded
-race discovery. Reconcile current test identities, outcomes and skips before
+moved and [#1233](https://github.com/carbon-mine/carbonpanel/pull/1233) and
+[#1235](https://github.com/carbon-mine/carbonpanel/pull/1235) expanded race
+discovery. The latter added worldlib, playeradapters, command, serverruntime,
+platform/download and platform/upload. Reconcile identities, outcomes and skips before
 comparing candidate timings. No new matrix or selector is inferred from medians.
 
 ## Selection and coverage
@@ -73,7 +75,9 @@ At **pre-stack** main `c5370bebc`, the [merge group](https://github.com/carbon-m
 passed the gate with Windows compilation/runtime, race and both browser checks
 skipped. The [main push](https://github.com/carbon-mine/carbonpanel/actions/runs/53273237965)
 passed the unsharded `Go Race Detector` and skipped the PR/queue gate. These
-are controls only. After integration, verify the actual combined queue SHA,
+are controls only. The [later queue control](https://github.com/carbon-mine/carbonpanel/actions/runs/53308808002)
+at `8d3299a09` also passed with the same five skips. It does not include the
+proposed CI changes. After integration, verify the actual combined queue SHA,
 main push and exact-commit publication qualification. No deployment or release
 is part of this test. Neither the manual benchmark nor a PR qualifies publication.
 
