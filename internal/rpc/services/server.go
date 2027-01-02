@@ -3061,7 +3061,7 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 			// or data directory. A failed removal must not orphan a live container.
 			if server.ContainerID != "" && !detach {
 				if recoveryDelete {
-					if stopErr := dockerCli.StopContainerForShutdown(ctx, server.ContainerID); stopErr != nil && !errdefs.IsNotFound(stopErr) {
+					if stopErr := dockerCli.StopContainerForDeletion(ctx, server.ContainerID); stopErr != nil {
 						return false, fmt.Errorf("failed to confirm server container %s stopped during recovery: %w", server.ContainerID, stopErr)
 					}
 					if ctxErr := ctx.Err(); ctxErr != nil {

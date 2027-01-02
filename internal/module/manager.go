@@ -1049,6 +1049,7 @@ type moduleStopMode int
 const (
 	requestedStop moduleStopMode = iota
 	workerStop
+	recoveryDeleteStop
 	shutdownStop
 )
 
@@ -1170,6 +1171,8 @@ func (m *Manager) stopModuleUnderGate(ctx context.Context, moduleID string, mode
 	var stopErr error
 	if mode == requestedStop {
 		_, stopErr = dockerCli.StopContainer(ctx, module.ContainerID)
+	} else if mode == recoveryDeleteStop {
+		stopErr = dockerCli.StopContainerForDeletion(ctx, module.ContainerID)
 	} else {
 		stopErr = dockerCli.StopContainerForShutdown(ctx, module.ContainerID)
 	}
@@ -1364,16 +1367,16 @@ func (m *Manager) recreateModule(ctx context.Context, moduleID string) error {
 
 // DeleteModule stops and removes a module and its container under the gate.
 func (m *Manager) DeleteModule(ctx context.Context, moduleID string) error {
-	return m.deleteModuleWithGate(ctx, moduleID, requestedStop, false)
+	return m.deleteModuleWithGate(ctx, moduleID, requestedStop)
 }
 
 // DeleteModuleForRecovery resumes an admitted parent delete without letting
 // startup cancellation turn a child stop into a kill or forced removal.
 func (m *Manager) DeleteModuleForRecovery(ctx context.Context, moduleID string) error {
-	return m.deleteModuleWithGate(ctx, moduleID, workerStop, true)
+	return m.deleteModuleWithGate(ctx, moduleID, recoveryDeleteStop)
 }
 
-func (m *Manager) deleteModuleWithGate(ctx context.Context, moduleID string, stopMode moduleStopMode, requireConfirmedStop bool) error {
+func (m *Manager) deleteModuleWithGate(ctx context.Context, moduleID string, stopMode moduleStopMode) error {
 	module, err := m.store.GetModule(ctx, moduleID)
 	if err != nil {
 		return fmt.Errorf("failed to get module: %w", err)
@@ -1383,10 +1386,11 @@ func (m *Manager) deleteModuleWithGate(ctx context.Context, moduleID string, sto
 		return err
 	}
 	defer transition.Release()
-	return m.deleteModule(ctx, moduleID, stopMode, requireConfirmedStop)
+	return m.deleteModule(ctx, moduleID, stopMode)
 }
 
-func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode moduleStopMode, requireConfirmedStop bool) error {
+func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode moduleStopMode) error {
+	requireConfirmedStop := stopMode == recoveryDeleteStop
 	module, err := m.store.GetModule(ctx, moduleID)
 	if err != nil {
 		return fmt.Errorf("failed to get module: %w", err)

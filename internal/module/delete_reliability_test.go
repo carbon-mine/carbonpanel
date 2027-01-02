@@ -227,6 +227,65 @@ func TestDeleteModuleRemovesEveryContainerOwnedByTheModule(t *testing.T) {
 	}
 }
 
+func TestDeleteModuleForRecoveryRequiresConsistentAbsence(t *testing.T) {
+	for _, status := range []int{http.StatusNotFound, http.StatusOK, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var mu sync.Mutex
+			removed := false
+			dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.Method == http.MethodDelete:
+					mu.Lock()
+					removed = true
+					mu.Unlock()
+				case strings.HasSuffix(r.URL.Path, "/containers/recovery-module/json"):
+					w.WriteHeader(status)
+					_, _ = w.Write([]byte(`{"Id":"recovery-module","State":{"Status":"running","Running":true}}`))
+					return
+				case strings.HasSuffix(r.URL.Path, "/containers/json"):
+					_, _ = w.Write([]byte("[]"))
+					return
+				}
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"message":"no such container"}`))
+			}))
+			defer dockerAPI.Close()
+
+			store := setupTestStore(t)
+			t.Cleanup(func() {
+				if err := store.Close(); err != nil {
+					t.Errorf("close store: %v", err)
+				}
+			})
+			dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
+			if err != nil {
+				t.Fatalf("NewClient: %v", err)
+			}
+			t.Cleanup(func() {
+				if err := dockerClient.Close(); err != nil {
+					t.Errorf("close Docker client: %v", err)
+				}
+			})
+			manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
+			module := &storage.Module{
+				ID: "module-recovery-stop", Name: "recovery-stop", ServerID: "server-recovery-stop",
+				NodeID: "local", ContainerID: "recovery-module", Status: storage.ModuleStatusRunning,
+			}
+			if err := store.DB().Create(module).Error; err != nil {
+				t.Fatalf("create module fixture: %v", err)
+			}
+			err = manager.DeleteModuleForRecovery(t.Context(), module.ID)
+			mu.Lock()
+			defer mu.Unlock()
+			wantGone := status == http.StatusNotFound
+			if (err == nil) != wantGone || removed != wantGone {
+				t.Fatalf("inspect %d: removed=%v, err=%v", status, removed, err)
+			}
+		})
+	}
+}
+
 func TestDeleteModuleForRecoveryCancellationDuringStopDoesNotKillOrRemove(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

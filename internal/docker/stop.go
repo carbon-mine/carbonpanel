@@ -87,6 +87,17 @@ func clampStopWindow(d time.Duration) time.Duration {
 // scan deadline. Only Docker may escalate, after the full save window. An
 // error means the stop is unconfirmed, not that it is safe to retry.
 func (c *Client) StopContainerForShutdown(ctx context.Context, containerID string) error {
+	return c.stopAdmitted(ctx, containerID, false)
+}
+
+// StopContainerForDeletion uses the shutdown save window, but an already
+// removed container also satisfies a resumed deletion. Require both replies
+// to agree: a 404 in a joined error can mask a running or unreachable daemon.
+func (c *Client) StopContainerForDeletion(ctx context.Context, containerID string) error {
+	return c.stopAdmitted(ctx, containerID, true)
+}
+
+func (c *Client) stopAdmitted(ctx context.Context, containerID string, allowMissing bool) error {
 	if c.logStreamer != nil {
 		c.logStreamer.StopStreaming(containerID)
 	}
@@ -110,6 +121,9 @@ func (c *Client) StopContainerForShutdown(ctx context.Context, containerID strin
 	defer cancelInspect()
 	result, inspectErr := c.docker.ContainerInspect(inspectCtx, containerID, client.ContainerInspectOptions{})
 	if inspectErr == nil && ConfirmsContainerExit(result.Container, containerID) {
+		return nil
+	}
+	if allowMissing && errdefs.IsNotFound(err) && errdefs.IsNotFound(inspectErr) {
 		return nil
 	}
 	return errors.Join(err, inspectErr)
