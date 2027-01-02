@@ -105,7 +105,7 @@ jobs:
       # under /run and /srv on the runner, and creates nothing there.
       - name: Run node installer fixtures
         timeout-minutes: 5
-        run: python3 scripts/test_node_installer_fixture.py
+        run: python3 -m deploy.node.installer.test_node_installer_fixture
 
   # OSS-406: the STRICT MCP full-coverage gate and the real-binary stdio
   # conformance harness are ordinary CI, not only the dispatch-only MCP

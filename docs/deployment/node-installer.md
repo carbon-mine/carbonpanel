@@ -34,6 +34,11 @@ compiled `cmd/carbon-node-installer` binary (selected with
 `CARBON_NODE_INSTALLER_BIN`). Mutating verbs are dry-run until `--apply`;
 `verify` and `status` are read-only.
 
+The source lives in `deploy/node/installer/`. The supported
+`scripts/install-node.sh` remains a standalone script for guests with the
+compiled binary. It needs no checkout in that mode. In a source checkout,
+both copies locate `cmd/carbon-node-installer` relative to the script.
+
 | Verb | Purpose | Required flags |
 | --- | --- | --- |
 | `init` | Create/verify the unique first-boot identity (idempotent) | `--state-dir` |
@@ -219,7 +224,7 @@ From the repository root:
 
 ```sh
 go test ./internal/nodeinstall/...
-python scripts/test_node_installer_fixture.py
+python -m deploy.node.installer.test_node_installer_fixture
 ```
 
 The Go tests cover identity idempotency/uniqueness, secret-free bundle and
@@ -229,14 +234,18 @@ data preservation, interrupted-promotion recovery, volume backup/recovery, and
 daemon rendering (no duplicated options, per-user rootless launcher, explicit
 rootful capabilities and fail-closed spec validation).
 The Python fixture builds the binary once and drives the whole CLI surface in
-a temporary directory, and parses the bash wrapper with a real shell parser
-(`tree-sitter-bash`) plus a dry-run/global-action guard. Both are offline and
-use only synthetic keys and fixture files — no daemon, host or real credential.
+a temporary directory. It checks the dry-run guard and forbidden global
+actions, parses the wrapper with `tree-sitter-bash` when available, and
+compares the standalone copy with the source except for the checkout depth.
+It tests the two `scripts/` launchers with disposable delegates. Both suites
+are offline and use only synthetic keys and fixture files — no daemon, host
+or real credential.
 
 ### Linux systemd qualification fixture
 
-`scripts/qualify-node-installer-systemd.sh` runs **inside an owned Linux
-systemd environment** (PID 1 = systemd). It is a disposable, data-only fixture:
+`bash scripts/qualify-node-installer-systemd.sh` launches the fixture in
+`deploy/node/installer/` **inside an owned Linux systemd environment**
+(PID 1 = systemd). It is a disposable, data-only fixture:
 every path is temporary, units are transient or runtime-dir scoped, and no real
 dockerd, package install, `/etc` write, network, registry/release, world or
 database change is performed.

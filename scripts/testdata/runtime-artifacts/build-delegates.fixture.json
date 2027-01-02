@@ -4,11 +4,11 @@
   "delegates": {
     "qcow2": "scripts/node_vm_build.py",
     "lxc-rootfs": "packaging/node-lxc/build-rootfs.sh",
-    "installer": "scripts/qualify-node-installer-systemd.sh"
+    "installer": "deploy/node/installer/qualify-node-installer-systemd.sh"
   },
   "wrappers": {
     "qcow2": "scripts/build-runtime-qcow2.sh",
     "lxc-rootfs": "scripts/build-runtime-lxc.sh",
-    "installer": "scripts/build-runtime-installer.sh"
+    "installer": "deploy/node/installer/build-runtime-installer.sh"
   }
 }

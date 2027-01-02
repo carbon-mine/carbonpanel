@@ -198,7 +198,7 @@ class VersionAndOwnershipTests(unittest.TestCase):
 
     def test_build_script_allowlist(self):
         self.assertEqual(ra.build_script_for("qcow2"), "scripts/build-runtime-qcow2.sh")
-        self.assertEqual(ra.build_script_for("installer"), "scripts/build-runtime-installer.sh")
+        self.assertEqual(ra.build_script_for("installer"), "deploy/node/installer/build-runtime-installer.sh")
         for bad in ("vhdx", "vdi", "vmdk", "ova", "bhyve"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 ra.build_script_for(bad)

@@ -37,7 +37,7 @@ For each artifact kind the workflow stages and, on explicit opt-in, attaches:
 | `sbom.cdx.json` | Deterministic CycloneDX 1.5 software bill of materials |
 
 The build entry points are allowlisted per kind (`scripts/build-runtime-qcow2.sh`,
-`scripts/build-runtime-lxc.sh`, `scripts/build-runtime-installer.sh`) and are
+`scripts/build-runtime-lxc.sh`, `deploy/node/installer/build-runtime-installer.sh`) and are
 owned by their respective artifact lanes. `scripts/runtime_artifacts.py`
 generates the integrity records and checks them before any write.
 

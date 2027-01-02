@@ -3,19 +3,20 @@
 # Offline, scoped fixture for the portable Linux node installer (OSS-379).
 # Builds the installer once, then exercises the exported CLI surface inside a
 # temporary directory. No live host, no service, no network, no global config.
-# Also parses the bash wrapper with bashlex and checks its dry-run guard.
+# Also checks the standalone installer and command launchers.
 
 import base64
 import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-WRAPPER = ROOT / "scripts" / "install-node.sh"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+WRAPPER = pathlib.Path(__file__).with_name("install-node.sh")
 GOCMD = ["go", "build"]
 NOW = "2026-11-18T12:00:00Z"
 # render-daemon looks up the real path /run/user/<uid>. A uid no host is likely
@@ -86,6 +87,41 @@ def build_binary(tmp):
     if proc.returncode != 0:
         raise AssertionError(f"go build failed: {proc.stderr}")
     return out
+
+
+def test_standalone_installer():
+    # Guests may receive just scripts/install-node.sh and a compiled binary.
+    # Only the source-tree fallback has a different checkout depth.
+    source = WRAPPER.read_bytes()
+    deep = b'$(dirname "$0")/../../..'
+    assert source.count(deep) == 1, "expected one checkout root in the installer"
+    standalone = ROOT / "scripts" / "install-node.sh"
+    assert standalone.read_bytes() == source.replace(deep, b'$(dirname "$0")/..'), (
+        "refresh scripts/install-node.sh from deploy/node/installer and adjust ROOT"
+    )
+
+
+def test_command_launchers():
+    # Exercise forwarding without ever invoking the systemd fixture itself.
+    with tempfile.TemporaryDirectory(prefix="installer checkout ") as directory:
+        root = pathlib.Path(directory)
+        caller = root / "caller"
+        write(caller / "sentinel", "")
+        (root / "scripts").mkdir()
+        target = root / "deploy/node/installer"
+        target.mkdir(parents=True)
+        args = ["--preflight", "two words", "", "literal $HOME"]
+        for name in ("build-runtime-installer.sh", "qualify-node-installer-systemd.sh"):
+            shutil.copyfile(ROOT / "scripts" / name, root / "scripts" / name)
+            (target / name).write_bytes(
+                b'[[ -f sentinel ]] || exit 1\nprintf "%s\\n" "${0##*/}" "$@"\nexit 37\n'
+            )
+            result = subprocess.run(
+                [shutil.which("bash") or "bash", f"../scripts/{name}", *args],
+                cwd=caller, text=True, capture_output=True, timeout=15,
+            )
+            assert result.returncode == 37, (name, result.returncode, result.stderr)
+            assert result.stdout.splitlines() == [name, *args], (name, result.stdout)
 
 
 def test_wrapper_syntax_and_guard():
@@ -397,6 +433,8 @@ def main():
                 out = run(binary, "render-daemon", "-daemon-spec", str(f), expect=1)
                 assert "refused" in out.stderr.lower() or "unsafe" in out.stderr.lower() or "invalid input" in out.stderr.lower(), out.stderr
 
+        check("standalone installer matches the deployment source", test_standalone_installer)
+        check("command launchers preserve cwd, arguments and exit status", test_command_launchers)
         check("wrapper syntax and dry-run guard", test_wrapper_syntax_and_guard)
 
         # Bundle must be built before the claim test consumes the secret.

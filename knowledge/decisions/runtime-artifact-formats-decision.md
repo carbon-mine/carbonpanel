@@ -22,11 +22,11 @@ The publication gate refuses unproven formats; the format table and its primary
 sources are authoritative in the docs.
 
 The workflow resolves its build step through three allowlisted wrapper scripts
-(`scripts/build-runtime-*.sh`) rather than pointing the allowlist directly at
+(`build-runtime-*.sh`) rather than pointing the allowlist directly at
 the sibling lanes. The real entry points are heterogeneous: a Python offline
 planner (`scripts/node_vm_build.py`), a bash `build` subcommand
 (`packaging/node-lxc/build-rootfs.sh`) and a host-mutating systemd qualification
-fixture (`scripts/qualify-node-installer-systemd.sh`). The workflow instead
+fixture (`deploy/node/installer/qualify-node-installer-systemd.sh`). The workflow instead
 uses one uniform `bash <script> --version --commit --output` contract; the
 wrappers translate that contract and delegate to the real lanes, with the
 installer delegating only to the fixture's non-mutating `--preflight` mode. Both
