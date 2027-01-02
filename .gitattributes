@@ -1,6 +1,10 @@
 knowledge/** text eol=lf
 knowledge/**/index.md merge=union
 *.sh text eol=lf
+# The Buf transition gate compares checkout bytes to the archived base.
+proto/**/*.proto text eol=lf
+/buf.yaml text eol=lf
+/buf.lock text eol=lf
 web/src/lib/design-system/tokens.css text eol=lf
 # OSS-407: keep the byte-compared generated descriptor LF on every checkout.
 # Windows core.autocrlf=true otherwise converts it and reds TestContentDescriptorArtifact.

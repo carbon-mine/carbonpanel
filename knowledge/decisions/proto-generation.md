@@ -35,6 +35,7 @@ runtime, formatter and dependency lock. Moving it to another root would add a
 build boundary without an independent consumer or a reproducibility benefit.
 See the [Go module boundary](go-module-boundary.md) for import compatibility.
 
+Keep proto sources, `buf.yaml` and `buf.lock` LF for byte comparison with Git archives.
 The Go import path is a source compatibility break. Keep Buf's FILE rules:
 when crossing from the pinned pre-migration tree, require exactly 31
 `go_package` changes and matching `FILE_SAME_GO_PACKAGE` diagnostics. Recheck against
