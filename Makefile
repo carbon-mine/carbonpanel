@@ -29,7 +29,7 @@ dev: run
 # Build and run with OIDC provider (Keycloak)
 dev-auth-%:
 	@echo "Building and running with OIDC provider..."
-	docker compose -f oidc/$*/docker-compose.yaml up --build
+	docker compose -f deploy/examples/oidc/$*/docker-compose.yaml up --build
 
 dev-docker:
 	@echo "Building and running with base compose..."
@@ -65,30 +65,14 @@ image-push:
 	@echo "Building and pushing Docker image..."
 	@bash scripts/build.sh dev --push
 
-# Build and push all module Docker images
-modules: gen
-	@echo "Building and pushing module images..."
-	@for dockerfile in docker/Dockerfile.*; do \
-		name=$$(basename $$dockerfile | sed 's/Dockerfile\.//'); \
-		if [ "$$name" != "carbon-panel" ]; then \
-			echo "Building atharvnaphade/carbonpanel-$$name:latest..."; \
-			docker build -t "atharvnaphade/carbonpanel-$$name:latest" -f "$$dockerfile" . && \
-			echo "Pushing atharvnaphade/carbonpanel-$$name:latest..." && \
-			docker push "atharvnaphade/carbonpanel-$$name:latest"; \
-		fi \
-	done
+# Only these two products are published as modules. Never glob Dockerfiles.
+.PHONY: module-geyser module-status
+modules: module-geyser module-status
 	@echo "Module builds complete!"
 
-# Build and push a specific module (e.g., make module-status, make module-geyser)
-module-%: gen
-	@if [ ! -f "docker/Dockerfile.$*" ]; then \
-		echo "Error: docker/Dockerfile.$* not found"; \
-		echo "Available modules:"; \
-		ls docker/Dockerfile.* 2>/dev/null | sed 's/docker\/Dockerfile\./  /g' | grep -v carbon-panel; \
-		exit 1; \
-	fi
+module-geyser module-status: module-%: gen
 	@echo "Building atharvnaphade/carbonpanel-$*:latest..."
-	@docker build -t "atharvnaphade/carbonpanel-$*:latest" -f "docker/Dockerfile.$*" .
+	@docker build -t "atharvnaphade/carbonpanel-$*:latest" -f "deploy/$*/Dockerfile.$*" .
 	@echo "Pushing atharvnaphade/carbonpanel-$*:latest..."
 	@docker push "atharvnaphade/carbonpanel-$*:latest"
 	@echo "Module $* build complete!"
@@ -248,8 +232,8 @@ help:
 	@echo "  make prod           - Build and run in production mode"
 	@echo "  make image          - Build and push Docker image to :dev tag"
 	@echo "  make dev-docker     - Build and run Docker container locally (no cache)"
-	@echo "  make dev-auth       - Build and run with OIDC provider (Keycloak)"
-	@echo "  make modules        - Build and push all module Docker images"
+	@echo "  make dev-auth-keycloak - Build and run with OIDC provider (Keycloak)"
+	@echo "  make modules        - Build and push Geyser and Status Docker images"
 	@echo "  make clean          - Remove the generated backend binary; worlds and databases are preserved"
 	@echo "  make snapshot-panel-db - Copy controller SQLite beside the data dir (named operator step)"
 	@echo "  make compose-upgrade - Dry-run Compose image recreate (APPLY=1 to snapshot and up --pull)"

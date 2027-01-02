@@ -738,7 +738,7 @@ up|up-controller)
 			' >"${DATA}/config/config.yaml"
 		fi
 	fi
-	docker build -q -f "${REPO}/docker/Dockerfile.carbon-panel" \
+	docker build -q -f "${REPO}/deploy/panel/Dockerfile.carbon-panel" \
 		-t "${IMAGE}" --build-arg APP_VERSION=review "${REPO}" >/dev/null
 	start_panel "${mode}"
 	wait_for_health

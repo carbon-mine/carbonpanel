@@ -44,6 +44,7 @@ on:
       - 'scripts/review/entry-state.test.mjs'
       - 'scripts/review/devstack.sh'
       - 'scripts/review/fixtures/**'
+      - '!scripts/review/fixtures/mcp/Dockerfile.mcp-mock'
       - 'scripts/__init__.py'
       - 'scripts/review/__init__.py'
       - 'scripts/review/region_coverage.py'

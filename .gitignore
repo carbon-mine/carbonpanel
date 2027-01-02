@@ -96,3 +96,18 @@ coverage*.info
 *.coverage
 result
 dev/bug-analysis/
+
+# Generated VM disks, NoCloud seeds, root filesystems and CT archives.
+*.qcow2
+*.img
+*.iso
+*.raw
+user-data
+meta-data
+network-config
+enrollment-secret.bin
+enrollment_secret.bin
+rootfs/
+rootfs.tar*
+*cloudimg-*.tar.xz
+*.tar.zst

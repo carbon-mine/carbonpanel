@@ -67,6 +67,7 @@ on:
       - 'proto/carbonpanel/v1/server.proto'
       - 'proto/carbonpanel/v1/common.proto'
       - 'docker/Dockerfile.release'
+      - 'deploy/release/Dockerfile.release'
       - 'config.example.yaml'
       - 'go.mod'
       - 'go.sum'

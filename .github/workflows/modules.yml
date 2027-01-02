@@ -133,30 +133,38 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           : > dist/module-digests.txt
-          for dockerfile in docker/Dockerfile.*; do
-            name=$(basename "$dockerfile" | sed 's/Dockerfile\.//')
-            if [ "$name" != "carbon-panel" ]; then
-              IMAGE="${DOCKER_HUB_PREFIX}${name}"
-              echo "Building $IMAGE:$MODULE_VERSION (linux/amd64,linux/arm64)..."
-              if [ "$MODULE_PUBLISH" = "true" ]; then
-                # The immutable version is the only tag written here. No :latest.
-                output=$(docker buildx build --push \
-                  --platform linux/amd64,linux/arm64 \
-                  --file "$dockerfile" \
-                  --tag "$IMAGE:$MODULE_VERSION" .)
-                digest=$(printf '%s\n' "$output" | grep -oE 'sha256:[0-9a-f]{64}' | tail -n 1)
-                if [ -z "$digest" ]; then
-                  echo "::error::No digest reported for $IMAGE"
-                  exit 1
-                fi
-                echo "$IMAGE $digest" >> dist/module-digests.txt
-              else
-                docker buildx build \
-                  --platform linux/amd64,linux/arm64 \
-                  --file "$dockerfile" \
-                  --tag "$IMAGE:$MODULE_VERSION" .
-                echo "Verified $IMAGE:$MODULE_VERSION (not published)"
+          # Check the entire set before building or publishing the first module.
+          recipes=(deploy/geyser/Dockerfile.geyser deploy/status/Dockerfile.status)
+          if [ -e docker/Dockerfile.geyser ] || [ -e docker/Dockerfile.status ]; then
+            for file in "${recipes[@]}"; do test ! -e "$file"; done
+            recipes=(docker/Dockerfile.geyser docker/Dockerfile.status)
+          fi
+          for file in "${recipes[@]}"; do
+            test -f "$file"
+            test ! -L "$file"
+          done
+          for dockerfile in "${recipes[@]}"; do
+            name=${dockerfile##*.}
+            IMAGE="${DOCKER_HUB_PREFIX}${name}"
+            echo "Building $IMAGE:$MODULE_VERSION (linux/amd64,linux/arm64)..."
+            if [ "$MODULE_PUBLISH" = "true" ]; then
+              # The immutable version is the only tag written here. No :latest.
+              output=$(docker buildx build --push \
+                --platform linux/amd64,linux/arm64 \
+                --file "$dockerfile" \
+                --tag "$IMAGE:$MODULE_VERSION" .)
+              digest=$(printf '%s\n' "$output" | grep -oE 'sha256:[0-9a-f]{64}' | tail -n 1)
+              if [ -z "$digest" ]; then
+                echo "::error::No digest reported for $IMAGE"
+                exit 1
               fi
+              echo "$IMAGE $digest" >> dist/module-digests.txt
+            else
+              docker buildx build \
+                --platform linux/amd64,linux/arm64 \
+                --file "$dockerfile" \
+                --tag "$IMAGE:$MODULE_VERSION" .
+              echo "Verified $IMAGE:$MODULE_VERSION (not published)"
             fi
           done
 

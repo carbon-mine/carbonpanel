@@ -15,11 +15,16 @@ function expect(path, pattern, value) {
 	if (found !== value) throw new Error(`${path}: expected ${value}, got ${found || 'missing'}`);
 }
 expect('go.mod', /^go\s+([^\s]+)\s*$/m, policy.go);
-for (const name of ['carbon-panel', 'geyser', 'status']) {
-	expect(`docker/Dockerfile.${name}`, /^ARG GO_IMAGE=golang:([^\s]+)-alpine$/m, policy.go);
+for (const recipe of [
+	'deploy/panel/Dockerfile.carbon-panel',
+	'deploy/geyser/Dockerfile.geyser',
+	'deploy/status/Dockerfile.status',
+	'deploy/mcp/Dockerfile.mcp'
+]) {
+	expect(recipe, /^ARG GO_IMAGE=golang:([^\s]+)-alpine$/m, policy.go);
 }
-expect('docker/Dockerfile.carbon-panel', /^ARG BUN_IMAGE=oven\/bun:([^\s]+)-alpine$/m, policy.bun);
-expect('docker/Dockerfile.carbon-panel', /^ARG BUF_IMAGE=bufbuild\/buf:([^\s]+)$/m, policy.buf);
+expect('deploy/panel/Dockerfile.carbon-panel', /^ARG BUN_IMAGE=oven\/bun:([^\s]+)-alpine$/m, policy.bun);
+expect('deploy/panel/Dockerfile.carbon-panel', /^ARG BUF_IMAGE=bufbuild\/buf:([^\s]+)$/m, policy.buf);
 expect('Makefile', /^BUF_IMAGE \?= bufbuild\/buf:([^\s]+)$/m, policy.buf);
 expect(
 	'scripts/proto-generate.mjs',

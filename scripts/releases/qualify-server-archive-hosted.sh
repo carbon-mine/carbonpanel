@@ -219,7 +219,7 @@ go build -trimpath -buildvcs=false -ldflags "$ldflags" \
   -o "$work/image/linux_amd64/carbon-storage" ./cmd/carbon-storage
 "$work/image/linux_amd64/carbon-panel" --version | tee "$evidence/candidate-version.txt"
 grep -F "$STAGED_SHA" "$evidence/candidate-version.txt"
-cp docker/Dockerfile.release "$work/image/Dockerfile.release"
+cp deploy/release/Dockerfile.release "$work/image/Dockerfile.release"
 cp config.example.yaml "$work/image/config.example.yaml"
 docker build --platform linux/amd64 --progress plain \
   --label "org.opencontainers.image.revision=$STAGED_SHA" \

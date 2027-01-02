@@ -418,6 +418,13 @@ conflicting image digest for the same version. Module images use the same
 boundary: a `mod-*` tag push builds without pushing, and publication requires an
 explicit dispatch with the module version. Main CD owns the `nightly` alias.
 
+The module workflow and `make modules` select **Geyser and Status** by name,
+not by scanning Dockerfiles. The local targets `make module-geyser` and
+`make module-status` build from the repository root and push `latest`; they
+are not read-only rehearsals. Use `docker build -f deploy/status/Dockerfile.status .`
+from the root for a local Status build without a push. MCP, its disposable
+mock, and the panel release assembly are not module targets.
+
 For an exact-commit rehearsal, the workflow looks for `package.json` and `bun.lock`
 together in `web/` or, on older revisions, `web/carbon-panel/`. It refuses a
 missing, incomplete or ambiguous layout. The build artifact keeps the selected

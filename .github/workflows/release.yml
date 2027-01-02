@@ -36,7 +36,9 @@ on:
       - 'cmd/carbon-panel/main.go'
       - 'cmd/carbon-storage/main.go'
       - 'docker/Dockerfile.release'
+      - 'deploy/release/Dockerfile.release'
       - 'docker/Dockerfile.carbon-panel'
+      - 'deploy/panel/Dockerfile.carbon-panel'
       - 'docs/releases/release-bundle.md'
       - 'docs/releases/README.md'
       - 'docs/releases/release-history.md'
@@ -85,6 +87,8 @@ jobs:
     name: Validate release version and source
     runs-on: ubuntu-24.04
     outputs:
+      panel_recipe: ${{ steps.recipes.outputs.panel }}
+      release_recipe: ${{ steps.recipes.outputs.release }}
       version: ${{ steps.plan.outputs.version }}
       internal_version: ${{ steps.plan.outputs.internal_version }}
       semver: ${{ steps.plan.outputs.semver }}
@@ -122,6 +126,23 @@ jobs:
         run: |
           RELEASE_COMMIT=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
           python3 scripts/release.py verify-publication-ref --commit "$RELEASE_COMMIT" --ref "$RELEASE_REF"
+      - name: Locate image recipes at the requested revision
+        id: recipes
+        run: |
+          panel=deploy/panel/Dockerfile.carbon-panel
+          release=deploy/release/Dockerfile.release
+          if [ -e docker/Dockerfile.carbon-panel ] || [ -e docker/Dockerfile.release ]; then
+            test ! -e "$panel"
+            test ! -e "$release"
+            panel=docker/Dockerfile.carbon-panel
+            release=docker/Dockerfile.release
+          fi
+          for file in "$panel" "$release"; do
+            test -f "$file"
+            test ! -L "$file"
+          done
+          echo "panel=$panel" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - name: Check release tooling
         # These tests belong to the requested revision, not the dispatch SHA.
         run: |
@@ -257,7 +278,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: docker/Dockerfile.carbon-panel
+          file: ${{ needs.plan.outputs.panel_recipe }}
           platforms: linux/amd64,linux/arm64
           push: false
           build-args: |
@@ -367,7 +388,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: dist/image
-          file: docker/Dockerfile.release
+          file: ${{ needs.plan.outputs.release_recipe }}
           platforms: linux/amd64,linux/arm64
           push: false
           outputs: type=oci,dest=dist/image.oci.tar

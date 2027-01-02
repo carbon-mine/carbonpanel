@@ -25,6 +25,8 @@ var defaultLifecycleFiles = []string{
 	"scripts/dev.ps1",
 	"scripts/build.sh",
 	"scripts/docker-cd.sh",
+	"deploy/panel/build.sh",
+	"deploy/panel/docker-cd.sh",
 	"scripts/compose-upgrade.sh",
 	"scripts/compose-upgrade-rollback.sh",
 	"docker-compose.yml",
@@ -103,7 +105,8 @@ func TestDefaultLifecyclePreservesWorldsAndDatabase(t *testing.T) {
 
 func invokedByDefaultLifecycle(rel string) bool {
 	switch rel {
-	case "scripts/web-build.sh", "scripts/dev.sh", "scripts/dev.ps1", "scripts/build.sh", "scripts/docker-cd.sh":
+	case "scripts/web-build.sh", "scripts/dev.sh", "scripts/dev.ps1", "scripts/build.sh", "scripts/docker-cd.sh",
+		"deploy/panel/build.sh", "deploy/panel/docker-cd.sh":
 		return true
 	default:
 		return false

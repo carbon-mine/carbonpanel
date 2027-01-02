@@ -14,8 +14,10 @@ sources:
 The ignore-policy check uses a disposable Git repository and synthetic canaries.
 With `--docker` it compares real exported build contexts from a clean source
 archive and a copy containing synthetic local state; it also checks required
-controller, worker, protocol and backup-encryption inputs. It never deletes or
-reads a developer's actual local data.
+controller, worker, module, MCP, protocol and backup-encryption inputs.
+It rejects Dockerfile-specific overrides of the root policy, which excludes
+OIDC config, generated disks, seeds and root filesystems, not VM templates or
+synthetic enrollment fixtures. It uses no developer runtime data.
 
 The check asserts that SvelteKit source routes ship in packaged builds while
 saved-world data and credentials do not. The `/worlds` route re-include in
@@ -49,7 +51,7 @@ seam packages (`locator.go`, `transition.go`, `idle.go`, `plan.go`,
 `worldstore`) and fails if those paths disappear. A planning claim therefore
 cannot outlive the code it names.
 It also refuses the common forms of an image reference with an uppercase
-repository name in workflows, Compose files, build scripts and the Makefile.
+repository name in workflows, Compose files, build scripts, Dockerfiles and the Makefile.
 
 # Use it when
 

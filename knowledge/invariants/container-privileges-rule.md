@@ -4,7 +4,7 @@ title: "Container privileges — Rule + Why + How to check"
 description: "Do not add privileged, broad capabilities, host mounts or a writable Docker"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, pkg/runtimeprofile, docker]
+code_refs: [internal/docker, pkg/runtimeprofile, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
 verified: { by: agent:opencode, at: 2026-11-19 }
 sources:
   - title: Parent concept

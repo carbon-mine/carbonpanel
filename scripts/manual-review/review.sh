@@ -142,10 +142,16 @@ build_image() {
     log "image $tag already present"
     return 0
   fi
+  local recipe="$dir/src/deploy/panel/Dockerfile.carbon-panel"
+  if [ -f "$dir/src/docker/Dockerfile.carbon-panel" ]; then
+    [ ! -e "$recipe" ] || die "ambiguous panel recipe in $sha"
+    recipe="$dir/src/docker/Dockerfile.carbon-panel"
+  fi
+  [ -f "$recipe" ] && [ ! -L "$recipe" ] || die "missing or invalid panel recipe in $sha"
   log "building $tag (proto + frontend + backend; first run can take several minutes)"
   docker build \
     --build-arg APP_VERSION="review-${sha:0:12}" \
-    -f "$dir/src/docker/Dockerfile.carbon-panel" \
+    -f "$recipe" \
     -t "$tag" \
     "$dir/src"
 }

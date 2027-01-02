@@ -2163,6 +2163,40 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("github.event_name == 'push'", source)
 
 
+class ImageRecipeWorkflowTests(unittest.TestCase):
+    def test_select_recipes_from_the_pinned_checkout_without_mixing_layouts(self):
+        import yaml
+        panel, assembly = "deploy/panel/Dockerfile.carbon-panel", "deploy/release/Dockerfile.release"
+        old_panel, old_assembly = "docker/Dockerfile.carbon-panel", "docker/Dockerfile.release"
+        for name, job, step_id, cases in (
+            ("cd", "build-and-push", "recipe", [
+                ([panel], [f"file={panel}"]), ([old_panel], [f"file={old_panel}"]),
+                ([panel, old_panel], []), ([], []),
+            ]),
+            ("release", "plan", "recipes", [
+                ([panel, assembly], [f"panel={panel}", f"release={assembly}"]),
+                ([old_panel, old_assembly], [f"panel={old_panel}", f"release={old_assembly}"]),
+                ([panel, old_assembly], []), ([panel, assembly, old_panel], []), ([panel], []), ([], []),
+            ]),
+        ):
+            source = (release.ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            steps = yaml.safe_load(source)["jobs"][job]["steps"]
+            selector = next(step["run"] for step in steps if step.get("id") == step_id)
+            for paths, expected in cases:
+                with self.subTest(name=name, paths=paths), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    for path in paths:
+                        (root / path).parent.mkdir(parents=True, exist_ok=True)
+                        (root / path).touch()
+                    output = root / "output"
+                    output.touch()
+                    result = subprocess.run([shutil.which("bash"), "-e", "-c", selector], cwd=root,
+                                            env={**os.environ, "GITHUB_OUTPUT": output.name},
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, bool(expected), result.stderr)
+                    self.assertEqual(output.read_text().splitlines(), expected)
+
+
 class ReleaseConsoleWorkflowTests(unittest.TestCase):
     def setUp(self):
         import yaml

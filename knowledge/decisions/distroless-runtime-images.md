@@ -5,7 +5,12 @@ description: The panel, release, MCP and status images run on a digest-pinned di
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - docker
+  - deploy/panel/Dockerfile.carbon-panel
+  - deploy/release/Dockerfile.release
+  - deploy/geyser/Dockerfile.geyser
+  - deploy/status/Dockerfile.status
+  - deploy/mcp/Dockerfile.mcp
+  - deploy/panel/panel-image-smoke.sh
   - cmd/carbon-panel/healthcheck.go
   - .github/dependabot.yml
   - scripts/panel-image-smoke.sh
@@ -39,7 +44,10 @@ the published port or use `docker cp`, and a container health check runs
 `/app/carbon-panel -healthcheck`. The probe is its own process: when the panel
 is started with `-config`, the check needs the same value.
 `scripts/panel-image-smoke.sh` starts the panel and release images both ways,
-and the panel image job in CI runs it on amd64.
+and the panel image job in CI runs it on amd64. It checks the effective command,
+mounts and privileges using tmpfs for disposable data, not an installed volume.
+The module and packaged MCP jobs inspect the native image configuration after
+the cross-platform build.
 
 A pinned digest does not move by itself: Dependabot's `docker` entry refreshes
 it.
