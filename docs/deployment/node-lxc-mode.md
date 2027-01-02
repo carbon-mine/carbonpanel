@@ -8,7 +8,7 @@ isolation boundary and host prerequisites are materially different from the VM
 mode and must not be described as equivalent.
 
 The mode's artifact lane lives in
-[`packaging/node-lxc/`](../../packaging/node-lxc/README.md), and the decision is
+[`deploy/node/lxc/`](../../deploy/node/lxc/README.md), and the decision is
 recorded in [ADR 0036](../adr/0036-node-lxc-template.md). The v1 directory bundle
 and the native AMD64 Proxmox template have separate offline build and verification
 commands. Boot, enrollment and private-daemon behavior require separate live
@@ -56,19 +56,19 @@ degradation: `PRIVILEGED_LXC_REFUSED`, `NOT_UNPRIVILEGED_LXC`, `KERNEL_TOO_OLD`,
 portable Linux guest installer from the sibling installer lane.
 
 The supported platform/version matrix and **real upstream pins** are in
-[`packaging/node-lxc/config/provenance.json`](../../packaging/node-lxc/config/provenance.json):
+[`deploy/node/lxc/config/provenance.json`](../../deploy/node/lxc/config/provenance.json):
 immutable, dated Ubuntu 24.04 root tarballs from the official Canonical Cloud
 Images release `20261017`, with SHA-256 values read from a GPG-signed
 `SHA256SUMS` and locally verified. Exact URLs, dates, checksum-file and
 signature hashes, key fingerprint and retrieval method are recorded in
-[retrieval evidence](../../packaging/node-lxc/qualification/RETRIEVAL-EVIDENCE.md).
+[retrieval evidence](../../deploy/node/lxc/qualification/RETRIEVAL-EVIDENCE.md).
 The full root and LXD tarballs for both architectures have since been
 downloaded, rehashed against that signed manifest and inspected for canonical
 layout and version metadata in an owned disposable path; see
-[signed-archive evidence](../../packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md).
+[signed-archive evidence](../../deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md).
 Byte verification of an archive is still not guest-boot evidence. Synthetic
 values exist only in the explicitly marked
-[`provenance.fixture.json`](../../packaging/node-lxc/config/provenance.fixture.json),
+[`provenance.fixture.json`](../../deploy/node/lxc/config/provenance.fixture.json),
 which artifact builds refuse. Live import/boot evidence (milestone M5) is still
 required before any format is advertised, and requires an [authorized disposable fixture](#disposable-proxmox-qualification).
 
@@ -113,7 +113,7 @@ static character devices that an unprivileged Proxmox container gets at runtime.
 Verify the signed manifest and native archive before giving `rootfs.tar.gz` to
 `pct create --unprivileged 1`. The installed command-line tools support the
 existing first-boot, private daemon and enrollment workflow after the guest is
-provisioned. [Native template build and verification](../../packaging/node-lxc/README.md#native-amd64-proxmox-template)
+provisioned. [Native template build and verification](../../deploy/node/lxc/README.md#native-amd64-proxmox-template)
 
 ## Persistent volume, backup and recovery
 
@@ -130,7 +130,7 @@ change, and rollback switches only to a verified previous slot.
 ## Disposable Proxmox qualification
 
 The managed-node LXC rootfs remains a shared-kernel preview. Use
-`packaging/node-lxc/node_lxc_artifact.py boot-qualify` to verify the pinned
+`deploy/node/lxc/node_lxc_artifact.py boot-qualify` to verify the pinned
 upstream archive in a caller-owned work directory and record read-only Proxmox
 prerequisite checks. The manual `.github/workflows/lxc-boot-qualification.yml`
 runs the same probe and uploads the JSON report. The command returns
@@ -146,7 +146,7 @@ shared controller boundary, and run a workload through its private nested
 daemon. Record guest teardown and retain the evidence with the source commit
 and platform. Accept only evidence observed at each boundary.
 
-See [qualification status](../../packaging/node-lxc/qualification/QUALIFICATION.md)
+See [qualification status](../../deploy/node/lxc/qualification/QUALIFICATION.md)
 for the readiness command and the available evidence.
 
 ## Verification evidence and limits
@@ -162,8 +162,8 @@ signed-archive scenarios. The full upstream tarballs for both architectures were
 downloaded, rehashed against the GPG-signed dated `SHA256SUMS` and inspected for
 Ubuntu 24.04 layout/metadata; that is byte-level artifact evidence, not boot
 evidence. See
-[`packaging/node-lxc/README.md`](../../packaging/node-lxc/README.md) and
-[signed-archive evidence](../../packaging/node-lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md)
+[`deploy/node/lxc/README.md`](../../deploy/node/lxc/README.md) and
+[signed-archive evidence](../../deploy/node/lxc/qualification/SIGNED-ARCHIVE-EVIDENCE.md)
 for exact commands and results.
 
 These fixtures prove refusal and state-transition behavior only. They do **not**

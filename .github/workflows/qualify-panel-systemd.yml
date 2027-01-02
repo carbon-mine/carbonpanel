@@ -93,7 +93,7 @@ jobs:
           ARTIFACT_DIGEST: ${{ steps.packages.outputs.artifact_digest }}
           WORKFLOW_HEAD: ${{ steps.packages.outputs.workflow_head }}
         run: |
-          python3 -m scripts.qualify_panel_systemd \
+          python3 -m deploy.panel.compose.qualify_panel_systemd \
             --workspace "$RUNNER_TEMP/panel-systemd" \
             --candidate "$RUNNER_TEMP/candidate-release" --baseline "$RUNNER_TEMP/baseline-release" \
             --candidate-commit "$CANDIDATE_COMMIT" --baseline-commit "$BASELINE_COMMIT" \

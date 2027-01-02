@@ -26,7 +26,12 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The standalone scripts/ bundle and deployment sources share these bytes.
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+case "$SCRIPT_DIR" in
+*/deploy/panel/compose) ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)" ;;
+*) ROOT="$(cd "$SCRIPT_DIR/.." && pwd)" ;;
+esac
 COMPOSE="${COMPOSE_FILE:-$ROOT/docker-compose.yml}"
 DATA_DIR="/opt/carbon-panel/data"
 DB=""

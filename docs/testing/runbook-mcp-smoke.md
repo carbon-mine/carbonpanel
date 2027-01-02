@@ -25,7 +25,7 @@ Check locally from the repository root before any remote step. The
 [MCP command index](../../scripts/mcp/README.md) lists supported legacy paths.
 
 ```bash
-python3 -m scripts.mcp.validate_mcp_server_json --file docker/mcp.server.json
+python3 -m scripts.mcp.validate_mcp_server_json --file deploy/mcp/mcp.server.json
 python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_onboarding_fixture scripts.mcp.test_mcp_stdio_smoke scripts.mcp.test_mcp_ghcr_preflight
 ```
 
@@ -149,14 +149,14 @@ The packaged container must be tested as a container. A host Python mock bound
 to runner loopback is **not** reachable from a default-bridge MCP container, so
 the fixture and the MCP image share one per-run isolated Docker network and the
 MCP container uses the fixture's service DNS name (`panel-fixture:8080`). The
-mock image is CI-only, built from `docker/Dockerfile.mcp-mock`, never published
+mock image is CI-only, built from `scripts/review/fixtures/mcp/Dockerfile.mcp-mock`, never published
 and given no credentials or data.
 
 ```bash
 network="mcp-smoke-${GITHUB_RUN_ID}"
 fixture="mcp-fixture-${GITHUB_RUN_ID}"
 docker network create "$network"
-docker build -f docker/Dockerfile.mcp-mock -t "mcp-smoke-fixture:${GITHUB_RUN_ID}" .
+docker build -f scripts/review/fixtures/mcp/Dockerfile.mcp-mock -t "mcp-smoke-fixture:${GITHUB_RUN_ID}" .
 docker run -d --name "$fixture" --network "$network" \
   --network-alias panel-fixture "mcp-smoke-fixture:${GITHUB_RUN_ID}"
 # wait for GET /ready on 127.0.0.1:8080 inside the fixture container, then:
@@ -183,8 +183,8 @@ host-side check; it does not substitute for the packaged-container path.
 Neither fixture contacts a live or shared panel.
 
 For a **local build-only** seam (no GHCR push, pull or registry write),
-`scripts/mcp/mcp_build_only_packaged_smoke.py` builds `docker/Dockerfile.mcp` and
-`docker/Dockerfile.mcp-mock` from the current checkout, starts the owned fixture
+`scripts/mcp/mcp_build_only_packaged_smoke.py` builds `deploy/mcp/Dockerfile.mcp` and
+`scripts/review/fixtures/mcp/Dockerfile.mcp-mock` from the current checkout, starts the owned fixture
 on an isolated Docker network, and runs the same packaged `stdio` smoke against
 the locally built MCP image. It requires a local Docker daemon and does not
 substitute for verification of a public immutable digest. Use `--dry-run` to

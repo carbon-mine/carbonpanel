@@ -4,7 +4,7 @@ title: Repository map
 description: Top-level directory owners and locations for operations runbooks, acceptance matrices and publication data.
 status: stable
 owners: [oss-runtime]
-code_refs: [.agents, cmd, internal, pkg, proto, web, website, docs, docker, scripts, oidc, packaging]
+code_refs: [.agents, cmd, internal, pkg, proto, web, website, docs, deploy, scripts]
 sources:
   - title: Design specification
     resource: ../DESIGN.md
@@ -31,11 +31,11 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `web` | SvelteKit console, Go embed package, standalone demo profile and marketing homepage fragments |
 | `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
 | `docs` | [Documentation map](../docs/README.md), design system and backports. Use `operations/` for runbooks, `deployment/` for installation and publishing, `development/` and `releases/` for contributor workflows, `testing/` for acceptance matrices and action inventories |
-| `docker`, `scripts`, `oidc` | Deployment assets, developer scripts, OIDC examples; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
+| [Deployment map](../deploy/README.md) | Product recipes, distribution checks and `deploy/examples/oidc`; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |
 | [Script index](../scripts/README.md) | Command owners and supported launchers; import family packages instead. `scripts/review/fixtures` holds qualification fixtures including the disposable rootless Docker rehearsal. |
-| `packaging` | Reproducible deployment artifacts (node VM QCOW2/cloud-init build definitions) |
-| `packaging/node-lxc` | Unprivileged LXC rootfs artifact lane (see [Node LXC artifact](architecture/node-lxc-artifact.md)) |
-| `packaging/proxmox-controller-ct` | Debian 13 unprivileged system CT rootfs for the controller (see [Proxmox controller CT](architecture/proxmox-controller-ct.md)) |
+| `deploy/node` | Node installer and VM QCOW2/cloud-init build definitions |
+| `deploy/node/lxc` | Unprivileged LXC rootfs artifact lane (see [Node LXC artifact](architecture/node-lxc-artifact.md)) |
+| `deploy/panel/ct` | Debian 13 unprivileged system CT rootfs for the controller (see [Proxmox controller CT](architecture/proxmox-controller-ct.md)) |
 
 # Rule
 

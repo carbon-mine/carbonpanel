@@ -219,7 +219,7 @@ go build -trimpath -buildvcs=false -ldflags "$ldflags" \
   -o "$work/image/linux_amd64/carbon-storage" ./cmd/carbon-storage
 "$work/image/linux_amd64/carbon-panel" --version | tee "$evidence/candidate-version.txt"
 grep -F "$STAGED_SHA" "$evidence/candidate-version.txt"
-cp docker/Dockerfile.release "$work/image/Dockerfile.release"
+cp deploy/release/Dockerfile.release "$work/image/Dockerfile.release"
 cp config.example.yaml "$work/image/config.example.yaml"
 docker build --platform linux/amd64 --progress plain \
   --label "org.opencontainers.image.revision=$STAGED_SHA" \
@@ -426,7 +426,7 @@ if [[ "${ARCHIVE_UI:-0}" == 1 ]]; then
   echo "=== Production UI export/import phases are enabled ==="
 fi
 set +e
-QUALIFY_NPM_PREFIX="$PWD/scripts/qualify-compose-client" \
+QUALIFY_NPM_PREFIX="$PWD/deploy/panel/compose/qualify-compose-client" \
 python3 scripts/releases/server_archive_rehearsal_ci.py \
   --workspace "$work" \
   --fixture "$work/fixture.json" \

@@ -4,7 +4,7 @@ title: "Proxmox controller CT — Rule"
 description: "Invariants for the controller CT artifact and publication"
 status: stable
 owners: [oss-runtime]
-code_refs: [packaging/proxmox-controller-ct, scripts/proxmox_controller_ct.py]
+code_refs: [deploy/panel/ct, scripts/proxmox_controller_ct.py]
 sources:
   - title: Parent concept
     resource: proxmox-controller-ct.md
@@ -24,5 +24,5 @@ sources:
 - Publication uses only the same-run verified artifact, exact `main` API SHA,
   successful exact-commit main CI, `publish=true`, and live current canonical
   Stable version/commit/immutable digest proof matching the explicit versioned
-  approved pin. It creates a draft prerelease in the `controller-ct-v*` domain,
-  never a product release or alias.
+  approved pin. It attaches assets to the existing public Stable product
+  release, never creating a separate `controller-ct-v*` prerelease or alias.

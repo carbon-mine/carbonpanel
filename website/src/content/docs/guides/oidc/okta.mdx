@@ -14,7 +14,7 @@ one at https://mozilla.org/MPL/2.0/.
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 import YamlExample from '../../../../components/YamlExample.astro';
-import composeFile from '../../../../../../oidc/okta/docker-compose.yaml?raw';
+import composeFile from '../../../../../../deploy/examples/oidc/okta/docker-compose.yaml?raw';
 
 This guide shows a tenant-independent Carbon Panel configuration profile for [Okta](https://developer.okta.com/docs/guides/implement-grant-type/authcode/main/) using standard OpenID Connect Authorization Code with a confidential client.
 
@@ -47,12 +47,12 @@ The sample builds Carbon Panel from source and uses host networking, port `8080`
 From the root of a full Carbon Panel checkout, run:
 
 ```bash
-cd oidc/okta
+cd deploy/examples/oidc/okta
 docker compose config --quiet
 docker compose up -d --build
 ```
 
-<YamlExample code={composeFile} title="oidc/okta/docker-compose.yaml" />
+<YamlExample code={composeFile} title="deploy/examples/oidc/okta/docker-compose.yaml" />
 
 Open `http://localhost:8080` and create the first local administrator if needed. [Link your local administrator to SSO](/guides/oidc/admin-linking/) before using that account with the provider. When changing hosts, update the callback URL in Compose and at the provider.
 

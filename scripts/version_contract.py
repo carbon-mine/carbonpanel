@@ -27,8 +27,8 @@ CONTRACT_PATH = ROOT / "docs/website-source.json"
 CATALOG_PATH = ROOT / "docs/release-history.json"
 INDEX_PATH = ROOT / "docs/version-index.json"
 SNAPSHOT_PROJECTS = ("website", "docs/carbon-panel")
-PRODUCT_INPUTS = ("docker-compose.yml", "config.example.yaml", "oidc", "proto",
-                  "buf.yaml", "buf.lock")
+PRODUCT_INPUTS = ("docker-compose.yml", "config.example.yaml", "oidc", "deploy/examples/oidc",
+                  "proto", "buf.yaml", "buf.lock")
 
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")

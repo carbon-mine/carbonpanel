@@ -25,7 +25,7 @@ apart from toolchain build caches. Nothing here touches a live world, host,
 registry, tag or release, and no check may be silently skipped.
 
 The checked-in MODEL rehearsal (`scripts/releases/rehearse_upgrade.py`) and the staged
-planner (`scripts/node_vm_upgrade.py`) are executed as additional deterministic
+planner (`deploy/node/vm/node_vm_upgrade.py`) are executed as additional deterministic
 checks; neither replaces the real binaries below.
 
 Typical CI invocation (Linux runner)::
@@ -587,10 +587,10 @@ def run_case(workspace, label, stable_binary, candidate_binary,
 
 def run_model_and_planner_checks(workspace):
     """Exercise the checked-in model rehearsal and staged planner as extra gates."""
-    from scripts import node_vm_upgrade  # noqa: WPS433
+    from deploy.node.vm import node_vm_upgrade  # noqa: WPS433
     from scripts.releases import rehearse_upgrade  # noqa: WPS433
     model = rehearse_upgrade.run(workspace / "model-rehearsal")
-    policy = json.loads((ROOT / "packaging/node-vm/config/upgrade-policy.json").read_text())
+    policy = json.loads((ROOT / "deploy/node/vm/config/upgrade-policy.json").read_text())
     old = {"carbon-node/agent": b"old-agent-bytes"}
     plan = node_vm_upgrade.plan_upgrade("v1.0.40", "candidate", old, policy, "rehearsal-batch")
     tampered = {"carbon-node/agent": b"unexpected-mutation"}

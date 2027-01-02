@@ -2,13 +2,13 @@
   "schema": "runtime-artifact-build-delegates-v1",
   "note": "Offline reachability fixture: allowlisted wrappers must resolve to these real entry points on main. Resolution only; no script is executed.",
   "delegates": {
-    "qcow2": "scripts/node_vm_build.py",
-    "lxc-rootfs": "packaging/node-lxc/build-rootfs.sh",
-    "installer": "scripts/qualify-node-installer-systemd.sh"
+    "qcow2": "deploy/node/vm/node_vm_build.py",
+    "lxc-rootfs": "deploy/node/lxc/build-rootfs.sh",
+    "installer": "deploy/node/installer/qualify-node-installer-systemd.sh"
   },
   "wrappers": {
-    "qcow2": "scripts/build-runtime-qcow2.sh",
-    "lxc-rootfs": "scripts/build-runtime-lxc.sh",
-    "installer": "scripts/build-runtime-installer.sh"
+    "qcow2": "deploy/node/vm/build-runtime-qcow2.sh",
+    "lxc-rootfs": "deploy/node/lxc/build-runtime-lxc.sh",
+    "installer": "deploy/node/installer/build-runtime-installer.sh"
   }
 }

@@ -53,7 +53,7 @@ your deployment requires immutable inputs.
 From the repository root, build the image:
 
 ```bash
-docker build -f docker/Dockerfile.carbon-panel -t carbon-panel:local .
+docker build -f deploy/panel/Dockerfile.carbon-panel -t carbon-panel:local .
 ```
 
 In `docker-compose.yml`, set `image: carbon-panel:local`. Review the [network and storage settings](/getting-started/docker-compose/) before starting it with `docker compose up -d --pull never`.

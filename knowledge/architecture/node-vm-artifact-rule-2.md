@@ -4,7 +4,7 @@ title: "Node VM artifact — Rule (part 2)"
 description: "Disposable boot and enrollment proof checks for the planned QCOW2 artifact."
 status: draft
 owners: [oss-runtime]
-code_refs: [packaging/node-vm, scripts/node_vm_build.py, scripts/node_vm_gpt.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, scripts/node_vm_boot_qual.py, scripts/node_vm_arm64_acceptance.py, scripts/node/node_vm_arm64_acceptance.py, scripts/test_node_vm_build.py, scripts/test_node_vm_gpt.py, scripts/test_node_vm_integrity.py, scripts/test_node_vm_upgrade.py, scripts/test_node_vm_enroll.py, scripts/test_node_vm_verify_image.py, scripts/test_node_vm_boot_qual.py, scripts/node/test_node_vm_arm64_acceptance.py, internal/rpc/oss377_managed_fixture_test.go, packaging/node-vm/qualification/VM-BOOT-QUALIFICATION.md]
+code_refs: [deploy/node/vm, scripts/node_vm_build.py, deploy/node/vm/node_vm_gpt.py, scripts/node_vm_integrity.py, scripts/node_vm_upgrade.py, scripts/node_vm_verify_image.py, scripts/node_vm_boot_qual.py, scripts/node_vm_arm64_acceptance.py, scripts/node/node_vm_arm64_acceptance.py, deploy/node/vm/test_node_vm_build.py, deploy/node/vm/test_node_vm_gpt.py, deploy/node/vm/test_node_vm_integrity.py, deploy/node/vm/test_node_vm_upgrade.py, deploy/node/vm/test_node_vm_enroll.py, deploy/node/vm/test_node_vm_verify_image.py, deploy/node/vm/test_node_vm_boot_qual.py, scripts/node/test_node_vm_arm64_acceptance.py, internal/rpc/oss377_managed_fixture_test.go, deploy/node/vm/qualification/VM-BOOT-QUALIFICATION.md]
 sources:
   - title: Parent concept
     resource: node-vm-artifact.md
@@ -55,6 +55,6 @@ enrollment authority checks validate proof and credential scope.
 heartbeat and a fake-daemon health probe. That is a controller/agent fixture,
 not VM evidence: the guest-to-controller claim, a real dockerd, a
 production-mounted control RPC and the host matrix remain open. Offline
-`scripts/test_node_vm_boot_qual.py` and `scripts/node/test_node_vm_arm64_acceptance.py`
+`deploy/node/vm/test_node_vm_boot_qual.py` and `scripts/node/test_node_vm_arm64_acceptance.py`
 cover argv, receipt and identity refusals without QEMU. See [disposable VM
-qualification](../../packaging/node-vm/qualification/VM-BOOT-QUALIFICATION.md).
+qualification](../../deploy/node/vm/qualification/VM-BOOT-QUALIFICATION.md).

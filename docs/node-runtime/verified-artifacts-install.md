@@ -36,16 +36,17 @@ For each artifact kind the workflow stages and, on explicit opt-in, attaches:
 | `signature.json` | Bound signer identity and manifest digest (fail-closed precondition record) |
 | `sbom.cdx.json` | Deterministic CycloneDX 1.5 software bill of materials |
 
-The build entry points are allowlisted per kind (`scripts/build-runtime-qcow2.sh`,
-`scripts/build-runtime-lxc.sh`, `scripts/build-runtime-installer.sh`) and are
-owned by their respective artifact lanes. `scripts/runtime_artifacts.py`
+The build entry points are allowlisted per kind (`deploy/node/vm/build-runtime-qcow2.sh`,
+`deploy/node/lxc/build-runtime-lxc.sh`, `deploy/node/installer/build-runtime-installer.sh`) and are
+owned by their respective artifact lanes. The stable LXC command remains
+`bash scripts/build-runtime-lxc.sh`. `scripts/runtime_artifacts.py`
 generates the integrity records and checks them before any write.
 
 ## Deployment paths
 
 | Mode | Status | Isolation |
 | --- | --- | --- |
-| [QCOW2 for Proxmox VE, KVM and libvirt](../../packaging/node-vm/README.md) | Preview | A dedicated VM has its own kernel, disk, network and node identity. |
+| [QCOW2 for Proxmox VE, KVM and libvirt](../../deploy/node/vm/README.md) | Preview | A dedicated VM has its own kernel, disk, network and node identity. |
 | [Unprivileged LXC for Proxmox VE](../deployment/node-lxc-mode.md) | Preview | The container shares the host kernel and requires verified nested-runtime capabilities. |
 | [Portable Linux installer](../deployment/node-installer.md) | Guest-side tooling for supported Linux guests, including when no qualified disk image is available | Inherits the isolation of the VM or host chosen by the operator. |
 

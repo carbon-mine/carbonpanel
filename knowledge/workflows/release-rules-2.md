@@ -9,7 +9,7 @@ sources:
     resource: release.md
 ---
   the exact `mod-vMAJOR.MINOR.PATCH` ref; build uses `git show-ref --verify`,
-  never a glob existence check. The durable release record completes before any
+  not a glob. Match HEAD for staging and publication. The durable release record completes before any
   alias moves; each move re-checks the actual registry alias digest against
   durable digest-to-version evidence and refuses on uncertainty. Main `edge` and
   Pages effects use the same gate: an ordinary verified merge builds and

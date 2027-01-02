@@ -122,7 +122,7 @@ auth:
     allow_registration: false  # Allow new users to register themselves via login
 
   # OIDC authentication (standards-based confidential RP: Authorization Code + PKCE S256).
-  # Provider profiles/examples: oidc/ and docs guides for Keycloak, Authelia, Okta, authentik, Google, Discord.
+  # Provider profiles/examples: deploy/examples/oidc/ and docs guides for Keycloak, Authelia, Okta, authentik, Google, Discord.
   oidc:
     enabled: false
     # Exact issuer URL as published by provider discovery; must match the ID token iss claim.

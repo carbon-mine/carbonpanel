@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
     }
 
-    build_mcp_cmd = ["docker", "build", "-f", "docker/Dockerfile.mcp", "--load", "-t", image_tag]
+    build_mcp_cmd = ["docker", "build", "-f", "deploy/mcp/Dockerfile.mcp", "--load", "-t", image_tag]
     if args.platform:
         build_mcp_cmd += ["--platform", args.platform]
     build_mcp_cmd += [
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         "--build-arg", f"MCP_ARTIFACT_BUILDDATE={build_date}",
         ".",
     ]
-    build_mock_cmd = ["docker", "build", "-f", "docker/Dockerfile.mcp-mock", "--load", "-t", mock_tag, "."]
+    build_mock_cmd = ["docker", "build", "-f", "scripts/review/fixtures/mcp/Dockerfile.mcp-mock", "--load", "-t", mock_tag, "."]
     create_network_cmd = ["docker", "network", "create", "--internal", network]
     run_fixture_cmd = [
         "docker", "run", "--pull", "never", "-d", "--name", fixture_name,
