@@ -15,7 +15,7 @@ func TestUnstartedManagerDefersSubscription(t *testing.T) {
 	var cfg config.Config
 	cfg.Proxy.ValkeyURL = "invalid://fixture"
 	log := logger.New()
-	defer log.Close()
+	defer func() { _ = log.Close() }()
 	inspector := &mockDockerClient{}
 	m := NewUnstartedManager(nil, &cfg, log, inspector)
 	if m.valkeySync != nil || m.config != &cfg.Proxy || cfg.Proxy.ValkeyURL != "invalid://fixture" || m.dockerClient != inspector {

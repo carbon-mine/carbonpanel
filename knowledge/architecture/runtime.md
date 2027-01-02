@@ -12,7 +12,7 @@ sources:
 
 # Parts
 
-- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — The panel composition root owns daemon startup, shared dependencies, listeners and cleanup.
+- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — internal/app/panel owns daemon startup, listeners and cleanup; web/embed.go embeds the console build without the demo.
 - [Runtime model — Docker boundary](runtime-docker-boundary.md) — The controller holds a Docker client for the local socket or for a remote node.
 - [Runtime model — Mount boundary + Work temp](runtime-mount-boundary.md) — The daemon interprets a bind source on the host, not inside the panel's
 - [Runtime model — Runtime profile](runtime-runtime-profile.md) — Docker qualifies the effective runtime profile after operator overrides.

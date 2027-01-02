@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: "Runtime model — Shape + Listeners + Build boundary"
-description: "Panel startup, shared dependencies, listeners and cleanup; how web/embed.go embeds the console build without the demo."
+description: "internal/app/panel owns daemon startup, listeners and cleanup; web/embed.go embeds the console build without the demo."
 status: stable
 owners: [oss-runtime]
 code_refs: [cmd/carbon-panel, internal/app/panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
