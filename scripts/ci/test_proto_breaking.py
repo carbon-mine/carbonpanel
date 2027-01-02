@@ -128,6 +128,13 @@ class ProtoBreakingTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn("Buf comparison base:", result.stdout)
 
+    def test_docker_gets_a_relative_linux_archive_path(self):
+        runner = ["docker", "run", "--rm", "bufbuild/buf:1.50.0"]
+        command = [*runner, "breaking", "--against", ".fixture/base.zip", "--error-format=json"]
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(command, 0, "", "")) as run:
+            gate.compare(runner, Path(".fixture") / "base.zip")
+            self.assertEqual(run.call_args.args[0], command)
+
     def test_tool_errors_are_not_findings(self):
         for code, out, err in ((1, "finding", ""), (100, "", ""), (0, "finding", ""), (100, "finding", "error")):
             result = subprocess.CompletedProcess(["buf"], code, out, err)

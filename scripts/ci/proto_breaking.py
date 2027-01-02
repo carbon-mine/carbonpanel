@@ -28,7 +28,8 @@ def git_id(revision):
 
 
 def compare(buf, against):
-    result = subprocess.run([*buf, "breaking", "--against", against, "--error-format=json"],
+    # Docker consumes Linux paths even when Python runs on Windows.
+    result = subprocess.run([*buf, "breaking", "--against", Path(against).as_posix(), "--error-format=json"],
                             capture_output=True, encoding="utf-8")
     print(result.stdout, end="", flush=True)
     print(result.stderr, end="", file=sys.stderr)

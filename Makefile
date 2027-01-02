@@ -218,6 +218,8 @@ proto-format:
 
 proto-breaking:
 	@echo "Checking for breaking changes (using Docker)..."
+	# Pull a missing image before the gate starts checking Buf diagnostics.
+	$(BUF_RUN) --version
 	python3 scripts/ci/proto_breaking.py --base refs/heads/main -- $(BUF_RUN)
 	@echo "Breaking change check complete!"
 
