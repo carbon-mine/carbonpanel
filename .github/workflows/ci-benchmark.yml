@@ -1,0 +1,782 @@
+# SPDX-License-Identifier: MPL-2.0
+# Generated from ci.yml by python3 -m scripts.ci.benchmark_workflow. Do not edit.
+name: CI contention benchmark
+run-name: Benchmark ${{ inputs.experiment }} ${{ inputs.variant }} ${{ inputs.replica }}
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Unique batch ID from the controller
+        required: true
+        type: string
+      revision:
+        description: Approved main commit (full SHA)
+        required: true
+        type: string
+      variant:
+        description: Full PR topology
+        required: true
+        type: choice
+        options: [baseline, A]
+      replica:
+        description: One-based replica within the bounded batch
+        required: true
+        type: choice
+        options: ['1', '2', '3', '4', '5', '6', '7', '8']
+permissions:
+  contents: read
+concurrency:
+  group: ci-benchmark-${{ inputs.experiment }}-${{ inputs.replica }}
+  cancel-in-progress: false
+
+jobs:
+  scope:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: CI / Change Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      race_matrix: ${{ steps.race.outputs.race_matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Generate full-scope PR lanes
+        id: race
+        env:
+          VARIANT: ${{ inputs.variant }}
+          EXPERIMENT: ${{ inputs.experiment }}
+        run: |
+          [[ "$EXPERIMENT" =~ ^[0-9a-f]{32}$ ]]
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from scripts.ci.race_matrix import race_matrix
+          layout = {"baseline": (1, 2), "A": (2, 3)}[os.environ["VARIANT"]]
+          print("race_matrix=" + json.dumps(race_matrix(*layout)))
+          PY
+
+  release-tools:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Release / Tooling Contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The historical-version proposal validates exact tag objects and
+          # ancestry against the recorded origin/main base; a shallow checkout
+          # has neither the tags nor the history. PR merge refs do not fetch
+          # tags by default even with full history, so request them explicitly.
+          fetch-depth: 0
+          fetch-tags: true
+      - run: python3 -m unittest scripts.releases.test_release scripts.releases.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.releases.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_simulator scripts.ci.test_ci_report scripts.ci.test_benchmark scripts.ci.test_benchmark_report scripts.ci.test_benchmark_workflow scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
+      - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
+      # Offline only: this PR test never authenticates or writes Docker Hub.
+      - run: python3 -m unittest scripts.releases.test_dockerhub_description scripts.test_version_bump_channels scripts.releases.test_dockerhub_publication_guard scripts.releases.test_dockerhub_tag_cleanup scripts.releases.test_registry_mirror scripts.releases.test_docker_readable_aliases
+      - run: python3 -m unittest deploy.node.vm.test_node_vm_boot_qual deploy.node.vm.test_node_vm_gpt
+      # Offline fixtures with synthetic keys: no VM, network or downloaded image.
+      - run: python3 -m unittest deploy.node.vm.test_node_vm_build deploy.node.vm.test_node_vm_enroll deploy.node.vm.test_node_vm_integrity deploy.node.vm.test_node_vm_upgrade deploy.node.vm.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
+      - name: Qualify LXC artifacts offline with synthetic archives and keys
+        run: bash deploy/node/lxc/run-fixtures.sh
+
+  proxmox-installer:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Installation / Proxmox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run installer fixtures (stub Docker; no live Proxmox)
+        run: bash deploy/panel/proxmox/test-install-carbon-panel.sh
+      - name: Check standalone Compose bundles and staged product layouts
+        run: bash deploy/panel/compose/test-qualify-compose.sh
+      - name: Check panel image recovery evidence offline
+        run: python3 -m unittest deploy.panel.compose.test_rehearse_panel_image
+
+  test-backend:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Backend / Unit & Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Ensure embedded web build directory exists
+        run: mkdir -p web/build && touch web/build/.gitkeep
+
+      # Runs the full suite (`go test ./...`), same as `make test`, so CI,
+      # Makefile and local dev all agree on what "the test suite" means.
+      - name: Run Backend Test Suite
+        run: make test
+
+      # Builds the installer with the Go cache from the suite above and writes
+      # only to a temporary directory. The daemon check also looks up paths
+      # under /run and /srv on the runner, and creates nothing there.
+      - name: Run node installer fixtures
+        timeout-minutes: 5
+        run: python3 -m deploy.node.installer.test_node_installer_fixture
+
+  # OSS-406: the STRICT MCP full-coverage gate and the real-binary stdio
+  # conformance harness are ordinary CI, not only the dispatch-only MCP
+  # publication lane. Deliberately NOT path-gated: a newly unmounted supported
+  # operation must make CI RED for every change, so there is no skip path.
+  mcp-coverage:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: MCP / Coverage & Conformance
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+
+    steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
+      - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod' # pinned to Go 1.26.12 by the repository
+          cache: true
+
+      # Reused verbatim from the publication lane. No continue-on-error: the
+      # gate (and its fail-closed negative fixture) must fail this job.
+      - name: STRICT MCP full-coverage gate (fail-closed)
+        run: bash scripts/mcp/mcp-full-coverage-gate.sh
+
+      - name: Assert generated MCP artifacts are byte-reproducible
+        run: bash scripts/mcp/mcp-generated-artifacts-check.sh
+
+      - name: Build the real MCP stdio binary
+        run: go build -o "$RUNNER_TEMP/carbonpanel-mcp" ./cmd/carbonpanel-mcp
+
+      # Reuses the existing harness: PUBLIC tools/list + a read-only
+      # tools/call against the compiled cmd/carbonpanel-mcp over real stdio,
+      # with a disposable owned Connect mock (no live panel or real credential).
+      - name: Check the supported MCP smoke launcher
+        shell: bash
+        run: python3 scripts/test_mcp_real_binary.py --help | grep -F -- --binary
+      - name: stdio conformance against cmd/carbonpanel-mcp
+        run: python3 -m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json
+
+  test-windows-compile:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs: scope
+    name: Windows / Compilation
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+
+    steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+
+      - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      # Compile every Go package, including OS-specific files, without
+      # attempting to execute the Windows test binaries on Linux.
+      - name: Compile Windows packages
+        run: go test -run '^$' -exec /bin/true ./...
+        env:
+          GOOS: windows
+          CGO_ENABLED: '0'
+
+  test-windows-files:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs: scope
+    name: Windows / Runtime
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      # Exercise native disk and TCP/UDP fixture behavior, not just cross-compiled
+      # objects. Listener guards reject public binds before they reach Windows.
+      - name: Run Windows files and listener tests
+        run: go test -count=1 ./internal/platform/files ./internal/config ./internal/proxy ./internal/module
+
+      # The clean-profile and evidence guards are fixture-only: they parse and
+      # exercise pure helpers, touch no services and require no elevation.
+      - name: No-UAC clean-profile guard
+        shell: pwsh
+        run: ./scripts/test-windows-clean-profile-ci.ps1
+
+      - name: No-UAC verification evidence guard
+        shell: pwsh
+        run: ./scripts/test-windows-verification-evidence.ps1
+
+      # Reads the updater script as text and parses it; never runs it.
+      - name: Local Nightly updater contract
+        shell: pwsh
+        run: ./scripts/test-update-carbonpaneldev.ps1
+
+  lint-backend:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Backend / Lint & Vet
+    runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+
+    steps:
+      - name: Checkout Repository (Blacksmith)
+        if: startsWith(runner.name, 'blacksmith-')
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          fetch-depth: 0
+
+      - name: Checkout Repository
+        if: ${{ !startsWith(runner.name, 'blacksmith-') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Ensure embedded web build directory exists
+        run: mkdir -p web/build && touch web/build/.gitkeep
+
+      - name: go vet
+        run: go vet ./...
+
+      # Gate changed lines while publishing the complete compatible-toolchain
+      # report below. Historical debt is visible without blocking unrelated work.
+      #
+      # Do not use the action's only-new-issues for pull requests: it fetches
+      # the PR diff through the GitHub API, which rejects diffs over 20,000
+      # lines before lint runs. Compare against the exact PR base commit
+      # instead; the checkout above has full history (fetch-depth: 0).
+      - name: golangci-lint (changed lines vs pull request base)
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.13.2
+          only-new-issues: 'false'
+          args: --new-from-rev=HEAD^1
+
+      - name: Record full lint debt
+        if: always()
+        run: |
+          mkdir -p validation/lint
+          git rev-parse HEAD > validation/lint/revision.txt
+          go version > validation/lint/toolchain.txt
+          golangci-lint version > validation/lint/linter.txt
+          status=0
+          golangci-lint run --output.json.path=validation/lint/findings.json --output.text.path=validation/lint/findings.txt ./... || status=$?
+          printf '%s\n' "$status" > validation/lint/exit-code.txt
+          python3 -m unittest scripts.ci.test_check_lint_report
+          python3 scripts/ci/check_lint_report.py validation/lint/findings.json "$status"
+
+      - name: Upload full lint report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-lint-${{ github.sha }}
+          path: validation/lint/
+          if-no-files-found: error
+
+  govulncheck:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Backend / Vulnerability Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Install pinned govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+
+      # The JSON scanner exits zero even when it reports findings. Require a
+      # successful complete scan, then block reachable findings with a fix.
+      # Unfixed reachable findings remain visible and non-blocking.
+      - name: Run govulncheck
+        run: |
+          mkdir -p validation/vuln
+          status=0
+          go run ./cmd/govulncheck-policy -output validation/vuln/govulncheck.json > validation/vuln/policy.json || status=$?
+          cat validation/vuln/policy.json
+          exit "$status"
+
+      - name: Upload vulnerability scan and policy result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: govulncheck-${{ github.sha }}
+          path: validation/vuln/
+          if-no-files-found: warn
+
+  # Race detector over concurrency-heavy OSS packages (MINE-146, MINE-149).
+  # internal/rpc/... is included because the async remote-download/extraction
+  # progress trackers live there and raced undetected until MINE-149.
+  test-race:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs: scope
+    name: ${{ format('Race / {0} · {1} of {2}', matrix.suite, matrix.index, matrix.total) }}
+    runs-on: ubuntu-latest
+    # PRs partition the expensive services test binary. Main retains the
+    # original uncached package run, including same-process interactions.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.scope.outputs.race_matrix) }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Ensure embedded web build directory exists
+        run: mkdir -p web/build && touch web/build/.gitkeep
+
+      - name: Fetch dependencies with bounded transport retries
+        timeout-minutes: 10
+        run: python3 scripts/ci/go_mod_download.py
+
+      - name: Run race detector
+        env:
+          RACE_LANE: ${{ matrix.lane }}
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          case "$VARIANT:$RACE_LANE" in
+            baseline:packages|baseline:services-[12]) args=("$RACE_LANE") ;;
+            A:packages-[12]) args=("$RACE_LANE" --count 2 --parallel 2) ;;
+            A:services-[123]) args=(split services "${RACE_LANE#services-}" 3) ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/ci/race_ci.py "${args[@]}" --timings "$RUNNER_TEMP/race.json"
+      - name: Retain only race inventory and timings for comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-${{ github.run_id }}-${{ matrix.lane }}
+          path: ${{ runner.temp }}/race.json
+          if-no-files-found: error
+          retention-days: 3
+
+  lint-proto:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Protocol / Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up buf
+        uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1
+        with:
+          version: '1.50.0'
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: buf lint
+        run: buf lint
+
+  proto-breaking:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Protocol / Breaking Changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up buf
+        uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1
+        with:
+          version: '1.50.0'
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: python3 -m unittest scripts.ci.test_proto_breaking
+
+      - name: buf breaking
+        run: python3 scripts/ci/proto_breaking.py --base-sha "$(git rev-parse HEAD^1)"
+
+  test-frontend:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Frontend / Quality & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: SvelteKit Type & Component Diagnostics
+        run: bun run check
+
+      - name: Unit Tests
+        run: bun run test
+
+      - name: Lint (Prettier & ESLint)
+        run: bun run lint
+
+      - name: Production Vite Build
+        run: bun run build
+
+  # Real-Chromium keyboard/accessibility journeys: the shared component fixture
+  # and real application routes served from the production static build (the
+  # assets the Go binary embeds) with RPCs seeded at the network boundary. Kept
+  # as its own job so the ordinary unit/build gate above stays fast; this job
+  # uses the repository's existing owned review-browser harness and an owned
+  # runner-temp browser cache (no global install or GC).
+  test-frontend-a11y:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs: scope
+    name: Browser / Accessibility, World View, OIDC & Recovery
+    # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
+    # Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Configure private browser cache
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/carbonpanel-a11y-browsers" >> "$GITHUB_ENV"
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      # The route journey drives the packaged bundle, not a dev server. Build
+      # the real SvelteKit output before launching the loopback static server.
+      - name: Production frontend build for packaged routes
+        working-directory: web
+        run: bun run build
+
+      - name: Install browser harness
+        working-directory: scripts/manual-review/e2e
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium into the owned cache
+        working-directory: scripts/manual-review/e2e
+        run: bunx playwright install --with-deps chromium
+
+      - name: Exercise component and packaged-route accessibility in Chromium
+        working-directory: scripts/manual-review/e2e
+        run: node a11y-check.mjs
+
+      - name: Native terrain viewport and packaged World View (Chromium)
+        working-directory: scripts/manual-review/e2e
+        run: node native-map-viewport-check.mjs
+
+      - name: World View scope and session recovery (Chromium)
+        working-directory: scripts/manual-review/e2e
+        run: node worldview-scoped-denial-check.mjs
+
+      - name: World View five-state acceptance matrix (Chromium)
+        working-directory: scripts/manual-review/e2e
+        run: node worldview-five-state-matrix.mjs
+
+      - name: Local administrator OIDC linking (Chromium)
+        working-directory: web
+        run: node e2e/oidc-admin-linking.mjs
+
+      # OSS-245/OSS-185 named diagnostics fixture: stale console responses,
+      # AUTH_FAIL sign-out, non-idempotent requests and recreated subscriptions.
+      - name: Diagnostics reconnect fixture (Chromium)
+        working-directory: web
+        env:
+          OSS245_LIVE_BROWSER: '1'
+        run: bun test --conditions=browser e2e/oss-245-diagnostics-reconnect.spec.ts
+
+  # Optional cross-engine smoke: the same packaged routes (dashboard, players,
+  # world library) under both themes at 1440/360, driven in Firefox and WebKit
+  # inside a digest-pinned, non-root Playwright container (UID 1001) so CI does
+  # not depend on Ubuntu mirror apt-get downloads (OSS-570 proof run 51466264807).
+  # This is a smoke check, not a claim of full cross-engine coverage.
+  test-frontend-a11y-cross-engine:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs: scope
+    name: Browser / Firefox & WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.0-resolute@sha256:4c25040900271bf52199dc776160ecbbfeac7db4df94ba935a92cbad1c538a11
+      options: --user 1001 --ipc=host --init
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+
+    steps:
+      - name: Verify non-root UID, toolchain utilities, and writable paths
+        run: |
+          set -euo pipefail
+          uid="$(id -u)"
+          if [ "$uid" -ne 1001 ]; then
+            echo "::error::Expected UID 1001, got $uid"
+            exit 1
+          fi
+          missing=0
+          for cmd in curl tar; do
+            if command -v "$cmd" >/dev/null 2>&1; then
+              echo "cmd OK: $cmd -> $(command -v "$cmd")"
+            else
+              echo "::error::Missing utility: $cmd"
+              missing=1
+            fi
+          done
+          if command -v unzip >/dev/null 2>&1; then
+            echo "cmd OK: unzip -> $(command -v unzip)"
+          elif command -v python3 >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            cat > "$RUNNER_TEMP/bin/unzip" <<'PYEOF'
+          #!/usr/bin/env python3
+          import os, stat, sys, zipfile
+          args = sys.argv[1:]
+          dest = "."
+          archive = None
+          i = 0
+          while i < len(args):
+              a = args[i]
+              if a in ("-q", "-qq", "-o", "-n"):
+                  i += 1
+              elif a == "-d" and i + 1 < len(args):
+                  dest = args[i + 1]
+                  i += 2
+              elif a.startswith("-"):
+                  i += 1
+              else:
+                  archive = a
+                  i += 1
+          if not archive:
+              sys.stderr.write("unzip shim: missing archive path\n")
+              sys.exit(2)
+          dest_abs = os.path.abspath(dest)
+          os.makedirs(dest_abs, exist_ok=True)
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  target = os.path.abspath(os.path.join(dest_abs, info.filename))
+                  if os.path.commonpath([dest_abs, target]) != dest_abs:
+                      raise ValueError(f"unsafe zip member: {info.filename}")
+                  raw_mode = info.external_attr >> 16
+                  mode = raw_mode & 0o7777
+                  if stat.S_ISLNK(raw_mode):
+                      continue
+                  if info.is_dir():
+                      os.makedirs(target, exist_ok=True)
+                  else:
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      with zf.open(info) as src, open(target, "wb") as dst:
+                          dst.write(src.read())
+                      if mode:
+                          os.chmod(target, mode)
+                      elif stat.S_ISREG(raw_mode):
+                          os.chmod(target, 0o644)
+          PYEOF
+            chmod 0755 "$RUNNER_TEMP/bin/unzip"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          else
+            echo "::error::Missing utility: unzip (and python3 unavailable for shim)"
+            missing=1
+          fi
+          for dir in "$GITHUB_WORKSPACE" "$RUNNER_TEMP"; do
+            if [ ! -w "$dir" ]; then
+              echo "::error::Not writable by uid=$uid: $dir"
+              missing=1
+            fi
+          done
+          if [ -n "${RUNNER_TOOL_CACHE:-}" ]; then
+            if ! (mkdir -p "$RUNNER_TOOL_CACHE" && [ -w "$RUNNER_TOOL_CACHE" ]); then
+              echo "::error::Not writable by uid=$uid: RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE"
+              missing=1
+            fi
+          fi
+          if ! (mkdir -p "$HOME/.bun" && [ -w "$HOME/.bun" ]); then
+            echo "::error::Not writable by uid=$uid: $HOME/.bun"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      - name: Production frontend build for packaged routes
+        working-directory: web
+        run: bun run build
+
+      - name: Install browser harness
+        working-directory: scripts/manual-review/e2e
+        run: bun install --frozen-lockfile
+
+      - name: Fail closed on Playwright version or browser binary drift
+        working-directory: scripts/manual-review/e2e
+        run: |
+          node --input-type=module <<'EOF'
+          import fs from "node:fs";
+          import { createRequire } from "node:module";
+          const require = createRequire(import.meta.url);
+          const pkg = require("./package.json");
+          const pwPkg = require("playwright/package.json");
+          const expected = pkg.dependencies.playwright;
+          if (pwPkg.version !== expected) {
+            throw new Error(`Playwright version mismatch: installed ${pwPkg.version}, expected ${expected}`);
+          }
+          const { firefox, webkit } = await import("playwright");
+          for (const [name, browser] of [["firefox", firefox], ["webkit", webkit]]) {
+            const exe = browser.executablePath();
+            if (!exe.startsWith("/ms-playwright/")) {
+              throw new Error(`${name} executable outside /ms-playwright/: ${exe}`);
+            }
+            fs.accessSync(exe, fs.constants.X_OK);
+            console.log(`${name}: ${exe}`);
+          }
+          EOF
+
+      - name: Smoke packaged routes in Firefox
+        working-directory: scripts/manual-review/e2e
+        run: node a11y-check.mjs --engine=firefox --packaged-routes-only
+
+      - name: Smoke packaged routes in WebKit
+        working-directory: scripts/manual-review/e2e
+        run: node a11y-check.mjs --engine=webkit --packaged-routes-only
+
+  test-landing:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Documentation / Landing Page
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check landing page and brand assets
+        run: |
+          python3 -m unittest scripts.website.test_landing_page scripts.website.test_design_system_page
+          python3 scripts/check_brand_assets.py
+
+  knowledge:
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    name: Documentation / Knowledge Base
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Test knowledge linter
+        run: go test ./cmd/knowledge-lint
+
+      - name: Lint knowledge base
+        run: go run ./cmd/knowledge-lint -root .
+
+      # OSS-24: reproducible stdio capability matrix for the pinned MCP
+      # servers. This proves the protocol surface only; Zed-editor end-to-end
+      # use remains an interactive, human-owned verification step.
+      - name: MCP stdio capability smoke
+        run: node scripts/mcp/mcp-smoke.mjs
+  benchmark-gate:
+    name: Benchmark / Gate
+    if: always() && github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    needs:
+      - scope
+      - release-tools
+      - proxmox-installer
+      - test-backend
+      - mcp-coverage
+      - test-windows-compile
+      - test-windows-files
+      - lint-backend
+      - govulncheck
+      - test-race
+      - lint-proto
+      - proto-breaking
+      - test-frontend
+      - test-frontend-a11y
+      - test-frontend-a11y-cross-engine
+      - test-landing
+      - knowledge
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every benchmark job, no skips
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ['RESULTS'])
+          if len(jobs) != 17 or any(job['result'] != 'success' for job in jobs.values()):
+              raise SystemExit('Incomplete benchmark replica')
+          PY

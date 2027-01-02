@@ -985,6 +985,7 @@ test('pull requests run the tests of the ruleset check', () => {
 test('only high-ROI CI jobs route to Blacksmith with GitHub-hosted fallback', () => {
   const expected = new Map([
     ['ci.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
+    ['ci-benchmark.yml', ['lint-backend', 'mcp-coverage', 'test-windows-compile']],
     ['build-inputs.yml', ['module-images', 'panel-image']],
   ]);
   // Iterating only the discovered workflows would silently accept a deleted fallback.
