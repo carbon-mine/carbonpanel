@@ -19,7 +19,6 @@ import (
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/events"
-	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
 )
@@ -87,7 +86,6 @@ func newAdmissionTestService(t *testing.T, gate *admissionStartGate, nodes ...st
 	svc.docker, svc.pool = client, pool
 	t.Cleanup(func() { _ = pool.Close() })
 	svc.hostMemoryMB = func(context.Context, string) (int64, error) { return 4096, nil }
-	svc.SetAdmissionCoordinator(serverruntime.NewAdmissionCoordinator())
 	return svc, gate
 }
 

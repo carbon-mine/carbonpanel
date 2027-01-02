@@ -119,7 +119,7 @@ func TestProxyStartupDoesNotRepublishAnUnfinishedServerDelete(t *testing.T) {
 	// The reconciliation sweep starts after RPC resumption. A missing
 	// container on the surviving running row must not cause a recreation.
 	node := &missingDeleteRecoveryContainer{}
-	engine := reconciler.New(store, node, restarted, nil, nil, svc.log, reconciler.Config{})
+	engine := reconciler.New(store, node, restarted, nil, nil, svc.log, svc.admission, reconciler.Config{})
 	require.NoError(t, engine.ReconcileServer(ctx, server.ID))
 	require.Zero(t, node.recreated, "reconciliation must not recreate a container already deleted")
 	require.Zero(t, node.observed, "reconciliation must not resolve a container already deleted")

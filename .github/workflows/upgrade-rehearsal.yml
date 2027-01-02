@@ -37,6 +37,7 @@ on:
       - 'internal/storage/**'
       - 'internal/config/**'
       - 'cmd/carbon-panel/**'
+      - 'internal/app/panel/**'
       - 'config.example.yaml'
       - 'docs/releases/README.md'
       - 'docs/releases/release-history.md'

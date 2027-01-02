@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/google/uuid"
 	"github.com/moby/moby/api/types/container"
 	"github.com/robfig/cron/v3"
@@ -115,12 +116,11 @@ type Scheduler struct {
 	// State management
 	running  bool
 	mu       sync.RWMutex
-	stopChan chan struct{}
 	wg       sync.WaitGroup
+	stopOnce sync.Once
 
 	// Closed when the panel begins to shut down, which is before Stop.
-	shutDown     chan struct{}
-	shutDownOnce sync.Once
+	shutDown chan struct{}
 
 	// Execution tracking
 	runningExecutions map[string]context.CancelFunc // executionID -> cancel func
@@ -198,7 +198,10 @@ type Scheduler struct {
 type Config struct {
 	CheckInterval time.Duration // How often to check for due tasks
 
-	// Admission is the shared in-process start gate. Nil fails closed.
+	// ClientPool is shared with snapshot rollback. The caller owns its lifetime.
+	ClientPool *docker.ClientPool
+
+	// Admission is shared with snapshot rollback. Omit only for standalone use.
 	Admission *serverruntime.AdmissionCoordinator
 	// StorageResolver is the instance-owned node storage resolver shared with
 	// the snapshot engine and backup archive operations.
@@ -221,14 +224,14 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 
 	admission := cfg.Admission
 	if admission == nil {
-		// A scheduler always owns a gate; the composition root replaces it with
-		// the one shared with RPC starts.
+		// Standalone schedulers own a private gate. The panel injects its
+		// shared gate before constructing either scheduler or snapshot engine.
 		admission = serverruntime.NewAdmissionCoordinator()
 	}
 
 	var snapEngine *snapshot.Engine
 	if appCfg != nil {
-		snapEngine = snapshot.NewEngine(store, docker, sender, log, snapshot.Config{
+		snapEngine = snapshot.NewEngineWithPool(store, docker, cfg.ClientPool, sender, log, snapshot.Config{
 			BackupDir:       appCfg.Storage.BackupDir,
 			MaxSnapshots:    appCfg.Storage.MaxSnapshots,
 			RetentionDays:   appCfg.Storage.SnapshotRetentionDays,
@@ -238,34 +241,26 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 	}
 
 	return &Scheduler{
-		store:               store,
-		docker:              docker,
-		sender:              sender,
-		appConfig:           appCfg,
-		metrics:             metricsCollector,
-		log:                 log,
-		checkInterval:       cfg.CheckInterval,
-		stopChan:            make(chan struct{}),
-		shutDown:            make(chan struct{}),
+		store:                store,
+		docker:               docker,
+		sender:               sender,
+		appConfig:            appCfg,
+		metrics:              metricsCollector,
+		log:                  log,
+		checkInterval:        cfg.CheckInterval,
+		shutDown:             make(chan struct{}),
 		runningExecutions:    make(map[string]context.CancelFunc),
 		pendingExecutions:    make(map[string]bool),
 		pendingCancellations: make(map[string]bool),
 		runningTasks:         make(map[string]bool),
-		cronParser:          cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow),
-		now:                 time.Now,
-		snapshotEngine:      snapEngine,
-		admission:           admission,
-		storageResolver:     cfg.StorageResolver,
-		recoverPublications: staging.RecoverInterruptedPublications,
+		cronParser:           cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow),
+		now:                  time.Now,
+		snapshotEngine:       snapEngine,
+		clientPool:           cfg.ClientPool,
+		admission:            admission,
+		storageResolver:      cfg.StorageResolver,
+		recoverPublications:  staging.RecoverInterruptedPublications,
 	}
-}
-
-// SetAdmissionCoordinator supplies the shared in-process start gate after
-// construction. The composition root normally passes it through Config.
-func (s *Scheduler) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.admission = c
 }
 
 // SetSnapshotEngine configures custom snapshot engine
@@ -403,6 +398,9 @@ func (s *Scheduler) Start() error {
 	if s.running {
 		return fmt.Errorf("scheduler already running")
 	}
+	if s.shuttingDown() {
+		return fmt.Errorf("scheduler is shutting down")
+	}
 
 	// Recover orphaned executions left in running state by a prior abnormal process exit.
 	if s.store != nil {
@@ -429,7 +427,6 @@ func (s *Scheduler) Start() error {
 	}
 
 	s.running = true
-	s.stopChan = make(chan struct{})
 
 	s.wg.Add(1)
 	go s.runLoop()
@@ -438,37 +435,44 @@ func (s *Scheduler) Start() error {
 	return nil
 }
 
-// Stop gracefully stops the scheduler
+// Stop joins the loop and its scheduled and event workers. Already admitted
+// attempts keep their task timeout so a start or backup can finish settling.
 func (s *Scheduler) Stop() error {
-	s.mu.Lock()
-	if !s.running {
-		s.mu.Unlock()
-		return nil
-	}
-	s.running = false
 	s.BeginShutdown()
-	close(s.stopChan)
-	s.mu.Unlock()
-
-	// Wait for scheduler loop to finish
 	s.wg.Wait()
-
-	// Cancel all running executions
-	s.executionMu.Lock()
-	for _, cancel := range s.runningExecutions {
-		cancel()
-	}
-	s.runningExecutions = make(map[string]context.CancelFunc)
-	s.executionMu.Unlock()
-
-	s.log.Info("Task scheduler stopped")
+	s.stopOnce.Do(func() {
+		// Manual triggers run synchronously. Cancel any still active; their
+		// callers, not the scheduler, own the join and terminal writes.
+		s.executionMu.Lock()
+		for _, cancel := range s.runningExecutions {
+			cancel()
+		}
+		s.executionMu.Unlock()
+		if s.log != nil {
+			s.log.Info("Task scheduler stopped")
+		}
+	})
 	return nil
 }
 
-// BeginShutdown tells the scheduler that the panel is about to stop its servers.
+// BeginShutdown fences new dispatch before Stop waits for the existing owners.
 // A backup whose caller has left does not start its server after that.
 func (s *Scheduler) BeginShutdown() {
-	s.shutDownOnce.Do(func() { close(s.shutDown) })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.running = false
+	if s.shutDown != nil && !s.shuttingDown() {
+		close(s.shutDown)
+	}
+}
+
+func (s *Scheduler) shuttingDown() bool {
+	select {
+	case <-s.shutDown:
+		return true
+	default:
+		return false
+	}
 }
 
 // IsRunning returns whether the scheduler is running
@@ -529,7 +533,7 @@ func (s *Scheduler) runLoop() {
 		select {
 		case <-ticker.C:
 			s.checkAndRunDueTasks()
-		case <-s.stopChan:
+		case <-s.shutDown:
 			return
 		}
 	}
@@ -555,6 +559,10 @@ func (s *Scheduler) stagedConfigSweepContext() (context.Context, context.CancelF
 // checkAndRunDueTasks checks for due tasks and executes them
 func (s *Scheduler) checkAndRunDueTasks() {
 	s.mu.Lock()
+	if s.shuttingDown() {
+		s.mu.Unlock()
+		return
+	}
 	s.lastCheck = time.Now()
 	s.nextCheck = s.lastCheck.Add(s.checkInterval)
 	s.mu.Unlock()
@@ -591,12 +599,18 @@ func (s *Scheduler) checkAndRunDueTasks() {
 		}
 	}
 
+	if s.shuttingDown() {
+		return
+	}
 	// Apply only staged batches whose window has arrived under a bounded context
 	// that also cancels when shutdown begins so Stop() does not wait forever on
 	// an in-flight writer or slow Docker operation.
 	sweepCtx, cancelSweep := s.stagedConfigSweepContext()
 	s.applyDueStagedConfigs(sweepCtx)
 	cancelSweep()
+	if s.shuttingDown() {
+		return
+	}
 
 	// Get all due tasks
 	tasks, err := s.store.ListDueScheduledTasks(ctx, time.Now())
@@ -614,6 +628,13 @@ func (s *Scheduler) checkAndRunDueTasks() {
 		if !claimed {
 			s.log.Debug("Task %s is already running, skipping duplicate dispatch", task.Name)
 			continue
+		}
+
+		// Shutdown may have begun during either lookup. Leave the slot due
+		// unless we have already admitted its schedule write.
+		if s.shuttingDown() {
+			s.releaseTask(task.ID)
+			return
 		}
 
 		// Advance the schedule before dispatch. If it cannot be advanced the
@@ -758,12 +779,26 @@ func (s *Scheduler) IsTaskRunning(taskID string) bool {
 
 // Schedulers subscription to the central event bus
 func (s *Scheduler) HandleServerEvent(ctx context.Context, event events.Event) {
+	// The bus can outlive the loop. Register the dispatch itself under the
+	// shutdown fence so Stop cannot see an empty group before worker Add.
+	s.mu.RLock()
+	if s.shuttingDown() {
+		s.mu.RUnlock()
+		return
+	}
+	s.wg.Add(1)
+	s.mu.RUnlock()
+	defer s.wg.Done()
+
 	tasks, err := s.store.ListEventTriggeredTasks(ctx, event.ServerID, event.Type)
 	if err != nil {
 		s.log.Error("Failed to list event-triggered tasks for %s: %v", event.Type, err)
 		return
 	}
 	for _, task := range tasks {
+		if s.shuttingDown() {
+			return
+		}
 		claimed, err := s.tryClaimTask(ctx, task.ID)
 		if err != nil {
 			s.log.Error("Event-triggered task %s: running check failed, not dispatching: %v", task.Name, err)
@@ -961,8 +996,9 @@ func (s *Scheduler) executeTaskAtDepth(ctx context.Context, task *storage.Schedu
 		output, execErr = s.runTaskType(execCtx, server, task, eventType, eventData, execution.ID, &modBudget)
 		// A staged-batch conflict is an admission refusal owned by another
 		// lifecycle operation, not a transient planner failure; retrying the
-		// same slot would only repeat it.
-		if errors.Is(execErr, storage.ErrUpdateBatchConflict) {
+		// same slot would only repeat it. A start whose outcome is unknown
+		// may already be running; only reconciliation should resolve it.
+		if errors.Is(execErr, storage.ErrUpdateBatchConflict) || errors.Is(execErr, errStartOutcomeUnknown) {
 			break
 		}
 		if execErr == nil || attempt >= retries || execCtx.Err() != nil || modBudget.exhausted {
@@ -977,9 +1013,10 @@ func (s *Scheduler) executeTaskAtDepth(ctx context.Context, task *storage.Schedu
 
 		select {
 		case <-execCtx.Done():
+		case <-s.shutDown:
 		case <-time.After(retryDelay):
 		}
-		if execCtx.Err() != nil {
+		if execCtx.Err() != nil || s.shuttingDown() {
 			break
 		}
 		execution.RetryNum = attempt + 1
@@ -1050,7 +1087,7 @@ func (s *Scheduler) runChildChain(ctx context.Context, parent *storage.Scheduled
 		return "", err
 	}
 	for _, child := range children {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || s.shuttingDown() {
 			s.log.Info("Task %s: chain cancelled before step %s", parent.Name, child.Name)
 			return child.Name, nil
 		}
@@ -1063,6 +1100,9 @@ func (s *Scheduler) runChildChain(ctx context.Context, parent *storage.Scheduled
 			case <-ctx.Done():
 				timer.Stop()
 				s.log.Info("Task %s: chain cancelled while waiting before step %s", parent.Name, child.Name)
+				return child.Name, nil
+			case <-s.shutDown:
+				timer.Stop()
 				return child.Name, nil
 			case <-timer.C:
 			}
@@ -1168,9 +1208,8 @@ func (s *Scheduler) forgetPendingExecution(executionID string) {
 	s.executionMu.Unlock()
 }
 
-// activateExecution makes a worker the owner of its execution. It returns
-// false when a cancellation won the handoff, in which case the worker must not
-// invoke the task executor.
+// activateExecution makes a worker the owner of its execution. A cancellation
+// or shutdown during the handoff must leave a terminal row without running it.
 func (s *Scheduler) activateExecution(executionID string, cancel context.CancelFunc) bool {
 	if executionID == "" {
 		return false
@@ -1178,7 +1217,7 @@ func (s *Scheduler) activateExecution(executionID string, cancel context.CancelF
 	s.executionMu.Lock()
 	defer s.executionMu.Unlock()
 	delete(s.pendingExecutions, executionID)
-	if s.pendingCancellations[executionID] {
+	if s.pendingCancellations[executionID] || s.shuttingDown() {
 		delete(s.pendingCancellations, executionID)
 		return false
 	}
@@ -1664,7 +1703,7 @@ func (s *Scheduler) executeStartTask(ctx context.Context, server *storage.Server
 		return "server started with staged configuration", nil
 	}
 
-	if err := dockerCli.StartContainer(ctx, server.ContainerID); err != nil {
+	if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.StartContainer, ""); err != nil {
 		return "", fmt.Errorf("failed to start: %w", err)
 	}
 
@@ -1674,10 +1713,9 @@ func (s *Scheduler) executeStartTask(ctx context.Context, server *storage.Server
 	server.Status = storage.StatusStarting
 	now := time.Now()
 	server.LastStarted = &now
-	if err := s.store.UpdateServerFields(ctx, server.ID, map[string]interface{}{
-		"status":       storage.StatusStarting,
-		"last_started": now,
-	}); err != nil {
+	saveCtx, cancel := startPersistenceContext(ctx, true)
+	defer cancel()
+	if err := serverruntime.PersistStarted(saveCtx, s.store, server); err != nil {
 		return "", fmt.Errorf("server started but status could not be saved: %w", err)
 	}
 	s.refreshRouteAfterLifecycle(ctx, server.ID, "start")
@@ -1728,14 +1766,12 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 	}
 	startedContainer := false
 	if status == storage.StatusPaused {
-		if err := dockerCli.UnpauseContainer(ctx, server.ContainerID); err != nil {
+		if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.UnpauseContainer, ""); err != nil {
 			return fmt.Errorf("failed to unpause server container: %w", err)
 		}
 		status = storage.StatusStarting
 	} else if status != storage.StatusRunning && status != storage.StatusUnhealthy {
-		if err := dockerCli.StartContainer(ctx, server.ContainerID); err != nil {
-			server.Status = storage.StatusError
-			_ = s.store.UpdateServerFields(ctx, server.ID, map[string]interface{}{"status": server.Status})
+		if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.StartContainer, storage.StatusError); err != nil {
 			return fmt.Errorf("failed to start server container: %w", err)
 		}
 		status = storage.StatusStarting
@@ -1756,7 +1792,9 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 		fields["last_started"] = *server.LastStarted
 	}
 	if len(fields) > 0 {
-		if err := s.store.UpdateServerFields(ctx, server.ID, fields); err != nil {
+		saveCtx, cancel := startPersistenceContext(ctx, status == storage.StatusStarting)
+		defer cancel()
+		if err := s.store.UpdateServerFields(saveCtx, server.ID, fields); err != nil {
 			return fmt.Errorf("container started but server state could not be saved: %w", err)
 		}
 	}
@@ -1765,6 +1803,81 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 		return err
 	}
 	return nil
+}
+
+var errStartOutcomeUnknown = errors.New("container start outcome unknown; awaiting reconciliation")
+
+// dispatchStart is the last cancellation point before starting or unpausing.
+// Keep admission while awaiting the reply. If it is lost, inspect once rather
+// than repeating a mutation Docker may already have accepted. A blank failure
+// status preserves callers that leave the row alone on a definite failure.
+func dispatchStart(ctx context.Context, store *storage.Store, server *storage.Server, client stagedLifecycleDocker, dispatch func(context.Context, string) error, failureStatus storage.ServerStatus) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	dispatchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	err := dispatch(dispatchCtx, server.ContainerID)
+	cancel()
+	if err == nil {
+		return nil
+	}
+	if runtimeOutcomeUncertain(err) {
+		active, observeErr := observeDispatchedStart(ctx, client, server.ContainerID)
+		if active {
+			return nil
+		}
+		if observeErr != nil {
+			// Reserve capacity for reconciliation and shutdown, but don't
+			// advance LastStarted or acknowledge a staged publication.
+			failureStatus = storage.StatusStarting
+			err = errors.Join(err, errStartOutcomeUnknown, observeErr)
+		}
+	}
+	if failureStatus == "" {
+		return err
+	}
+	server.Status = failureStatus
+	saveCtx, cancel := startPersistenceContext(ctx, true)
+	defer cancel()
+	return errors.Join(err, store.UpdateServerFields(saveCtx, server.ID, map[string]any{"status": failureStatus}))
+}
+
+func observeDispatchedStart(ctx context.Context, client stagedLifecycleDocker, id string) (bool, error) {
+	observeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	state, err := client.ObserveContainer(observeCtx, id)
+	if errdefs.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect after start: %w", err)
+	}
+	if state == nil || state.IDInferred || state.ContainerID != id {
+		return false, fmt.Errorf("inspect after start did not confirm container %q", id)
+	}
+	switch state.Status {
+	case storage.StatusRunning, storage.StatusStarting, storage.StatusUnhealthy:
+		if state.Running {
+			return true, nil
+		}
+	case storage.StatusPaused:
+		return false, nil
+	case storage.StatusStopped:
+		if !state.Running {
+			return false, nil
+		}
+	}
+	return false, fmt.Errorf("inconclusive state after start: %s (running=%t)", state.Status, state.Running)
+}
+
+// Once Docker accepts a start or unpause, the next admission check needs its
+// persisted reservation even if shutdown cancels the caller. Initial inspection
+// and wake preparation stay cancelable.
+func startPersistenceContext(ctx context.Context, started bool) (context.Context, context.CancelFunc) {
+	if !started {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 }
 
 func (s *Scheduler) finishNextRestartBatch(ctx context.Context, serverID string) error {
@@ -1809,6 +1922,7 @@ func (s *Scheduler) checkNodeMemoryCapacity(ctx context.Context, server *storage
 }
 
 type stagedLifecycleDocker interface {
+	ObserveContainer(ctx context.Context, containerID string) (*docker.ContainerState, error)
 	RecreateContainer(ctx context.Context, oldContainerID string, server *storage.Server, serverConfig *storage.ServerConfig) (*docker.RecreateContainerResult, error)
 	StartContainer(ctx context.Context, containerID string) error
 	ResolveContainer(ctx context.Context, serverID string) (*container.Summary, error)
@@ -1964,7 +2078,7 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 		return true, fmt.Errorf("failed to recreate server with staged configuration: %w", recreateErr)
 	}
 	if startReplacement && !result.WasRunning {
-		if err := serverruntime.Start(ctx, store, dockerClient, server); err != nil {
+		if err := dispatchStart(ctx, store, server, dockerClient, dockerClient.StartContainer, storage.StatusError); err != nil {
 			return true, fmt.Errorf("failed to start recreated server: %w", err)
 		}
 	}
@@ -1973,7 +2087,9 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 	// completion once its start is observed; a caller with no completion owner
 	// accepts the created replacement directly.
 	publication.RuntimeAccepted = startReplacement || result.WasRunning || transfer == nil
-	if err := store.ClearEphemeralConfigFields(ctx, server.ID); err != nil {
+	saveCtx, cancel := startPersistenceContext(ctx, markStarted)
+	defer cancel()
+	if err := store.ClearEphemeralConfigFields(saveCtx, server.ID); err != nil {
 		return true, fmt.Errorf("server restarted but temporary config could not be cleared: %w", err)
 	}
 	if !markStarted {
@@ -1982,7 +2098,7 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 	server.Status = storage.StatusStarting
 	now := time.Now()
 	server.LastStarted = &now
-	if err := serverruntime.PersistStarted(ctx, store, server); err != nil {
+	if err := serverruntime.PersistStarted(saveCtx, store, server); err != nil {
 		return true, fmt.Errorf("server restarted but status could not be saved: %w", err)
 	}
 	return true, nil

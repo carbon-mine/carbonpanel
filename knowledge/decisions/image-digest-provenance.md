@@ -11,7 +11,7 @@ code_refs:
   - internal/docker/runtime_profile.go
   - internal/docker/client.go
   - internal/config/config.go
-  - cmd/carbon-panel/main.go
+  - internal/app/panel/config_storage.go
   - config.example.yaml
 sources:
   - title: ADR 0046

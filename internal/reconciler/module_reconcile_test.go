@@ -24,6 +24,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/module"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // recordingModules is a ModuleReconciler that records every pass.
@@ -104,7 +105,7 @@ func waitFor(t *testing.T, cond func() bool) {
 
 func TestModuleEventsScheduleAModulePass(t *testing.T) {
 	modules := &recordingModules{}
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -125,7 +126,7 @@ func TestModuleEventsScheduleAModulePass(t *testing.T) {
 
 func TestConcurrentModuleEventsCoalesceIntoOnePass(t *testing.T) {
 	modules := &recordingModules{}
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 50 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -151,7 +152,7 @@ func TestConcurrentModuleEventsCoalesceIntoOnePass(t *testing.T) {
 
 func TestAStageEventForAModuleIsNotTreatedAsAServer(t *testing.T) {
 	modules := &recordingModules{}
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -180,7 +181,7 @@ func TestTheSweepAlsoCoversModulesWithAContainer(t *testing.T) {
 			{ID: "mod-running-no-container", ContainerID: "", Status: db.ModuleStatusRunning},
 		},
 	}
-	r := New(store, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(store, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -223,7 +224,7 @@ func TestAServerAdoptionSchedulesChildModules(t *testing.T) {
 		summary: &container.Summary{ID: "new-container"},
 		state:   &docker.ContainerState{ContainerID: "new-container", Status: db.StatusRunning},
 	}
-	r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), Config{
+	r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 		SweepInterval:  time.Hour,
 	})
@@ -264,7 +265,7 @@ func TestAServerSelfHealRecreateSchedulesChildModules(t *testing.T) {
 		omitServersFromList: true,
 	}
 	cli := &fakeClient{resolveErr: fmt.Errorf("%w: srv-parent", docker.ErrContainerNotResolved)}
-	r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), Config{
+	r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 		SweepInterval:  time.Hour,
 	})
@@ -317,7 +318,7 @@ func TestAServerStatusTransitionSchedulesChildModules(t *testing.T) {
 				summary: &container.Summary{ID: "same-container"},
 				state:   &docker.ContainerState{ContainerID: "same-container", Status: tc.observed},
 			}
-			r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), Config{
+			r := New(store, fakeResolver{cli: cli}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 				DebounceWindow: 10 * time.Millisecond,
 				SweepInterval:  time.Hour,
 			})
@@ -456,7 +457,7 @@ func TestAServerSelfHealDoesNotMarkRunningChildrenGone(t *testing.T) {
 	gated := &hideServersFromSweep{Store: store}
 
 	serverCLI := &fakeClient{resolveErr: fmt.Errorf("%w: srv-parent", docker.ErrContainerNotResolved)}
-	r := New(gated, fakeResolver{cli: serverCLI}, nil, nil, nil, logger.New(), Config{
+	r := New(gated, fakeResolver{cli: serverCLI}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 		SweepInterval:  time.Hour,
 	})
@@ -510,7 +511,7 @@ func TestAModulePassPropagatesToDependents(t *testing.T) {
 			},
 		},
 	}
-	r := New(store, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(store, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -530,7 +531,7 @@ func TestAModulePassPropagatesToDependents(t *testing.T) {
 }
 
 func TestModulePassesAreDisabledWithoutAModuleReconciler(t *testing.T) {
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	events := make(chan ContainerEvent, 1)
@@ -546,7 +547,7 @@ func TestModulePassesAreDisabledWithoutAModuleReconciler(t *testing.T) {
 
 func TestAModuleFailureIsLoggedAndDoesNotStopTheWorker(t *testing.T) {
 	modules := &recordingModules{err: errors.New("daemon unavailable")}
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	r.SetModuleReconciler(modules)
@@ -624,7 +625,7 @@ func TestReconnectEventAdoptsReplacedModuleIdentity(t *testing.T) {
 	manager := module.NewManager(store, cli, nil, nil, nil, logger.New())
 	pass := &recordingManagerPass{manager: manager}
 	gated := &hideServersFromSweep{Store: store}
-	r := New(gated, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(gated, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 		SweepInterval:  time.Hour,
 	})
@@ -658,7 +659,7 @@ func TestReconnectEventAdoptsReplacedModuleIdentity(t *testing.T) {
 }
 
 func TestLastSweepAtAdvancesWithASweep(t *testing.T) {
-	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), Config{
+	r := New(&fakeStore{}, &fakeResolver{}, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 	})
 	if got := r.LastSweepAt(); !got.IsZero() {

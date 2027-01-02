@@ -11,7 +11,9 @@ package operation
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
@@ -61,10 +63,15 @@ type Summary struct {
 	ReviewIDs []string
 }
 
-// RecoverInterrupted observes every operation that still owns a server lock and
-// finalizes it when the container state is known. Operations whose state cannot be
-// observed keep their lock and are reported as requiring review; their server stays
-// blocked until an operator or a later startup resolves them.
+// Only shutdown records a stop with an explicitly uncertain external effect.
+// An ordinary interrupted stop still uses server-level observation.
+func uncertainStop(op db.ServerOperation) bool {
+	return op.Kind == "stop" && op.Phase == db.ServerOperationExecuting && strings.Contains(op.LastError, UncertainOutcomeMarker)
+}
+
+// RecoverInterrupted reviews active locks. An uncertain shutdown stop needs
+// proof of exit, not merely a reachable container. Unsettled observations are
+// left for RetryReview or operator resolution.
 func RecoverInterrupted(ctx context.Context, store Store, observer Observer, log *logger.Logger) (Summary, error) {
 	ops, err := store.ListActiveServerOperations(ctx)
 	if err != nil {
@@ -73,7 +80,8 @@ func RecoverInterrupted(ctx context.Context, store Store, observer Observer, log
 
 	summary := Summary{Scanned: len(ops)}
 	for _, op := range ops {
-		if verdict := bindingReview(ctx, store, op); verdict.changed {
+		verdict := bindingReview(ctx, store, op)
+		if verdict.changed {
 			// The daemon that owns this lock was replaced or moved. An
 			// observation of the new daemon says nothing about the
 			// operation the old one may still have accepted.
@@ -107,7 +115,7 @@ func RecoverInterrupted(ctx context.Context, store Store, observer Observer, log
 			summary.NeedsReview++
 			continue
 		}
-		observed, observeErr := observer.Observe(ctx, op.ServerID, op.ContainerID)
+		observed, observeErr := observeInterrupted(ctx, observer, op, verdict)
 		if observeErr != nil {
 			summary.NeedsReview++
 			if keepsWorldLock(op.Kind) || op.Kind == "backup" {
@@ -138,7 +146,7 @@ func RecoverInterrupted(ctx context.Context, store Store, observer Observer, log
 			summary.NeedsReview++
 			continue
 		}
-		if err := store.AdvanceServerOperation(ctx, op.ID, op.Phase, db.ServerOperationRecovered, detail); err != nil {
+		if err := releaseObserved(ctx, store, op, detail, verdict.binding); err != nil {
 			summary.NeedsReview++
 			summary.ReviewIDs = append(summary.ReviewIDs, op.ID)
 			log.Error("Interrupted %s operation %s for server %s requires manual recovery: %v", op.Kind, op.ID, op.ServerID, err)
@@ -150,6 +158,19 @@ func RecoverInterrupted(ctx context.Context, store Store, observer Observer, log
 	}
 
 	return summary, nil
+}
+
+// The binding can change while Docker answers. Use the same conditional
+// release as RetryReview for an uncertain stop, even on the first pass.
+func releaseObserved(ctx context.Context, store Store, op db.ServerOperation, detail string, binding db.ServerBinding) error {
+	if uncertainStop(op) {
+		review, ok := store.(ReviewStore)
+		if !ok {
+			return errors.New("cannot verify the stop's node binding at release")
+		}
+		return review.RecoverServerOperation(ctx, op.ID, op.Phase, detail, binding)
+	}
+	return store.AdvanceServerOperation(ctx, op.ID, op.Phase, db.ServerOperationRecovered, detail)
 }
 
 // SaveResumer turns world saves back on after an interrupted backup. save-off

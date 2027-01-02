@@ -4,7 +4,7 @@ title: Server lifecycle journal
 description: Interrupted container mutations stay locked until the daemon is observed, and an operator can release that lock without deleting containers.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/operation, internal/activity, internal/db/server_operation.go, cmd/carbon-panel/operations.go, internal/db/portlease.go, internal/rpc/services/support.go]
+code_refs: [internal/operation, internal/activity, internal/db/server_operation.go, internal/app/panel/config_operations.go, internal/app/panel/runtime_recovery.go, internal/db/portlease.go, internal/rpc/services/support.go]
 sources:
   - title: Server operation runbook
     resource: ../../docs/operations/runbook-server-operations.md

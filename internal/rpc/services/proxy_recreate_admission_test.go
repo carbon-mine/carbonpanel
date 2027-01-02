@@ -15,6 +15,7 @@ import (
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 )
 
@@ -29,7 +30,7 @@ func TestProxyRecreateIsGated(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		store := setupTestStore(t)
 		defer func() { _ = store.Close() }()
-		svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+		svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 		ctx := context.Background()
 
 		server := &storage.Server{

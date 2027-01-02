@@ -19,6 +19,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rpc/services"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -39,7 +40,7 @@ func newMCPStageFixture(t *testing.T) (*services.ConfigService, *storage.Store, 
 	if err := store.DB().Create(&storage.ServerConfig{ID: server.ID, ServerID: server.ID}).Error; err != nil {
 		t.Fatalf("create config: %v", err)
 	}
-	svc := services.NewConfigService(store, &config.Config{}, nil, nil, logger.New())
+	svc := services.NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	path, handler := carbonpanelv1connect.NewConfigServiceHandler(svc)
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)

@@ -60,6 +60,21 @@ func NewManager(store *db.Store, cfg *config.Config, logger *logger.Logger, dock
 // NewManagerWithListeners supplies instance-owned sockets for an isolated
 // environment. The ordinary constructor retains the operating system defaults.
 func NewManagerWithListeners(store *db.Store, cfg *config.Config, logger *logger.Logger, listeners ListenerFactory, dockerCli ...DockerInspector) *Manager {
+	m := newManager(store, cfg, logger, listeners, dockerCli...)
+	if cfg.Proxy.ValkeyURL != "" {
+		m.SetValkeySync(NewValkeySyncManager(NewRespClient(cfg.Proxy.ValkeyURL), "node-local", logger))
+		_ = m.valkeySync.Start(context.Background())
+	}
+	return m
+}
+
+// NewUnstartedManager leaves the optional Valkey subscriber to the panel
+// lifecycle, so it cannot run before admission and wake handlers are wired.
+func NewUnstartedManager(store *db.Store, cfg *config.Config, logger *logger.Logger, dockerCli ...DockerInspector) *Manager {
+	return newManager(store, cfg, logger, ListenerFactory{}, dockerCli...)
+}
+
+func newManager(store *db.Store, cfg *config.Config, logger *logger.Logger, listeners ListenerFactory, dockerCli ...DockerInspector) *Manager {
 	m := &Manager{
 		proxies:         make(map[int]Proxier),
 		directKnocks:    NewDirectKnockManager(nil, logger),
@@ -80,15 +95,6 @@ func NewManagerWithListeners(store *db.Store, cfg *config.Config, logger *logger
 	m.directKnocks.listen = listeners.listenTCP
 	if cfg.Proxy.AcceptsTransfers != nil {
 		m.directKnocks.SetAcceptsTransfers(*cfg.Proxy.AcceptsTransfers)
-	}
-
-	if cfg.Proxy.ValkeyURL != "" {
-		valkeyClient := NewRespClient(cfg.Proxy.ValkeyURL)
-		m.valkeySync = NewValkeySyncManager(valkeyClient, "node-local", logger)
-		m.valkeySync.SetRemoteHandler(func(event *RoutingEvent) {
-			m.handleRemoteRoutingEvent(event)
-		})
-		_ = m.valkeySync.Start(context.Background())
 	}
 
 	if len(dockerCli) > 0 && dockerCli[0] != nil {

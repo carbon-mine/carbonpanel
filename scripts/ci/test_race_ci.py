@@ -53,17 +53,23 @@ class RaceCITests(unittest.TestCase):
             race_ci.run("full")
             command.assert_called_once_with(["go", "test", "-race", "-timeout", "35m", "-count=1",
                                              *race_ci.PACKAGE_PATTERNS], check=True)
-        listing = "panel/internal/rpc\npanel/internal/rpc/services\npanel/internal/rpc/services/sub\n"
+        listing = ("panel/internal/rpc\npanel/internal/rpc/services\npanel/internal/rpc/services/sub\n"
+                   "panel/internal/app/panel\n")
         with patch.object(subprocess, "check_output",
                           side_effect=[listing, "panel/internal/rpc/services\n"]) as list_cmd, \
              patch.object(subprocess, "run") as command:
             race_ci.run("packages")
             discovery = list_cmd.call_args_list[0].args[0]
             self.assertEqual(discovery, ["go", "list", "-race", *race_ci.PACKAGE_PATTERNS])
-            # The mocked listing must not hide a selector that drops moved RPC tests.
+            # The mocked listing must not hide a selector that drops RPC or panel tests.
             self.assertIn("./internal/rpc/...", discovery)
+            self.assertIn("./internal/app/panel/...", discovery)
+            self.assertIn("./internal/integration/routing/", discovery)
+            self.assertIn("./internal/platform/logger/", discovery)
+            self.assertIn("./internal/operation/", discovery)
             command.assert_called_once_with(["go", "test", "-race", "-timeout", "35m", "-count=1",
-                                             "panel/internal/rpc", "panel/internal/rpc/services/sub"], check=True)
+                                             "panel/internal/rpc", "panel/internal/rpc/services/sub",
+                                             "panel/internal/app/panel"], check=True)
 
     def test_shards_list_and_run_from_the_package_directory(self):
         for lane, pattern in (("services-1", "^(Example|TestA)$"), ("services-2", "^(FuzzRead|TestB)$")):

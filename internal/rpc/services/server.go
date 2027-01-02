@@ -401,11 +401,6 @@ func (s *ServerService) checkNodeMemoryCapacity(ctx context.Context, nodeID stri
 	return nil
 }
 
-// SetAdmissionCoordinator supplies the shared in-process admission gate.
-func (s *ServerService) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	s.admission = c
-}
-
 // serverRouter is the proxy routing surface owned by the server lifecycle.
 // *proxy.Manager satisfies it; a nil seam disables route updates.
 type serverRouter interface {
@@ -887,6 +882,7 @@ func NewServerService(
 	pool *docker.ClientPool,
 	placementEngine *docker.PlacementEngine,
 	enforcer *rbac.Enforcer,
+	admission *serverruntime.AdmissionCoordinator,
 ) *ServerService {
 	if pool == nil && dockerCli != nil {
 		pool = docker.NewClientPool(store, dockerCli, log)
@@ -907,10 +903,8 @@ func NewServerService(
 		moduleManager:    moduleManager,
 		bus:              bus,
 		enforcer:         enforcer,
-		// Every service owns a gate by default; the composition root replaces
-		// it with the one shared by RPC and scheduler starts.
-		admission:  serverruntime.NewAdmissionCoordinator(),
-		daemonInfo: make(map[string]daemonEnforcementCache),
+		admission:        admission,
+		daemonInfo:       make(map[string]daemonEnforcementCache),
 	}
 	if enforcer != nil {
 		// Avoid storing a typed nil *rbac.Enforcer in the interface: the

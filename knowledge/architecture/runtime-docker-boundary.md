@@ -4,7 +4,7 @@ title: "Runtime model — Docker boundary"
 description: "The controller holds a Docker client for the local socket or for a remote node."
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
+code_refs: [internal/app/panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
 sources:
   - title: Parent concept
     resource: runtime.md
@@ -15,6 +15,12 @@ The controller holds a Docker client for the local socket or for a remote node.
 Never assume it is local. Node-to-daemon resolution, lifecycle claims,
 idle-power sweeps, proxy `PlanFor` and worldstore are the five seams in
 [runtime seams](runtime-seams.md). See [node resolution](node-resolution.md).
+
+A closed pool cannot fall back to a local client or executor. A missing
+remote Docker endpoint is not permission to use the controller socket.
+Orderly shutdown checks a managed running or starting server on its own
+node by recorded container ID and ownership labels. It skips detached
+servers and does not provision a network to stop a container.
 
 Label keys starting with `carbon-panel.` belong to the panel. Server create
 refuses them in Docker overrides, as does an update that changes the overrides,

@@ -10,7 +10,7 @@ code_refs:
   - internal/db/models.go
   - internal/rpc/services/task.go
   - internal/rpc/services/mod_update_policy.go
-  - cmd/carbon-panel/main.go
+  - internal/app/panel/app.go
 sources:
   - title: Parent concept
     resource: mod-update-apply.md
@@ -22,11 +22,11 @@ sources:
 
 Scheduled mod updates are opt-in `mod_update` `ScheduledTask` rows executed
 through `ModUpdatePlanner` (`ModService.StageAvailableUpdates`).
-`cmd/carbon-panel/main.go` constructs the RPC server (installing the planner),
-registers scheduler stop, and calls `taskScheduler.Start()` before calling
-`eventBus.Subscribe(taskScheduler.HandleServerEvent)` and
-`metricsCollector.Start()` (deferring `metricsCollector.Stop()` after scheduler
-stop so LIFO shutdown stops metrics first).
+`servePanel` in `internal/app/panel/app.go` constructs the RPC server (installing
+the planner) before `taskScheduler.Start()`. After a successful start it
+registers scheduler cleanup, subscribes `taskScheduler.HandleServerEvent` and
+starts metrics. Reverse cleanup order stops the metrics collector before the
+scheduler drains.
 
 Every execution that skips on `skip_when_running` or calls
 `StageAvailableUpdates` emits `activity.EventModUpdate` with empty `ActorID` and

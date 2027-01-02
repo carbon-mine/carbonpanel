@@ -18,6 +18,7 @@ import (
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,7 +65,7 @@ func TestRestartServer_SetsStatusErrorOnFailure(t *testing.T) {
 	pool := docker.NewClientPool(store, dockerCli, log)
 	pool.RegisterClient("test-node", dockerCli)
 	t.Cleanup(func() { _ = pool.Close() })
-	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, nil)
+	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 	svc.pool = pool
 	svc.hostMemoryMB = func(context.Context, string) (int64, error) { return 16 * 1024, nil }
 

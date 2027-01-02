@@ -217,7 +217,7 @@ func TestLifecycleRPCPersistsPartialRecreationAfterCancellation(t *testing.T) {
 				case "proxy":
 					pool := docker.NewClientPool(svc.store, client, svc.log)
 					pool.RegisterClient(server.NodeID, client)
-					proxy := NewProxyService(svc.store, client, pool, nil, svc.config, nil, svc.log)
+					proxy := NewProxyService(svc.store, client, pool, nil, svc.config, nil, svc.log, svc.admission)
 					_, err = proxy.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{ServerId: server.ID}))
 				default:
 					_, err = svc.RestartServer(ctx, connect.NewRequest(&v1.RestartServerRequest{Id: server.ID}))

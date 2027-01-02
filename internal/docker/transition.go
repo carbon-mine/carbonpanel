@@ -66,7 +66,9 @@ var transitionEndNotifier func(serverID string)
 // SetTransitionEndNotifier installs the callback fired when a lifecycle
 // transition is released with Release. Passing nil restores the silent default.
 func SetTransitionEndNotifier(fn func(serverID string)) {
+	serverTransitions.Lock()
 	transitionEndNotifier = fn
+	serverTransitions.Unlock()
 }
 
 // SetTransitionWarner installs the callback used to warn about long-held
@@ -143,9 +145,10 @@ func (t *Transition) release(notify bool) {
 			delete(serverTransitions.active, t.serverID)
 		}
 		close(t.done)
+		onEnd := transitionEndNotifier
 		serverTransitions.Unlock()
-		if notify && transitionEndNotifier != nil {
-			transitionEndNotifier(t.serverID)
+		if notify && onEnd != nil {
+			onEnd(t.serverID)
 		}
 	})
 }

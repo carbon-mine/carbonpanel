@@ -3,7 +3,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
 package routing
 
 import (
@@ -21,6 +20,8 @@ import (
 )
 
 const (
+	respTimeout = 5 * time.Second
+
 	// ValkeyChannelRoutingEvents is the pub/sub channel for route broadcasts.
 	ValkeyChannelRoutingEvents = "carbon-panel:routing:events"
 	// ValkeyRouteKeyPrefix is the key prefix for stored routes.
@@ -53,11 +54,20 @@ type ValkeyClient interface {
 type RespClient struct {
 	addr     string
 	password string
-	mu       sync.Mutex
-	conn     net.Conn
-	reader   *bufio.Reader
-	subConn  net.Conn
-	subChan  chan struct{}
+
+	// mu gates admission against Close. Never hold it across network I/O.
+	mu     sync.Mutex
+	ctx    context.Context
+	cancel context.CancelFunc
+	active sync.WaitGroup
+
+	command chan struct{} // serializes access to conn, including reconnects
+	conn    *respConn
+}
+
+type respConn struct {
+	net.Conn
+	reader *bufio.Reader
 }
 
 // NewRespClient creates a new RESP client for Valkey or Dragonfly.
@@ -76,79 +86,104 @@ func NewRespClient(addr string, password ...string) *RespClient {
 		pass = password[0]
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
 	return &RespClient{
 		addr:     cleanAddr,
 		password: pass,
-		subChan:  make(chan struct{}),
+		ctx:      ctx,
+		cancel:   cancel,
+		command:  make(chan struct{}, 1),
 	}
 }
 
-func (c *RespClient) connect() error {
+// begin ties an operation to both its caller and the client lifetime.
+func (c *RespClient) begin(ctx context.Context) (context.Context, func(), error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-
-	if c.conn != nil {
-		return nil
+	if c.ctx.Err() != nil {
+		return nil, nil, net.ErrClosed
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	c.active.Add(1)
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(c.ctx, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
+		c.active.Done()
+	}, nil
+}
 
-	conn, err := net.DialTimeout("tcp", c.addr, 5*time.Second)
+func (c *RespClient) dial(ctx context.Context) (*respConn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", c.addr)
 	if err != nil {
-		return fmt.Errorf("failed to connect to valkey at %s: %w", c.addr, err)
+		return nil, fmt.Errorf("failed to connect to valkey at %s: %w", c.addr, err)
 	}
-
-	c.conn = conn
-	c.reader = bufio.NewReader(conn)
-
+	r := &respConn{Conn: conn, reader: bufio.NewReader(conn)}
 	if c.password != "" {
-		if err := c.executeCommandLocked("AUTH", c.password); err != nil {
-			_ = c.conn.Close()
-			c.conn = nil
-			c.reader = nil
-			return fmt.Errorf("valkey authentication failed: %w", err)
+		if _, err := r.execute(ctx, "AUTH", c.password); err != nil {
+			_ = r.Close()
+			return nil, fmt.Errorf("valkey authentication failed: %w", err)
 		}
 	}
-
-	return nil
+	return r, nil
 }
 
-func (c *RespClient) executeCommandLocked(args ...string) error {
-	cmd := formatRESPCommand(args...)
-	if _, err := c.conn.Write([]byte(cmd)); err != nil {
-		return err
+func (r *respConn) execute(ctx context.Context, args ...string) (any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-
-	_, err := parseRESP(c.reader)
-	return err
+	stop := context.AfterFunc(ctx, func() { _ = r.Close() })
+	var result any
+	_, err := io.WriteString(r, formatRESPCommand(args...))
+	if err == nil {
+		result, err = parseRESP(r.reader)
+	}
+	// Never hand a connection back to another command if cancellation won.
+	if !stop() {
+		return nil, ctx.Err()
+	}
+	return result, err
 }
 
-func (c *RespClient) executeCommand(args ...string) (any, error) {
-	if err := c.connect(); err != nil {
+func (c *RespClient) executeCommand(ctx context.Context, args ...string) (any, error) {
+	ctx, done, err := c.begin(ctx)
+	if err != nil {
 		return nil, err
 	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	cmd := formatRESPCommand(args...)
-	if _, err := c.conn.Write([]byte(cmd)); err != nil {
-		_ = c.conn.Close()
-		c.conn = nil
-		c.reader = nil
-		return nil, err
+	defer done()
+	ctx, cancel := context.WithTimeout(ctx, respTimeout)
+	defer cancel()
+	select {
+	case c.command <- struct{}{}:
+		defer func() { <-c.command }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 
-	res, err := parseRESP(c.reader)
+	// A queued command can win the slot before its cancellation callback runs.
+	if c.ctx.Err() != nil {
+		return nil, net.ErrClosed
+	}
+	if c.conn == nil {
+		c.conn, err = c.dial(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	res, err := c.conn.execute(ctx, args...)
 	if err != nil {
 		_ = c.conn.Close()
 		c.conn = nil
-		c.reader = nil
 	}
 	return res, err
 }
 
 // Ping checks the Valkey connection.
 func (c *RespClient) Ping(ctx context.Context) error {
-	res, err := c.executeCommand("PING")
+	res, err := c.executeCommand(ctx, "PING")
 	if err != nil {
 		return err
 	}
@@ -165,14 +200,14 @@ func (c *RespClient) SetRoute(ctx context.Context, hostname string, route *Route
 		return fmt.Errorf("failed to marshal route info: %w", err)
 	}
 	key := ValkeyRouteKeyPrefix + hostname
-	_, err = c.executeCommand("SET", key, string(data))
+	_, err = c.executeCommand(ctx, "SET", key, string(data))
 	return err
 }
 
 // GetRoute loads a stored route.
 func (c *RespClient) GetRoute(ctx context.Context, hostname string) (*RouteInfo, error) {
 	key := ValkeyRouteKeyPrefix + hostname
-	res, err := c.executeCommand("GET", key)
+	res, err := c.executeCommand(ctx, "GET", key)
 	if err != nil {
 		return nil, err
 	}
@@ -191,63 +226,62 @@ func (c *RespClient) GetRoute(ctx context.Context, hostname string) (*RouteInfo,
 // DeleteRoute removes a stored route.
 func (c *RespClient) DeleteRoute(ctx context.Context, hostname string) error {
 	key := ValkeyRouteKeyPrefix + hostname
-	_, err := c.executeCommand("DEL", key)
+	_, err := c.executeCommand(ctx, "DEL", key)
 	return err
 }
 
 // Publish sends a pub/sub message.
 func (c *RespClient) Publish(ctx context.Context, channel string, message string) error {
-	_, err := c.executeCommand("PUBLISH", channel, message)
+	_, err := c.executeCommand(ctx, "PUBLISH", channel, message)
 	return err
 }
 
 // Subscribe listens on a channel until ctx is canceled or the client is closed.
 func (c *RespClient) Subscribe(ctx context.Context, channel string, onMessage func(channel, message string)) error {
-	conn, err := net.DialTimeout("tcp", c.addr, 5*time.Second)
+	ctx, done, err := c.begin(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to connect subscription to valkey at %s: %w", c.addr, err)
-	}
-	c.subConn = conn
-	reader := bufio.NewReader(conn)
-
-	if c.password != "" {
-		authCmd := formatRESPCommand("AUTH", c.password)
-		if _, err := conn.Write([]byte(authCmd)); err != nil {
-			_ = conn.Close()
-			return err
-		}
-		if _, err := parseRESP(reader); err != nil {
-			_ = conn.Close()
-			return err
-		}
-	}
-
-	subCmd := formatRESPCommand("SUBSCRIBE", channel)
-	if _, err := conn.Write([]byte(subCmd)); err != nil {
-		_ = conn.Close()
 		return err
+	}
+	setup, cancel := context.WithTimeout(ctx, respTimeout)
+	defer cancel()
+	conn, err := c.dial(setup)
+	if err != nil {
+		done()
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	cleanup := func() {
+		stop()
+		_ = conn.Close()
+		done()
+	}
+	// Each subscription owns a fresh connection. Confirm the first and only
+	// channel before reporting success; idle reads have no setup deadline.
+	reply, err := conn.execute(setup, "SUBSCRIBE", channel)
+	if err != nil {
+		cleanup()
+		return fmt.Errorf("subscribe to route updates: %w", err)
+	}
+	ack, ok := reply.([]any)
+	if !ok || len(ack) != 3 || ack[0] != "subscribe" || ack[1] != channel || ack[2] != int64(1) {
+		cleanup()
+		return errors.New("invalid Valkey subscription acknowledgement")
 	}
 
 	go func() {
-		defer func() { _ = conn.Close() }()
-		for {
-			select {
-			case <-c.subChan:
+		defer cleanup()
+		for ctx.Err() == nil {
+			val, err := parseRESP(conn.reader)
+			if err != nil || ctx.Err() != nil {
 				return
-			case <-ctx.Done():
-				return
-			default:
-				val, err := parseRESP(reader)
-				if err != nil {
-					return
-				}
-				if arr, ok := val.([]any); ok && len(arr) == 3 {
-					msgType, _ := arr[0].(string)
-					ch, _ := arr[1].(string)
-					msg, _ := arr[2].(string)
-					if strings.EqualFold(msgType, "message") && ch == channel {
-						onMessage(ch, msg)
-					}
+			}
+
+			if arr, ok := val.([]any); ok && len(arr) == 3 {
+				msgType, _ := arr[0].(string)
+				ch, _ := arr[1].(string)
+				msg, _ := arr[2].(string)
+				if strings.EqualFold(msgType, "message") && ch == channel {
+					onMessage(ch, msg)
 				}
 			}
 		}
@@ -256,25 +290,19 @@ func (c *RespClient) Subscribe(ctx context.Context, channel string, onMessage fu
 	return nil
 }
 
-// Close shuts down command and subscription connections.
+// Close interrupts outstanding I/O, joins subscriptions and prevents redial.
+// A subscription callback must return rather than calling Close itself.
 func (c *RespClient) Close() error {
 	c.mu.Lock()
+	c.cancel()
+	c.mu.Unlock()
+	c.active.Wait()
+
+	c.mu.Lock()
 	defer c.mu.Unlock()
-
-	select {
-	case <-c.subChan:
-	default:
-		close(c.subChan)
-	}
-
-	if c.subConn != nil {
-		_ = c.subConn.Close()
-		c.subConn = nil
-	}
 	if c.conn != nil {
 		err := c.conn.Close()
 		c.conn = nil
-		c.reader = nil
 		return err
 	}
 	return nil
@@ -322,7 +350,9 @@ func parseRESP(r *bufio.Reader) (any, error) {
 		if _, err := io.ReadFull(r, buf); err != nil {
 			return nil, err
 		}
-		_, _ = r.ReadString('\n')
+		if _, err := r.ReadString('\n'); err != nil {
+			return nil, err
+		}
 		return string(buf), nil
 	case '*':
 		length, err := strconv.Atoi(content)

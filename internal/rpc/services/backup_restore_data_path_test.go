@@ -22,6 +22,7 @@ import (
 	"carbonmine.dev/panel/internal/module"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"carbonmine.dev/panel/internal/staging"
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -336,7 +337,7 @@ func TestRestoreAfterAFailedPublicationIsDiscarded(t *testing.T) {
 	_, err = restore()
 	require.ErrorIs(t, err, ErrRestoreBlockedByOpenBatch, "the rows are still staged")
 
-	batches := NewConfigService(store, &config.Config{}, nil, nil, logger.New())
+	batches := NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	discard := func(itemID string) error {
 		open, openErr := store.OpenUpdateBatch(ctx, serverID)
 		require.NoError(t, openErr)

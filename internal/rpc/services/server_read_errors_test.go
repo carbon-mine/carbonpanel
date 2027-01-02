@@ -28,6 +28,7 @@ import (
 	"carbonmine.dev/panel/internal/platform/download"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // storedServerID is the server every case stores. A handler that answers
@@ -130,7 +131,7 @@ func backupReaders() []serverReader {
 
 func configReaders() []serverReader {
 	build := func(f serverReadFixture) *ConfigService {
-		return NewConfigService(f.store, &appconfig.Config{}, nil, nil, f.log)
+		return NewConfigService(f.store, &appconfig.Config{}, nil, nil, f.log, serverruntime.NewAdmissionCoordinator())
 	}
 	return []serverReader{
 		{name: "ConfigService.GetServerConfig", build: func(_ *testing.T, f serverReadFixture) func(context.Context, string) error {
@@ -289,7 +290,7 @@ func modReaders() []serverReader {
 func lifecycleReaders() []serverReader {
 	server := func(name string, call func(svc *ServerService) func(context.Context, string) error) serverReader {
 		return serverReader{name: "ServerService." + name, build: func(t *testing.T, f serverReadFixture) func(context.Context, string) error {
-			svc := NewServerService(f.store, nil, nil, &appconfig.Config{}, nil, nil, nil, nil, nil, f.log, nil, nil, nil)
+			svc := NewServerService(f.store, nil, nil, &appconfig.Config{}, nil, nil, nil, nil, nil, f.log, nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 			downloads := download.NewManager(t.TempDir(), time.Minute, f.log)
 			t.Cleanup(downloads.Stop)
 			svc.SetServerArchiveDownloads(downloads)

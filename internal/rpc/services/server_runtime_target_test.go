@@ -160,7 +160,7 @@ func TestUpdateServerRefusedRuntimeTargetMoveLeavesConsistentPair(t *testing.T) 
 			require.Nil(t, cfg.ModrinthModpack)
 
 			// The read path stays usable for the consistent pair.
-			configSvc := NewConfigService(svc.store, nil, nil, nil, logger.New())
+			configSvc := NewConfigService(svc.store, nil, nil, nil, logger.New(), svc.admission)
 			_, err = configSvc.GetServerConfig(ctx, connect.NewRequest(&v1.GetServerConfigRequest{ServerId: server.ID}))
 			require.NoError(t, err, "GetServerConfig must still succeed after a refused target move")
 			_, err = svc.StopServer(ctx, connect.NewRequest(&v1.StopServerRequest{Id: server.ID}))
@@ -254,7 +254,7 @@ func TestStagedModVersionChangeMapsToFailedPrecondition(t *testing.T) {
 
 	ctx := ctxWithRole("operator")
 	svc, server := newReviewedModServerService(t, "config-version-guard", 25905)
-	cfgSvc := NewConfigService(svc.store, nil, nil, nil, svc.log)
+	cfgSvc := NewConfigService(svc.store, nil, nil, nil, svc.log, svc.admission)
 	_, err := cfgSvc.UpdateServerConfig(ctx, connect.NewRequest(&v1.UpdateServerConfigRequest{
 		ServerId: server.ID,
 		Updates:  map[string]string{"version": "1.21.4"},

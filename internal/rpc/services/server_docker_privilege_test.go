@@ -22,6 +22,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 )
 
@@ -99,7 +100,7 @@ func newDockerPrivilegeTestService(t *testing.T) (*ServerService, *rbac.Enforcer
 		t.Fatalf("failed to create docker client stub: %v", err)
 	}
 
-	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, enforcer)
+	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, enforcer, serverruntime.NewAdmissionCoordinator())
 	svc.hostMemoryMB = func(context.Context, string) (int64, error) { return 16 * 1024, nil }
 	// Service tests must not open wildcard listeners. Windows Firewall treats
 	// temporary non-loopback listeners in services.test.exe as an inbound app.

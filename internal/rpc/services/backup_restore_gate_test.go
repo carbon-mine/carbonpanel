@@ -20,6 +20,7 @@ import (
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"carbonmine.dev/panel/internal/staging"
 	"connectrpc.com/connect"
 	"gorm.io/gorm"
@@ -151,7 +152,7 @@ func TestRestoreAllowedAfterDiscardingContentWithoutFiles(t *testing.T) {
 	if err != nil || batch == nil {
 		t.Fatalf("open batch = %+v, %v; want the batch that holds the row", batch, err)
 	}
-	batches := NewConfigService(store, &config.Config{}, nil, nil, logger.New())
+	batches := NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	if _, err := batches.DiscardUpdateBatch(ctx, connect.NewRequest(&v1.DiscardUpdateBatchRequest{
 		ServerId:              serverID,
 		ExpectedBatchId:       batch.ID,

@@ -15,12 +15,13 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 func TestToProtoServerDoesNotClaimEnforcedLimitsWithoutDaemon(t *testing.T) {
 	svc := NewServerService(nil, nil, nil, &config.Config{
 		Storage: config.StorageConfig{ContainerWritableMB: 256, WorldQuotaMB: 1024},
-	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil)
+	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 	got := svc.toProtoServer(context.Background(), &storage.Server{ID: "s1", Memory: 2048, WorldSize: 10 << 20})
 	if got.ResourceEnforcement == nil {
 		t.Fatal("ResourceEnforcement is nil")

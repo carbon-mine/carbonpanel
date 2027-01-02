@@ -9,9 +9,12 @@ both start containers, overcommitting the node. This decision adds a gate around
 that check without turning it into a distributed reservation system.
 
 `internal/serverruntime.AdmissionCoordinator` is an instance-owned, cancellable
-keyed mutex. The composition root constructs one coordinator and injects the
-same instance into the RPC `ServerService`, the `Scheduler` and the
-`DeepSleepManager`. Every production start or restart that calls
+keyed mutex. `internal/app/panel` constructs one coordinator per serving panel.
+`rpc.NewServer` passes it to the server, config and proxy services at construction,
+before service recovery. The scheduler receives it through `Config.Admission`
+and passes it to its snapshot engine. The panel also wires it into deep-sleep
+wake and reconciler self-heal before starting those paths. Every production
+start or restart that calls
 `serverruntime.CheckStartCapacity` is covered:
 
 - RPC `StartServer`, `RestartServer` and `RecreateServer` acquire before the
@@ -65,11 +68,10 @@ A persistent lease with a TTL was rejected. A lease would have to define an
 expiry, a renewal protocol, an owner identity and the outcome of a mutation
 whose lease expired mid-flight. Those add crash, clock-skew and uncertain-outcome
 failure modes to a check that already has a durable persisted state as its
-authority. When the gate is absent its own `Acquire` fails closed. The RPC,
-scheduler, reconciler and snapshot constructors supply an instance-owned default
-so a single-instance test or embedding still serialises on that instance, and
-the composition root replaces those with the one shared coordinator.
-`DeepSleepManager` is deliberately stricter: its constructor installs a
+authority. When the gate is absent its own `Acquire` fails closed.
+`rpc.NewServer` rejects a missing coordinator. A private gate in an individual
+service would not serialize it with the other entry points.
+`DeepSleepManager`'s constructor installs a
 fail-closed gate that refuses every wake until `SetAdmissionGate` wires the
 shared coordinator, and wiring a nil coordinator cannot remove it. A separate,
 explicitly named test-only opt-out is the only way to clear the gate. The

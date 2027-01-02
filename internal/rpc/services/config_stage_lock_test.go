@@ -19,6 +19,7 @@ import (
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -48,7 +49,7 @@ func TestBatchWindowEditReportsADatabaseLockAsInternal(t *testing.T) {
 	}
 	store := open()
 	competing := open()
-	svc := NewConfigService(store, &config.Config{}, nil, nil, logger.New())
+	svc := NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 
 	server := &storage.Server{ID: "window-lock", Name: "window-lock", Status: storage.StatusStopped}
 	require.NoError(t, store.CreateServer(ctx, server))

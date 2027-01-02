@@ -11,6 +11,7 @@ import (
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"carbonmine.dev/panel/internal/staging"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,7 @@ func newRuntimeTargetFixture(t *testing.T, id string) (*storage.Store, *storage.
 	modSvc := NewModService(store, nil, um, logger.New())
 	modSvc.SetModUpdateLookup(newPreviewFixture())
 	modSvc.SetModCandidateFetcher(&modUpdateFetchFixture{data: []byte("next")})
-	configSvc := NewConfigService(store, nil, nil, nil, logger.New())
+	configSvc := NewConfigService(store, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	return store, server, modSvc, configSvc
 }
 
@@ -73,7 +74,7 @@ func TestDirectRuntimeChangeDuringReviewedModStagingIsRefused(t *testing.T) {
 	live := filepath.Join(mods, "mod.jar")
 	require.NoError(t, os.WriteFile(live, []byte("installed"), 0o600))
 
-	configSvc := NewConfigService(store, nil, nil, nil, logger.New())
+	configSvc := NewConfigService(store, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	var directErr error
 	fetcher := &modUpdateFetchByFileFixture{
 		data: map[string][]byte{"mod-2.jar": []byte("next")},

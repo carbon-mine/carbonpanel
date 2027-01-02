@@ -21,6 +21,7 @@ import (
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rpc/handlers"
 	"carbonmine.dev/panel/internal/scheduler"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -314,7 +315,7 @@ func TestRacedDiscardCannotOrphanStagedModPayload(t *testing.T) {
 	svc.SetModCandidateFetcher(&modUpdateFetchByFileFixture{
 		data: map[string][]byte{"a.jar": []byte("next-a")},
 	})
-	configSvc := NewConfigService(store, nil, nil, nil, logger.New())
+	configSvc := NewConfigService(store, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	discard := func() error {
 		batch, err := store.OpenUpdateBatch(ctx, server.ID)
 		if err != nil {
@@ -528,7 +529,7 @@ func TestConfigServiceRequiresReviewedBatchWindow(t *testing.T) {
 	live := filepath.Join(server.DataPath, "mods", "mod.jar")
 	require.NoError(t, os.MkdirAll(filepath.Dir(live), 0o700))
 	require.NoError(t, os.WriteFile(live, []byte("installed"), 0o600))
-	cfgSvc := NewConfigService(store, nil, nil, nil, logger.New())
+	cfgSvc := NewConfigService(store, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	modSvc := NewModService(store, nil, um, logger.New())
 	modSvc.SetModUpdateLookup(newPreviewFixture())
 	modSvc.SetModCandidateFetcher(&modUpdateFetchFixture{data: []byte("next")})
@@ -622,7 +623,7 @@ func TestConfigServiceRequiresReviewedBatchWindow(t *testing.T) {
 func TestDiscardUpdateBatchPreservesTypedRefusals(t *testing.T) {
 	ctx := context.Background()
 	store, server, um := newContentStageFixture(t, "discard-typed", storage.StatusStopped)
-	configSvc := NewConfigService(store, nil, nil, nil, logger.New())
+	configSvc := NewConfigService(store, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_ = um
 
 	_, err := configSvc.DiscardUpdateBatch(ctx, connect.NewRequest(&v1.DiscardUpdateBatchRequest{
