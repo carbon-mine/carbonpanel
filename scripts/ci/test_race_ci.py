@@ -202,7 +202,11 @@ class PackageExperimentTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "trial.json"
-        self.whole = [*race_ci.PACKAGE_MS, self.services + "/sub", self.rpc + "/new"]
+        self.unweighted_whole = [
+            self.base + name
+            for name in ("app/panel", "integration/routing", "operation", "platform/logger", "rpc/new")
+        ]
+        self.whole = [*race_ci.PACKAGE_MS, *self.unweighted_whole, self.services + "/sub"]
         self.delegated = [self.scheduler, self.rpc, self.services]
         self.listing = [*self.whole, *self.delegated]
         self.failure = None
@@ -260,6 +264,11 @@ class PackageExperimentTests(unittest.TestCase):
         return json.loads(self.path.read_text(encoding="utf-8"))
 
     def test_cli_partitions_both_inventories_and_exact_whole_paths_in_both_modes(self):
+        self.assertTrue(set(self.unweighted_whole).isdisjoint(race_ci.PACKAGE_MS))
+        self.assertIn("./internal/app/panel/...", race_ci.PACKAGE_PATTERNS)
+        self.assertIn("./internal/integration/routing/", race_ci.PACKAGE_PATTERNS)
+        self.assertIn("./internal/operation/", race_ci.PACKAGE_PATTERNS)
+        self.assertIn("./internal/platform/logger/", race_ci.PACKAGE_PATTERNS)
         for count in (2, 3):
             serial = []
             for parallel in (1, 2):
