@@ -99,6 +99,21 @@ class BenchmarkReportTests(unittest.TestCase):
         for key in ('batch_s', 'mean_s', 'successes_per_hour'):
             self.assertIsNone(row[key])
 
+    def test_full_cancelled_replica_or_stopped_gate_excludes_the_entire_batch(self):
+        for conclusion, gate in (('cancelled', 'success'), ('cancelled', 'failure'), ('cancelled', 'cancelled'),
+                                 ('failure', 'cancelled'), ('failure', 'skipped')):
+            with self.subTest(conclusion=conclusion, gate=gate):
+                stopped = receipt(2, size=2, gate_end=60)
+                first = stopped['replicas'][0]
+                first['conclusion'] = conclusion
+                first['jobs'][0]['conclusion'] = gate
+                data = report.compare([stopped, receipt(size=2)])
+                self.assertEqual(data['grid'][4]['medians']['batch_s'], 18)
+                self.assertEqual(data['grid'][4]['batches'], 1)
+                row, = data['interrupted']
+                self.assertEqual(row['conclusions'], {conclusion: 1, 'success': 1})
+                self.assertGreater(row['observed_runner_minutes'], 0)
+
     def test_collected_cancellation_preserves_workflow_intervals_and_observed_cost(self):
         plan = dict(experiment=EXPERIMENT, revision=SHA, variant='baseline', replicas=1)
         run = dict(run_for(1), status='completed', conclusion='cancelled',

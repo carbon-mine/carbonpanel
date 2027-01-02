@@ -129,17 +129,18 @@ def replica(raw, parents, partial):
         parents = {**parents, UNEXPANDED_RACE: [SCOPE], GATE: [*parents[GATE], UNEXPANDED_RACE]}
     gate = jobs.get(GATE)
     if raw['conclusion'] == 'success' or (gate and gate['conclusion'] == 'success'):
-        require(full and raw['conclusion'] == 'success' and all(j['conclusion'] == 'success' for j in jobs.values()),
-                'success requires all jobs')
-    interrupted = partial or not full or raw['conclusion'] == 'cancelled'
+        require(full and raw['conclusion'] in ('success', 'cancelled') and
+                all(j['conclusion'] == 'success' for j in jobs.values()), 'success requires all jobs')
+    stopped_gate = not gate or gate['conclusion'] in ('cancelled', 'skipped')
+    interrupted = partial or not full or raw['conclusion'] == 'cancelled' or stopped_gate
     for name, job in jobs.items():
         job['runner_wait_s'] = runner_wait(job, (jobs.get(n, {}) for n in parents[name]), interrupted)
     active = [j for j in jobs.values() if j['conclusion'] != 'skipped']
     first_job = complete(min, (j['created_at'] for j in active))
-    finish = gate['completed_at'] if gate and gate['conclusion'] not in ('cancelled', 'skipped') else None
+    finish = None if stopped_gate else gate['completed_at']
     ratios = {suite: balance(jobs.values(), suite) if full else None for suite in ('Packages', 'Services')}
     return dict(id=raw['id'], run_id=raw['run_id'], attempt=1, conclusion=raw['conclusion'],
-                full_topology=full, submitted_at=submitted, created_at=workflow, run_started_at=attempt,
+                full_topology=full, interrupted=interrupted, submitted_at=submitted, created_at=workflow, run_started_at=attempt,
                 gate_completed_at=finish, developer_s=seconds(finish, submitted),
                 first_start=complete(min, (j['started_at'] for j in active)),
                 submission_to_workflow_s=seconds(workflow, submitted), workflow_to_attempt_s=seconds(attempt, workflow),
@@ -180,7 +181,7 @@ def batch(raw):
     ids = {r['id'] for r in replicas}
     expected = set(range(1, size + 1))
     require(len(ids) == len(items) and ids <= expected and (partial or ids == expected), 'invalid replica IDs')
-    comparable = not partial and all(r['full_topology'] for r in replicas)
+    comparable = not any(r['interrupted'] for r in replicas)
     first = complete(min, (r['submitted_at'] for r in replicas))
     duration = seconds(complete(max, (r['gate_completed_at'] for r in replicas)), first) if comparable else None
     results = Counter(r['conclusion'] for r in replicas)
