@@ -37,18 +37,18 @@ GNU_TIME = "/usr/bin/time" if sys.platform == "linux" and os.access("/usr/bin/ti
 # OSS-590 median whole-package elapsed milliseconds, not sums of test events.
 # These hints neither select packages nor match descendants by prefix.
 PACKAGE_MS = {
-    "github.com/athNdev/carbon-panel/internal/activity": 1355,
-    "github.com/athNdev/carbon-panel/internal/auth": 404180,
-    "github.com/athNdev/carbon-panel/internal/db": 384259,
-    "github.com/athNdev/carbon-panel/internal/docker": 173897,
-    "github.com/athNdev/carbon-panel/internal/metrics": 45011,
-    "github.com/athNdev/carbon-panel/internal/module": 293138,
-    "github.com/athNdev/carbon-panel/internal/proxy": 89404,
-    "github.com/athNdev/carbon-panel/internal/reconciler": 8206,
-    "github.com/athNdev/carbon-panel/internal/rpc/handlers": 213750,
-    "github.com/athNdev/carbon-panel/internal/s3": 2382,
-    "github.com/athNdev/carbon-panel/internal/snapshot": 94573,
-    "github.com/athNdev/carbon-panel/internal/ws": 49662,
+    "carbonmine.dev/panel/internal/activity": 1355,
+    "carbonmine.dev/panel/internal/auth": 404180,
+    "carbonmine.dev/panel/internal/db": 384259,
+    "carbonmine.dev/panel/internal/docker": 173897,
+    "carbonmine.dev/panel/internal/metrics": 45011,
+    "carbonmine.dev/panel/internal/module": 293138,
+    "carbonmine.dev/panel/internal/proxy": 89404,
+    "carbonmine.dev/panel/internal/reconciler": 8206,
+    "carbonmine.dev/panel/internal/rpc/handlers": 213750,
+    "carbonmine.dev/panel/internal/s3": 2382,
+    "carbonmine.dev/panel/internal/snapshot": 94573,
+    "carbonmine.dev/panel/internal/ws": 49662,
 }
 
 

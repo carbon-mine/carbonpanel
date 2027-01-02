@@ -80,6 +80,14 @@ hits. There are 95 rpc, 292 scheduler and 938 services entries, including
 measured zeros. These are scheduling hints, not wall-time or speedup estimates.
 The compiled inventory, not the snapshot, determines membership.
 
+OSS-590 recorded `github.com/athNdev/carbon-panel` import paths. After the
+[Go module migration](../../docs/development/go-module-migration.md), the
+planner keys use `carbonmine.dev/panel`. Only the module prefix changed for
+all 12 `PACKAGE_MS` entries and the three snapshot packages. The exact
+`/internal/...` suffixes, test names and durations are unchanged. These are
+historical measurements, not timings of the new module. Keep original reports
+intact; use the same prefix mapping when comparing whole-package medians.
+
 To reproduce, extract the three `race-<lane>-<attempt>` artifacts for each
 attempt under `attempt1/`, `attempt2/`, `attempt3/` outside the checkout. For a
 refresh, collect three passes at one revision with `GITHUB_SHA` set and append
@@ -94,6 +102,8 @@ import json, sys
 from pathlib import Path
 from statistics import median
 
+oss590 = "20a7da98f504ebdcf5977c585eaf7b2272a46be4"
+current = "carbonmine.dev/panel"
 runs = []
 revisions = set()
 for i in (1, 2, 3):
@@ -104,9 +114,13 @@ for i in (1, 2, 3):
         assert report["status"] == "pass"
         revisions.add(report["revision"])
         lanes.append(report["lane"])
-        for package, result in report["packages"].items():
-            if not package.endswith(("/internal/rpc", "/internal/scheduler", "/internal/rpc/services")):
+        source = "github.com/athNdev/carbon-panel" if report["revision"] == oss590 else current
+        for path, result in report["packages"].items():
+            assert path.startswith(source + "/internal/")
+            suffix = path.removeprefix(source)
+            if suffix not in ("/internal/rpc", "/internal/scheduler", "/internal/rpc/services"):
                 continue
+            package = current + suffix
             for name, test in result["tests"].items():
                 assert "/" not in name and (package, name) not in samples
                 assert test["status"] in ("pass", "skip") and test["seconds"] >= 0

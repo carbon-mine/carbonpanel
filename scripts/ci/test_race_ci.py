@@ -82,6 +82,19 @@ class RaceCITests(unittest.TestCase):
 
 
 class RacePlannerTests(unittest.TestCase):
+    def test_reviewed_timings_match_current_go_import_paths(self):
+        manifest = Path(__file__).resolve().parents[2] / "go.mod"
+        lines = manifest.read_text(encoding="utf-8").splitlines()
+        module = next(line.split()[1] for line in lines if line.startswith("module "))
+        base = module + "/internal/"
+        whole = ("activity", "auth", "db", "docker", "metrics", "module", "proxy", "reconciler",
+                 "rpc/handlers", "s3", "snapshot", "ws")
+        self.assertEqual(set(race_ci.PACKAGE_MS), {base + name for name in whole})
+        snapshot = json.loads(race_ci.SNAPSHOT.read_text(encoding="utf-8"))
+        self.assertEqual({path: len(tests) for path, tests in snapshot.items()}, {
+            base + "rpc": 95, base + "scheduler": 292, base + "rpc/services": 938,
+        })
+
     def test_longest_first_uses_current_median_including_zero_and_stable_ties(self):
         names = ["TestC", "TestB", "Example", "BenchmarkLoad", "TestA", "TestZero", "FuzzRead"]
         weights = {"TestA": 10, "TestB": 6, "TestC": 4, "TestZero": 0, "TestGone": 200}
@@ -174,7 +187,7 @@ class RacePlannerTests(unittest.TestCase):
 
 
 class PackageExperimentTests(unittest.TestCase):
-    base = "github.com/athNdev/carbon-panel/internal/"
+    base = "carbonmine.dev/panel/internal/"
     scheduler, rpc = base + "scheduler", base + "rpc"
     services = rpc + "/services"
     inventory = ["TestA", "FuzzNew", "TestB", "Example", "BenchmarkLoad"]

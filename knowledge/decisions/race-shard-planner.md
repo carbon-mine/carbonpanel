@@ -23,6 +23,9 @@ sources:
   Partition each delegated package's compiled inventory, verify selected
   passes or skips, and exclude only exact delegated paths from whole-package
   execution. Keep all indices on the same revision, build environment and count.
+- Key both weight tables by current full Go import paths. OSS-590 predates
+  the [module migration](../../docs/development/go-module-migration.md); only
+  the module prefix changed, not the package suffixes, tests or measurements.
 - The packages experiment balances whole paths separately from the scheduler
   and rpc test splits. Keep services on their original halves. Require each
   assigned package's terminal result and propagate every child failure, even

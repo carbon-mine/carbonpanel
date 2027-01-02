@@ -37,8 +37,8 @@
 - [Frontend accessibility coverage](frontend-a11y-coverage.md) — Component and real application-route accessibility are tested in a real DOM and a real Chromium journey, not by matching source text.
 - [Frontend server inventory ownership](server-inventory.md) — Server reads, lifecycle requests and status presentation share generation guards and account-scoped state.
 - [Geyser safe bind default](geyser-safe-bind.md) — A standalone Geyser entrypoint defaults to a loopback Bedrock bind; an explicit BEDROCK_ADDRESS is the opt-in to wider exposure.
-- [Go race timing and shard coverage](race-shard-planner.md) — Plan opt-in splits from compiled inventory, not a timing snapshot.
 - [Go module and generated client boundary](go-module-boundary.md) — External Go consumers import protobuf and Connect clients from carbonmine.dev/panel, not Panel implementation packages.
+- [Go race timing and shard coverage](race-shard-planner.md) — Plan opt-in splits from compiled inventory, not a timing snapshot.
 - [Homepage entry paths and channel-neutral metadata](homepage-entry-paths.md) — Keep Install and the hosted live demo as the hero's two ways in, with samples subordinate and no version claim.
 - [Homepage UI fragments](homepage-fragments.md) — Render real panel feature components as isolated, browser-local homepage examples.
 - [Homepage UI fragments — Decision](homepage-fragments-decision.md) — The homepage reuses feature components consumed by the installed panel. It

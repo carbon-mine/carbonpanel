@@ -1,5 +1,5 @@
 {
-  "github.com/athNdev/carbon-panel/internal/rpc": {
+  "carbonmine.dev/panel/internal/rpc": {
     "TestActivityLogsAreScopedToTheGrantedServer": 3.29,
     "TestActivityLogsRequireAuthentication": 3.1,
     "TestAuthInterceptorExtractionParity": 2.42,
@@ -96,7 +96,7 @@
     "TestWorldViewProcedurePermissionEnforcement": 2.36,
     "TestWorldViewProxyMountedBeforeCatchAll": 2.3
   },
-  "github.com/athNdev/carbon-panel/internal/scheduler": {
+  "carbonmine.dev/panel/internal/scheduler": {
     "TestApplyBatchConfigReadFailureAfterModuleRecreateRetainsEarlierModule": 1.64,
     "TestApplyBatchDefiniteServerRecreateFailureAfterModuleRecreateIsUncertain": 1.57,
     "TestApplyBatchHostExtensionDenialAfterModuleRecreateRetainsEarlierModule": 1.53,
@@ -390,7 +390,7 @@
     "TestVerifyZipArchive": 0.01,
     "TestWaitForBootTimeout": 5.54
   },
-  "github.com/athNdev/carbon-panel/internal/rpc/services": {
+  "carbonmine.dev/panel/internal/rpc/services": {
     "TestActionContextRefusesEmptyServerWithArgumentError": 0.81,
     "TestAddObservationsToBundleMarksStaleWithoutPrivateData": 0.85,
     "TestAdditionalPortRuntimeChanged": 0,
