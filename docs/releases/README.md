@@ -416,7 +416,9 @@ Publication refuses invalid versions, verification/test namespaces, unverified
 or stale commits, moved tags, already-published versions and a second,
 conflicting image digest for the same version. Module images use the same
 boundary: a `mod-*` tag push builds without pushing, and publication requires an
-explicit dispatch with the module version. Main CD owns the `nightly` alias.
+explicit dispatch with the module version. For both read-only staging and
+publication, the requested module tag must exist and resolve to the checked-out
+commit. Select the matching ref when dispatching. Main CD owns the `nightly` alias.
 
 The module workflow and `make modules` select **Geyser and Status** by name,
 not by scanning Dockerfiles. The local targets `make module-geyser` and

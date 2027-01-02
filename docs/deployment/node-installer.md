@@ -29,7 +29,7 @@ never edit this package's files.
 
 ### CLI (operator/guest-facing)
 
-Command: `scripts/install-node.sh <verb> [flags] [--apply]`, backed by the
+Command: `bash scripts/install-node.sh <verb> [flags] [--apply]`, backed by the
 compiled `cmd/carbon-node-installer` binary (selected with
 `CARBON_NODE_INSTALLER_BIN`). Mutating verbs are dry-run until `--apply`;
 `verify` and `status` are read-only.

@@ -15,7 +15,7 @@ sources:
   `python -m deploy.node.installer.test_node_installer_fixture` (offline,
   synthetic keys only). Run the module directly, not through unittest.
 - Edit `deploy/node/installer/install-node.sh` and refresh the standalone
-  `scripts/install-node.sh` for guests using `CARBON_NODE_INSTALLER_BIN`.
+  `bash scripts/install-node.sh` for guests using `CARBON_NODE_INSTALLER_BIN`.
   Only the checkout depth in `ROOT` differs; the fixture compares the bytes.
 - Confirm no exported function writes outside its supplied directories and no
   generated metadata contains the secret, private key or credential.
