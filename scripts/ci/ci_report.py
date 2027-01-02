@@ -70,9 +70,8 @@ class RunContext:
     gate_result: str = ""
 
     @classmethod
-    def from_env(cls, env: dict[str, str]) -> tuple["RunContext", str]:
+    def from_env(cls, env: dict[str, str]) -> "RunContext":
         required = [
-            "GITHUB_TOKEN",
             "GITHUB_API_URL",
             "GITHUB_SERVER_URL",
             "GITHUB_REPOSITORY",
@@ -95,7 +94,7 @@ class RunContext:
             scope_result=env.get("SCOPE_RESULT", ""),
             gate_result=env.get("GATE_RESULT", ""),
         )
-        return context, env["GITHUB_TOKEN"]
+        return context
 
 
 @dataclass(frozen=True)
@@ -544,10 +543,9 @@ def validate_repo_and_attempt(repository: str, run_id: str, run_attempt: str) ->
         raise ReportError("invalid run id or attempt")
 
 
-def github_request(url: str, token: str) -> Any:
+def github_request(url: str) -> Any:
     request = Request(url, headers={
         "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "carbonpanel-ci-report",
     })
@@ -561,23 +559,23 @@ def github_request(url: str, token: str) -> Any:
         raise ReportError(f"GitHub request failed: {error.__class__.__name__}") from error
 
 
-def fetch_attempt_start(api_url: str, token: str, repository: str, run_id: str, run_attempt: str) -> datetime | None:
+def fetch_attempt_start(api_url: str, repository: str, run_id: str, run_attempt: str) -> datetime | None:
     validate_repo_and_attempt(repository, run_id, run_attempt)
     url = f"{api_url}/repos/{repository}/actions/runs/{run_id}/attempts/{run_attempt}"
-    payload, _ = github_request(url, token)
+    payload, _ = github_request(url)
     if not isinstance(payload, dict):
         raise ReportError("GitHub attempt response was not an object")
     return parse_time(payload.get("run_started_at"))
 
 
-def fetch_attempt_jobs(api_url: str, token: str, repository: str, run_id: str, run_attempt: str) -> list[dict[str, Any]]:
+def fetch_attempt_jobs(api_url: str, repository: str, run_id: str, run_attempt: str) -> list[dict[str, Any]]:
     validate_repo_and_attempt(repository, run_id, run_attempt)
     page = 1
     jobs: list[dict[str, Any]] = []
     while True:
         query = urlencode({"per_page": "100", "page": str(page)})
         url = f"{api_url}/repos/{repository}/actions/runs/{run_id}/attempts/{run_attempt}/jobs?{query}"
-        payload, headers = github_request(url, token)
+        payload, headers = github_request(url)
         page_jobs = payload.get("jobs") if isinstance(payload, dict) else None
         if not isinstance(page_jobs, list):
             raise ReportError("GitHub jobs response did not contain a jobs list")
@@ -592,7 +590,7 @@ def render_error(error: Exception) -> str:
     return "\n".join([
         "## CI run report",
         "",
-        "Reporter could not collect the attempt-scoped GitHub Actions jobs. The merge gate remains the authority.",
+        "Reporter could not collect the attempt-scoped GitHub Actions jobs. Timings and results unknown. The merge gate remains the authority.",
         "",
         f"- Error: `{markdown_text(error.__class__.__name__)}: {markdown_text(error)}`",
         "",
@@ -612,12 +610,12 @@ def write_summary(markdown: str, summary_path: str | None) -> None:
 def main() -> int:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     try:
-        context, token = RunContext.from_env(os.environ)
+        context = RunContext.from_env(os.environ)
         try:
-            attempt_started_at = fetch_attempt_start(context.api_url, token, context.repository, context.run_id, context.run_attempt)
+            attempt_started_at = fetch_attempt_start(context.api_url, context.repository, context.run_id, context.run_attempt)
         except ReportError:
             attempt_started_at = None
-        jobs = fetch_attempt_jobs(context.api_url, token, context.repository, context.run_id, context.run_attempt)
+        jobs = fetch_attempt_jobs(context.api_url, context.repository, context.run_id, context.run_attempt)
         markdown = render_report(build_report(jobs, context, attempt_started_at))
     except Exception as error:  # keep the optional reporter from changing merge eligibility
         markdown = render_error(error)

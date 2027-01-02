@@ -20,7 +20,8 @@ sources:
 - PR race lanes write best-effort step summaries. Preserve test exit status,
   explicit timing-file behavior and the unchanged unsharded main command.
 - The read-only PR/queue reporter follows the gate. It is not a gate dependency,
-  a publication signal or a required check. Do not grant the gate a token.
+  a publication signal or a required check. Use public job metadata without
+  a token. Keep Actions permissions off both the gate and the reporter.
 - Compare the expected job inventory to the exact attempt. Never substitute
   previous-attempt timings for missing jobs. Treat unknown data as unknown,
   not as a successful test, an approved skip or free compute.

@@ -854,7 +854,6 @@ jobs:
     if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     continue-on-error: true
     permissions:
-      actions: read
       contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -866,7 +865,6 @@ jobs:
           sparse-checkout: scripts/ci
       - name: Summarize completed work
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           GATE_RESULT: ${{ needs.merge-queue-gate.result }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           PRESENTATION_ONLY: ${{ needs.scope.outputs.presentation_only }}

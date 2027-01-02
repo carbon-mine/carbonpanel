@@ -31,7 +31,9 @@ and a successful gate to be reported as approved. See the
   measurement of time saved at the gate. Without a matching baseline the
   estimate is unknown.
 
-The reporter has read-only Actions and contents access. It never supplies
+Checkout has read-only contents access. The Python reporter uses the public
+Actions API without a token. Rate limiting or private repositories can leave
+results unknown without changing the gate. The report never supplies
 release evidence. To roll back, remove the downstream job and the
 `CI_RACE_SUMMARY` opt-in, then update their contract tests. Do not change
 the gate, race matrix or publication rules.

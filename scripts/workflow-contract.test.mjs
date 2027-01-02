@@ -620,7 +620,8 @@ test('CI summaries are optional and downstream of the permissionless gate', () =
   assert.match(report, /^    needs: \[scope, merge-queue-gate\]$/m);
   assert.match(report, /^    if: always\(\) && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)$/m);
   assert.match(report, /^    continue-on-error: true$/m);
-  assert.match(report, /permissions:\n      actions: read\n      contents: read\n    runs-on:/);
+  assert.match(report, /permissions:\n      contents: read\n    runs-on:/);
+  assert.doesNotMatch(report, /github\.token|GITHUB_TOKEN|actions: read/);
   assert.match(report, /persist-credentials: false/);
   assert.match(report, /run: python3 -m scripts\.ci\.ci_report/);
   assert.doesNotMatch(report, /: write|secrets\.|upload-artifact|download-artifact/);

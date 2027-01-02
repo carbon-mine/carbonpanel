@@ -213,14 +213,14 @@ class CIReportTest(unittest.TestCase):
             return Response(payload, link)
 
         with patch("scripts.ci.ci_report.urlopen", fake_urlopen):
-            jobs = ci_report.fetch_attempt_jobs("https://api.github.test", "token-value", "owner/repo", "123", "3")
+            jobs = ci_report.fetch_attempt_jobs("https://api.github.test", "owner/repo", "123", "3")
 
         self.assertEqual([item["name"] for item in jobs], ["CI / Change Scope", "Merge Queue Gate"])
         self.assertEqual(len(calls), 2)
         self.assertIn("/repos/owner/repo/actions/runs/123/attempts/3/jobs?", calls[0][0])
         self.assertIn("page=1", calls[0][0])
         self.assertIn("page=2", calls[1][0])
-        self.assertEqual(calls[0][1]["Authorization"], "Bearer token-value")
+        self.assertTrue(all("Authorization" not in headers for _, headers, _ in calls))
         self.assertEqual(calls[0][2], 30)
 
     def test_main_writes_error_summary_without_failing_optional_reporter(self):
@@ -232,7 +232,7 @@ class CIReportTest(unittest.TestCase):
             contents = summary.read_text(encoding="utf-8")
         self.assertIn("Reporter could not collect", contents)
         self.assertIn("merge gate remains the authority", contents)
-        self.assertIn("GITHUB_TOKEN", contents)
+        self.assertIn("GITHUB_RUN_ID", contents)
 
 
 if __name__ == "__main__":
