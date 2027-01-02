@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/containerd/errdefs"
 	"github.com/google/uuid"
 	"github.com/moby/moby/api/types/container"
 	"github.com/robfig/cron/v3"
@@ -995,8 +996,9 @@ func (s *Scheduler) executeTaskAtDepth(ctx context.Context, task *storage.Schedu
 		output, execErr = s.runTaskType(execCtx, server, task, eventType, eventData, execution.ID, &modBudget)
 		// A staged-batch conflict is an admission refusal owned by another
 		// lifecycle operation, not a transient planner failure; retrying the
-		// same slot would only repeat it.
-		if errors.Is(execErr, storage.ErrUpdateBatchConflict) {
+		// same slot would only repeat it. A start whose outcome is unknown
+		// may already be running; only reconciliation should resolve it.
+		if errors.Is(execErr, storage.ErrUpdateBatchConflict) || errors.Is(execErr, errStartOutcomeUnknown) {
 			break
 		}
 		if execErr == nil || attempt >= retries || execCtx.Err() != nil || modBudget.exhausted {
@@ -1701,7 +1703,7 @@ func (s *Scheduler) executeStartTask(ctx context.Context, server *storage.Server
 		return "server started with staged configuration", nil
 	}
 
-	if err := dockerCli.StartContainer(ctx, server.ContainerID); err != nil {
+	if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.StartContainer, ""); err != nil {
 		return "", fmt.Errorf("failed to start: %w", err)
 	}
 
@@ -1711,10 +1713,9 @@ func (s *Scheduler) executeStartTask(ctx context.Context, server *storage.Server
 	server.Status = storage.StatusStarting
 	now := time.Now()
 	server.LastStarted = &now
-	if err := s.store.UpdateServerFields(ctx, server.ID, map[string]interface{}{
-		"status":       storage.StatusStarting,
-		"last_started": now,
-	}); err != nil {
+	saveCtx, cancel := startPersistenceContext(ctx, true)
+	defer cancel()
+	if err := serverruntime.PersistStarted(saveCtx, s.store, server); err != nil {
 		return "", fmt.Errorf("server started but status could not be saved: %w", err)
 	}
 	s.refreshRouteAfterLifecycle(ctx, server.ID, "start")
@@ -1765,14 +1766,12 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 	}
 	startedContainer := false
 	if status == storage.StatusPaused {
-		if err := dockerCli.UnpauseContainer(ctx, server.ContainerID); err != nil {
+		if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.UnpauseContainer, ""); err != nil {
 			return fmt.Errorf("failed to unpause server container: %w", err)
 		}
 		status = storage.StatusStarting
 	} else if status != storage.StatusRunning && status != storage.StatusUnhealthy {
-		if err := dockerCli.StartContainer(ctx, server.ContainerID); err != nil {
-			server.Status = storage.StatusError
-			_ = s.store.UpdateServerFields(ctx, server.ID, map[string]interface{}{"status": server.Status})
+		if err := dispatchStart(ctx, s.store, server, dockerCli, dockerCli.StartContainer, storage.StatusError); err != nil {
 			return fmt.Errorf("failed to start server container: %w", err)
 		}
 		status = storage.StatusStarting
@@ -1806,9 +1805,74 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 	return nil
 }
 
+var errStartOutcomeUnknown = errors.New("container start outcome unknown; awaiting reconciliation")
+
+// dispatchStart is the last cancellation point before starting or unpausing.
+// Keep admission while awaiting the reply. If it is lost, inspect once rather
+// than repeating a mutation Docker may already have accepted. A blank failure
+// status preserves callers that leave the row alone on a definite failure.
+func dispatchStart(ctx context.Context, store *storage.Store, server *storage.Server, client stagedLifecycleDocker, dispatch func(context.Context, string) error, failureStatus storage.ServerStatus) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	dispatchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	err := dispatch(dispatchCtx, server.ContainerID)
+	cancel()
+	if err == nil {
+		return nil
+	}
+	if runtimeOutcomeUncertain(err) {
+		active, observeErr := observeDispatchedStart(ctx, client, server.ContainerID)
+		if active {
+			return nil
+		}
+		if observeErr != nil {
+			// Reserve capacity for reconciliation and shutdown, but don't
+			// advance LastStarted or acknowledge a staged publication.
+			failureStatus = storage.StatusStarting
+			err = errors.Join(err, errStartOutcomeUnknown, observeErr)
+		}
+	}
+	if failureStatus == "" {
+		return err
+	}
+	server.Status = failureStatus
+	saveCtx, cancel := startPersistenceContext(ctx, true)
+	defer cancel()
+	return errors.Join(err, store.UpdateServerFields(saveCtx, server.ID, map[string]any{"status": failureStatus}))
+}
+
+func observeDispatchedStart(ctx context.Context, client stagedLifecycleDocker, id string) (bool, error) {
+	observeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	state, err := client.ObserveContainer(observeCtx, id)
+	if errdefs.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect after start: %w", err)
+	}
+	if state == nil || state.ContainerID != id {
+		return false, fmt.Errorf("inspect after start did not confirm container %q", id)
+	}
+	switch state.Status {
+	case storage.StatusRunning, storage.StatusStarting, storage.StatusUnhealthy:
+		if state.Running {
+			return true, nil
+		}
+	case storage.StatusPaused:
+		return false, nil
+	case storage.StatusStopped:
+		if !state.Running {
+			return false, nil
+		}
+	}
+	return false, fmt.Errorf("inconclusive state after start: %s (running=%t)", state.Status, state.Running)
+}
+
 // Once Docker accepts a start or unpause, the next admission check needs its
-// persisted reservation even if shutdown cancels the caller. Bound that write
-// while the node gate is held; observations and wake preparation stay cancelable.
+// persisted reservation even if shutdown cancels the caller. Initial inspection
+// and wake preparation stay cancelable.
 func startPersistenceContext(ctx context.Context, started bool) (context.Context, context.CancelFunc) {
 	if !started {
 		return ctx, func() {}
@@ -1858,6 +1922,7 @@ func (s *Scheduler) checkNodeMemoryCapacity(ctx context.Context, server *storage
 }
 
 type stagedLifecycleDocker interface {
+	ObserveContainer(ctx context.Context, containerID string) (*docker.ContainerState, error)
 	RecreateContainer(ctx context.Context, oldContainerID string, server *storage.Server, serverConfig *storage.ServerConfig) (*docker.RecreateContainerResult, error)
 	StartContainer(ctx context.Context, containerID string) error
 	ResolveContainer(ctx context.Context, serverID string) (*container.Summary, error)
@@ -2013,7 +2078,7 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 		return true, fmt.Errorf("failed to recreate server with staged configuration: %w", recreateErr)
 	}
 	if startReplacement && !result.WasRunning {
-		if err := serverruntime.Start(ctx, store, dockerClient, server); err != nil {
+		if err := dispatchStart(ctx, store, server, dockerClient, dockerClient.StartContainer, storage.StatusError); err != nil {
 			return true, fmt.Errorf("failed to start recreated server: %w", err)
 		}
 	}
