@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from scripts import race_ci
 from scripts.race_matrix import race_matrix
@@ -170,6 +171,188 @@ class RacePlannerTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     race_ci.run("split-packages", delegated=["rpc"])
                 run.assert_not_called()
+
+
+class PackageExperimentTests(unittest.TestCase):
+    base = "github.com/athNdev/carbon-panel/internal/"
+    scheduler, rpc = base + "scheduler", base + "rpc"
+    services = rpc + "/services"
+    inventory = ["TestA", "FuzzNew", "TestB", "Example", "BenchmarkLoad"]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "trial.json"
+        self.whole = [*race_ci.PACKAGE_MS, self.services + "/sub", self.rpc + "/new"]
+        self.delegated = [self.scheduler, self.rpc, self.services]
+        self.listing = [*self.whole, *self.delegated]
+        self.failure = None
+        self.barrier = None
+        self.enterContext(patch.object(race_ci, "GNU_TIME", None))
+        self.enterContext(patch.object(subprocess, "check_output", side_effect=self.discover))
+        self.compile = self.enterContext(patch.object(subprocess, "run"))
+        self.launch = self.enterContext(patch.object(subprocess, "Popen", side_effect=self.child))
+        self.pool = self.enterContext(patch.object(race_ci, "ThreadPoolExecutor", wraps=race_ci.ThreadPoolExecutor))
+
+    def discover(self, command, *, text, cwd=None):
+        self.assertTrue(text)
+        if command == ["go", "list", "-race", *race_ci.PACKAGE_PATTERNS]:
+            return "\n".join(self.listing)
+        if command == ["go", "list", "-race", "./internal/scheduler", "./internal/rpc", "./internal/rpc/services"]:
+            return "\n".join(self.delegated)
+        self.assertIn(cwd, ("./internal/scheduler", "./internal/rpc"))
+        self.assertEqual(command[1:], ["-test.list", "."])
+        self.assertEqual(command[0].stem, Path(cwd).name)
+        return "\n".join(self.inventory)
+
+    def child(self, command, *, cwd, stdout):
+        self.assertEqual(stdout, subprocess.PIPE)
+        events = [{"Action": "output", "Output": "child diagnostic\n"}]
+        if cwd:
+            package = self.base + Path(cwd).name
+            self.assertEqual(command[:6], ["go", "tool", "test2json", "-t", "-p", package])
+            self.assertEqual(command[6].stem, Path(cwd).name)
+            self.assertEqual(command[7], "-test.run")
+            self.assertRegex(command[8], r"^\^\([\w|]+\)\$$")
+            self.assertEqual(command[9:], ["-test.timeout", "35m", "-test.count=1",
+                                            "-test.paniconexit0", "-test.v=test2json"])
+            if self.barrier:
+                self.barrier.wait(timeout=5)
+            for name in command[8][2:-2].split("|"):
+                events.append({"Action": "skip", "Test": name, "Package": package})
+            events.append({"Action": "pass", "Package": package})
+        else:
+            prefix = ["go", "test", "-json", *race_ci.TEST_FLAGS]
+            self.assertEqual(command[:len(prefix)], prefix)
+            paths = command[len(prefix):]
+            self.assertTrue(paths)
+            if self.failure == "missing":
+                paths = paths[1:]
+            for package in paths:
+                events.append({"Action": "pass", "Package": package, "Test": "TestWhole", "Elapsed": 0})
+                events.append({"Action": "pass", "Package": package, "Elapsed": 1.5})
+        process = MagicMock()
+        process.__enter__.return_value = process
+        process.stdout = [json.dumps(event).encode() for event in events]
+        process.wait.return_value = process.returncode = 7 if cwd and self.failure == cwd else 0
+        return process
+
+    def report(self):
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def test_cli_partitions_both_inventories_and_exact_whole_paths_in_both_modes(self):
+        for count in (2, 3):
+            serial = []
+            for parallel in (1, 2):
+                self.barrier = threading.Barrier(2) if parallel == 2 else None
+                assignments = []
+                seen = []
+                for index in range(1, count + 1):
+                    lane = f"packages-{index}"
+                    self.listing.reverse()
+                    self.inventory.reverse()
+                    args = ["race_ci.py", lane, "--count", str(count), "--parallel", str(parallel),
+                            "--timings", str(self.path)]
+                    with self.subTest(args=args), patch("sys.argv", args):
+                        race_ci.main()
+                    self.pool.assert_called_with(max_workers=parallel)
+                    report = self.report()
+                    self.path.unlink()
+                    self.assertEqual((report["lane"], report["count"], report["parallel"], report["status"]),
+                                     (lane, count, parallel, "pass"))
+                    self.assertEqual(report["compiled_inventory"],
+                                     {path: sorted(self.inventory) for path in (self.scheduler, self.rpc)})
+                    self.assertEqual(set(report["selected"]), {self.scheduler, self.rpc})
+                    whole = report["commands"]["whole"]["packages"]
+                    assignments.append((whole, report["selected"]))
+                    self.assertEqual(set(report["packages"]), {*whole, self.scheduler, self.rpc})
+                    for path, result in report["packages"].items():
+                        self.assertEqual(set(result["tests"]), set(report["selected"].get(path, ["TestWhole"])))
+                        seen.extend((path, name) for name in result["tests"])
+                    for target in ("scheduler", "rpc", "whole"):
+                        child = report["commands"][target]
+                        self.assertEqual(child["status"], "pass")
+                        self.assertGreaterEqual(child["wall_seconds"], 0)
+                        self.assertEqual(child["peak_rss_kib"], "unknown")
+                        if target == "whole":
+                            self.assertEqual(child["compile_seconds"], "unknown")
+                        else:
+                            self.assertGreaterEqual(child["compile_seconds"], 0)
+                expected = [(p, "TestWhole") for p in self.whole]
+                expected += [(p, n) for p in (self.scheduler, self.rpc) for n in self.inventory if n != "BenchmarkLoad"]
+                self.assertCountEqual(seen, expected)
+                self.assertEqual([paths[0] for paths, _ in assignments],
+                                 [self.base + name for name in ("auth", "db", "module")[:count]])
+                if parallel == 1:
+                    serial = assignments
+                else:
+                    self.assertEqual(assignments, serial)
+
+    def test_failed_child_and_zero_exit_missing_package_fail_the_lane_and_keep_diagnostics(self):
+        for failure, exception, target in (("./internal/rpc", subprocess.CalledProcessError, "rpc"),
+                                           ("missing", ValueError, "whole")):
+            self.failure = failure
+            with self.subTest(failure=failure), patch("sys.stdout", new_callable=io.StringIO) as console, \
+                 patch("sys.stderr", new_callable=io.StringIO) as errors, self.assertRaises(exception) as caught:
+                race_ci.run("packages-2", self.path, count=2, parallel=2)
+            self.assertIn("child diagnostic", console.getvalue())
+            self.assertIn(target, errors.getvalue())
+            if failure == "missing":
+                self.assertIn("missing package pass or skip", str(caught.exception))
+            else:
+                self.assertEqual(caught.exception.returncode, 7)
+            report = self.report()
+            self.path.unlink()
+            self.assertNotIn("diagnostic", json.dumps(report))
+            self.assertEqual(report["status"], "fail")
+            self.assertEqual({t: d["status"] for t, d in report["commands"].items()},
+                             {t: "fail" if t == target else "pass" for t in ("scheduler", "rpc", "whole")})
+
+    def test_failed_preparation_prevents_all_test_execution(self):
+        def build(command, *, check):
+            self.assertTrue(check)
+            self.assertEqual(command[:5], ["go", "test", "-race", "-c", "-o"])
+            if command[-1] == "./internal/rpc":
+                raise subprocess.CalledProcessError(2, command)
+
+        self.compile.side_effect = build
+        for parallel in (1, 2):
+            with self.subTest(parallel=parallel), patch("sys.stderr", new_callable=io.StringIO), \
+                 self.assertRaises(subprocess.CalledProcessError) as caught:
+                race_ci.run("packages-1", self.path, count=2, parallel=parallel)
+            self.assertEqual(caught.exception.returncode, 2)
+            self.launch.assert_not_called()
+            report = self.report()
+            self.path.unlink()
+            self.assertEqual(report["status"], "fail")
+            self.assertEqual(report["commands"]["rpc"]["status"], "fail")
+            self.assertGreaterEqual(report["commands"]["rpc"]["compile_seconds"], 0)
+            self.assertEqual(report["commands"]["whole"]["status"], "unknown")
+            self.assertEqual(set(report["compiled_inventory"]), {self.scheduler})
+            self.assertFalse(report["packages"])
+
+    def test_invalid_lanes_and_missing_delegated_package_refused_before_compile(self):
+        for lane, count, parallel in (("packages-3", 2, 1), ("packages-1", 1, 1), ("packages-1", 3, 3)):
+            with self.assertRaises(ValueError):
+                race_ci.run(lane, count=count, parallel=parallel)
+        self.listing.remove(self.rpc)
+        with self.assertRaisesRegex(ValueError, "Delegated packages"):
+            race_ci.run("packages-1", count=2, parallel=1)
+        self.compile.assert_not_called()
+        self.launch.assert_not_called()
+
+    def test_gnu_time_collects_separate_compile_and_execution_peaks_even_on_failure(self):
+        details = {"peak_rss_kib": "unknown", "compile_peak_rss_kib": "unknown"}
+        with patch.object(race_ci, "GNU_TIME", "/usr/bin/time"):
+            with race_ci.measured(["go"], details, compile_only=True) as command:
+                self.assertEqual(command[:4], ["/usr/bin/time", "-f", "%M", "-o"])
+                self.assertEqual(command[5:], ["go"])
+                Path(command[4]).write_text("123\n", encoding="utf-8")
+            with self.assertRaises(ValueError), race_ci.measured(["go"], details) as command:
+                Path(command[4]).write_text("Command exited with non-zero status 1\n456\n", encoding="utf-8")
+                raise ValueError("failed child")
+        self.assertEqual(details["peak_rss_kib"], 456)
+        self.assertEqual(details["compile_peak_rss_kib"], 123)
 
 
 class RaceTimingTests(unittest.TestCase):
