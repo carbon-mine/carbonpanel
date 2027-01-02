@@ -26,8 +26,9 @@ It builds the complete Go command package and owns only the process trees it
 starts. Child failure stops its peer. Ctrl+C stops that session; name-based
 machine-wide process cleanup is unsupported.
 
-When Air is installed, `.air.toml` watches `cmd`, `internal` and `gen/go` so
-regenerating Go bindings can trigger a rebuild without a hand-written Go edit.
+Air watches edits in `cmd`, `internal` and `gen/go`. Stop the development session
+before installing regenerated bindings, then restart: the generator swaps
+directories and active Windows watchers can block the rename.
 
 Windows commands use a native helper; Windows assigns the suspended root to a
 kill-on-close Job Object during creation, before it resumes. It owns descendants

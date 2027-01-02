@@ -138,6 +138,11 @@ an explicit Docker image for Make. Review compatibility and regenerate after any
 intentional tool or remote-plugin update. OpenAPI schemas are generated build
 artifacts and are not part of the tracked output comparison.
 
+Air watches edits under `gen/go`, but the generator replaces whole directories.
+Stop your development session with Ctrl+C before installing regenerated output,
+then restart it with `bun run dev`. On Windows an active watcher can block the
+rename. If that happens, stop the watcher and retry generation without cleaning.
+
 `toolchain-versions.json` records the tested Go, Bun and Buf CLI defaults. Go
 also appears in `go.mod`, Docker builder arguments and CI; Bun and Buf defaults
 appear in Docker and workflow files. Run `bun scripts/check-toolchain-policy.mjs`
