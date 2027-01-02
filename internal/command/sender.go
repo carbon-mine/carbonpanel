@@ -47,7 +47,7 @@ const (
 )
 
 // Status-aware command rejections. These exact messages are shared with the
-// WebSocket console (internal/ws hub) so every console path reads the same.
+// WebSocket console (internal/transport/websocket hub) so every console path reads the same.
 var (
 	// ErrServerPaused reports a command sent to a frozen (paused) server.
 	ErrServerPaused = errors.New("server is frozen (paused); resume the server before sending commands")

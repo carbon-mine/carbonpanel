@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -42,9 +41,11 @@ import (
 	"carbonmine.dev/panel/internal/rpc/services"
 	"carbonmine.dev/panel/internal/scheduler"
 	"carbonmine.dev/panel/internal/serverruntime"
+	"carbonmine.dev/panel/internal/transport/connect"
+	"carbonmine.dev/panel/internal/transport/http"
+	"carbonmine.dev/panel/internal/transport/http/frontend"
+	ws "carbonmine.dev/panel/internal/transport/websocket"
 	"carbonmine.dev/panel/internal/worldview"
-	"carbonmine.dev/panel/internal/ws"
-	web "carbonmine.dev/panel/web"
 	"connectrpc.com/connect"
 	"connectrpc.com/grpcreflect"
 	"google.golang.org/protobuf/proto"
@@ -112,13 +113,14 @@ type Server struct {
 	worldViewProxy http.Handler
 
 	// serverService receives the optional freeze and deep-sleep managers.
-	serverService    *services.ServerService
-	moduleService    *services.ModuleService
-	joinOnce         sync.Once
-	registerServices func(connectHandlerMux, []connect.HandlerOption)
-	startup          serverStartup
-	shutdownOnce     sync.Once
-	closeOnce        sync.Once
+	serverService *services.ServerService
+	moduleService *services.ModuleService
+	joinOnce      sync.Once
+	connectRoutes httptransport.Routes
+	routes        httptransport.Routes
+	startup       serverStartup
+	shutdownOnce  sync.Once
+	closeOnce     sync.Once
 }
 
 // NewServer borrows its dependencies from the controller. A disabled proxy
@@ -267,34 +269,18 @@ func NewServer(
 	s.packwizOps.SetStorageResolver(s.storageResolver)
 	s.packwizOps.SetEnforcer(s.enforcer)
 
-	s.assembleServices()
+	s.assembleServices(connecttransport.PanelOptions(s.loggingInterceptor(), s.authInterceptor())...)
 	s.setupHandler()
 	return s, nil
 }
 
-// Setup all Connect RPC handlers
+// setupHandler prepares the complete panel before any traffic is admitted.
 func (s *Server) setupHandler() {
-	mux := http.NewServeMux()
-
-	// Configure Connect options
-	interceptors := []connect.Interceptor{
-		s.loggingInterceptor(),
-		s.authInterceptor(),
-	}
-
-	opts := []connect.HandlerOption{
-		connect.WithInterceptors(interceptors...),
-		// Enable gRPC, gRPC-Web, and Connect protocols
-		connect.WithHandlerOptions(
-			connect.WithCompression("gzip", nil, nil),
-		),
-	}
-
-	// Register all service handlers
-	s.registerServices(mux, opts)
+	mux := &s.routes
+	s.connectRoutes.Mount(mux)
 
 	// Add reflection for gRPC clients. The reflector enumerates the authoritative
-	// set of mounted Connect services so it cannot drift from registerServices;
+	// set of mounted Connect services so it cannot drift from the Connect routes;
 	// RBAC permission coverage is checked independently by the descriptor-driven
 	// conformance gate in internal/rbac/mapping_test.go (OSS-403).
 	reflector := grpcreflect.NewStaticReflector(RegisteredConnectServices...)
@@ -373,12 +359,14 @@ func (s *Server) setupHandler() {
 	// Default security headers on every response (MINE-163). Unencrypted
 	// HTTP/2 is negotiated by the caller's http.Server via Protocols, so no
 	// h2c wrapper is needed here (the deprecated h2c.NewHandler was removed).
-	s.handler = securityHeaders(mux, s.config != nil && s.config.Server.TrustProxy)
+	router := http.NewServeMux()
+	s.routes.Mount(router)
+	s.handler = securityHeaders(router, s.config != nil && s.config.Server.TrustProxy)
 }
 
 // assembleServices creates one set of implementations. Each fresh router
 // captures those same instances; mounting never runs recovery or starts jobs.
-func (s *Server) assembleServices() {
+func (s *Server) assembleServices(opts ...connect.HandlerOption) {
 	authService := services.NewAuthService(s.store, s.authManager, s.enforcer, s.oidcHandler, s.log)
 	authService.SetTrustProxy(s.config != nil && s.config.Server.TrustProxy)
 	configService := services.NewConfigService(s.store, s.config, s.docker, s.clientPool, s.log, s.admission)
@@ -510,104 +498,103 @@ func (s *Server) assembleServices() {
 		},
 	}
 
-	s.registerServices = func(mux connectHandlerMux, opts []connect.HandlerOption) {
-		authPath, authHandler := carbonpanelv1connect.NewAuthServiceHandler(authService, opts...)
-		mux.Handle(authPath, authHandler)
+	mux := &s.connectRoutes
+	authPath, authHandler := carbonpanelv1connect.NewAuthServiceHandler(authService, opts...)
+	mux.Handle(authPath, authHandler)
 
-		configPath, configHandler := carbonpanelv1connect.NewConfigServiceHandler(configService, opts...)
-		mux.Handle(configPath, configHandler)
+	configPath, configHandler := carbonpanelv1connect.NewConfigServiceHandler(configService, opts...)
+	mux.Handle(configPath, configHandler)
 
-		filePath, fileHandler := carbonpanelv1connect.NewFileServiceHandler(fileService, opts...)
-		mux.Handle(filePath, fileHandler)
+	filePath, fileHandler := carbonpanelv1connect.NewFileServiceHandler(fileService, opts...)
+	mux.Handle(filePath, fileHandler)
 
-		minecraftPath, minecraftHandler := carbonpanelv1connect.NewMinecraftServiceHandler(minecraftService, opts...)
-		mux.Handle(minecraftPath, minecraftHandler)
+	minecraftPath, minecraftHandler := carbonpanelv1connect.NewMinecraftServiceHandler(minecraftService, opts...)
+	mux.Handle(minecraftPath, minecraftHandler)
 
-		modPath, modHandler := carbonpanelv1connect.NewModServiceHandler(modService, opts...)
-		mux.Handle(modPath, modHandler)
+	modPath, modHandler := carbonpanelv1connect.NewModServiceHandler(modService, opts...)
+	mux.Handle(modPath, modHandler)
 
-		modBrowsePath, modBrowseHandler := carbonpanelv1connect.NewModBrowseServiceHandler(modBrowseService, opts...)
-		mux.Handle(modBrowsePath, modBrowseHandler)
+	modBrowsePath, modBrowseHandler := carbonpanelv1connect.NewModBrowseServiceHandler(modBrowseService, opts...)
+	mux.Handle(modBrowsePath, modBrowseHandler)
 
-		stagedConfigPath, stagedConfigHandler := carbonpanelv1connect.NewStagedConfigServiceHandler(stagedConfigService, opts...)
-		mux.Handle(stagedConfigPath, stagedConfigHandler)
+	stagedConfigPath, stagedConfigHandler := carbonpanelv1connect.NewStagedConfigServiceHandler(stagedConfigService, opts...)
+	mux.Handle(stagedConfigPath, stagedConfigHandler)
 
-		packwizPath, packwizHandler := carbonpanelv1connect.NewPackwizServiceHandler(packwizService, opts...)
-		mux.Handle(packwizPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch r.URL.Path {
-			case carbonpanelv1connect.PackwizServiceUploadContentProcedure,
-				carbonpanelv1connect.PackwizServiceDeployPackProcedure:
-				r = handlers.WithPackwizRequestOriginFromHTTP(r)
-			}
-			packwizHandler.ServeHTTP(w, r)
-		}))
+	packwizPath, packwizHandler := carbonpanelv1connect.NewPackwizServiceHandler(packwizService, opts...)
+	mux.Handle(packwizPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case carbonpanelv1connect.PackwizServiceUploadContentProcedure,
+			carbonpanelv1connect.PackwizServiceDeployPackProcedure:
+			r = handlers.WithPackwizRequestOriginFromHTTP(r)
+		}
+		packwizHandler.ServeHTTP(w, r)
+	}))
 
-		modpackPath, modpackHandler := carbonpanelv1connect.NewModpackServiceHandler(modpackService, opts...)
-		mux.Handle(modpackPath, modpackHandler)
+	modpackPath, modpackHandler := carbonpanelv1connect.NewModpackServiceHandler(modpackService, opts...)
+	mux.Handle(modpackPath, modpackHandler)
 
-		datapackPath, datapackHandler := carbonpanelv1connect.NewDatapackServiceHandler(datapackService, opts...)
-		mux.Handle(datapackPath, datapackHandler)
+	datapackPath, datapackHandler := carbonpanelv1connect.NewDatapackServiceHandler(datapackService, opts...)
+	mux.Handle(datapackPath, datapackHandler)
 
-		proxyPath, proxyHandler := carbonpanelv1connect.NewProxyServiceHandler(proxyService, opts...)
-		mux.Handle(proxyPath, proxyHandler)
+	proxyPath, proxyHandler := carbonpanelv1connect.NewProxyServiceHandler(proxyService, opts...)
+	mux.Handle(proxyPath, proxyHandler)
 
-		serverPath, serverHandler := carbonpanelv1connect.NewServerServiceHandler(serverService, opts...)
-		mux.Handle(serverPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			switch r.URL.Path {
-			case carbonpanelv1connect.ServerServiceCreateServerProcedure,
-				carbonpanelv1connect.ServerServiceExportServerArchiveProcedure,
-				carbonpanelv1connect.ServerServicePreviewServerArchiveProcedure:
-				extend := http.NewResponseController(w).SetWriteDeadline
-				r = r.WithContext(services.WithArchiveResponseDeadline(r.Context(), extend))
-			}
-			serverHandler.ServeHTTP(w, r)
-		}))
+	serverPath, serverHandler := carbonpanelv1connect.NewServerServiceHandler(serverService, opts...)
+	mux.Handle(serverPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case carbonpanelv1connect.ServerServiceCreateServerProcedure,
+			carbonpanelv1connect.ServerServiceExportServerArchiveProcedure,
+			carbonpanelv1connect.ServerServicePreviewServerArchiveProcedure:
+			extend := http.NewResponseController(w).SetWriteDeadline
+			r = r.WithContext(services.WithArchiveResponseDeadline(r.Context(), extend))
+		}
+		serverHandler.ServeHTTP(w, r)
+	}))
 
-		nodePath, nodeHandler := carbonpanelv1connect.NewNodeServiceHandler(nodeService, opts...)
-		mux.Handle(nodePath, nodeHandler)
+	nodePath, nodeHandler := carbonpanelv1connect.NewNodeServiceHandler(nodeService, opts...)
+	mux.Handle(nodePath, nodeHandler)
 
-		supportPath, supportHandler := carbonpanelv1connect.NewSupportServiceHandler(supportService, opts...)
-		mux.Handle(supportPath, supportHandler)
+	supportPath, supportHandler := carbonpanelv1connect.NewSupportServiceHandler(supportService, opts...)
+	mux.Handle(supportPath, supportHandler)
 
-		taskPath, taskHandler := carbonpanelv1connect.NewTaskServiceHandler(taskService, opts...)
-		mux.Handle(taskPath, taskHandler)
+	taskPath, taskHandler := carbonpanelv1connect.NewTaskServiceHandler(taskService, opts...)
+	mux.Handle(taskPath, taskHandler)
 
-		activityPath, activityHandler := carbonpanelv1connect.NewActivityServiceHandler(activityService, opts...)
-		mux.Handle(activityPath, activityHandler)
+	activityPath, activityHandler := carbonpanelv1connect.NewActivityServiceHandler(activityService, opts...)
+	mux.Handle(activityPath, activityHandler)
 
-		operationPath, operationHandler := carbonpanelv1connect.NewOperationServiceHandler(operationService, opts...)
-		mux.Handle(operationPath, operationHandler)
+	operationPath, operationHandler := carbonpanelv1connect.NewOperationServiceHandler(operationService, opts...)
+	mux.Handle(operationPath, operationHandler)
 
-		subuserPath, subuserHandler := carbonpanelv1connect.NewSubuserServiceHandler(subuserService, opts...)
-		mux.Handle(subuserPath, subuserHandler)
+	subuserPath, subuserHandler := carbonpanelv1connect.NewSubuserServiceHandler(subuserService, opts...)
+	mux.Handle(subuserPath, subuserHandler)
 
-		blueprintPath, blueprintHandler := carbonpanelv1connect.NewBlueprintServiceHandler(blueprintService, opts...)
-		mux.Handle(blueprintPath, blueprintHandler)
+	blueprintPath, blueprintHandler := carbonpanelv1connect.NewBlueprintServiceHandler(blueprintService, opts...)
+	mux.Handle(blueprintPath, blueprintHandler)
 
-		backupPath, backupHandler := services.NewBackupHandler(backupService, opts...)
-		mux.Handle(backupPath, backupHandler)
+	backupPath, backupHandler := services.NewBackupHandler(backupService, opts...)
+	mux.Handle(backupPath, backupHandler)
 
-		userPath, userHandler := carbonpanelv1connect.NewUserServiceHandler(userService, opts...)
-		mux.Handle(userPath, userHandler)
+	userPath, userHandler := carbonpanelv1connect.NewUserServiceHandler(userService, opts...)
+	mux.Handle(userPath, userHandler)
 
-		rolePath, roleHandler := carbonpanelv1connect.NewRoleServiceHandler(roleService, opts...)
-		mux.Handle(rolePath, roleHandler)
+	rolePath, roleHandler := carbonpanelv1connect.NewRoleServiceHandler(roleService, opts...)
+	mux.Handle(rolePath, roleHandler)
 
-		modulePath, moduleHandler := carbonpanelv1connect.NewModuleServiceHandler(moduleService, opts...)
-		mux.Handle(modulePath, moduleHandler)
+	modulePath, moduleHandler := carbonpanelv1connect.NewModuleServiceHandler(moduleService, opts...)
+	mux.Handle(modulePath, moduleHandler)
 
-		uploadPath, uploadHandler := carbonpanelv1connect.NewUploadServiceHandler(uploadService, opts...)
-		mux.Handle(uploadPath, uploadHandler)
+	uploadPath, uploadHandler := carbonpanelv1connect.NewUploadServiceHandler(uploadService, opts...)
+	mux.Handle(uploadPath, uploadHandler)
 
-		playerPath, playerHandler := carbonpanelv1connect.NewPlayerServiceHandler(playerService, opts...)
-		mux.Handle(playerPath, playerHandler)
+	playerPath, playerHandler := carbonpanelv1connect.NewPlayerServiceHandler(playerService, opts...)
+	mux.Handle(playerPath, playerHandler)
 
-		worldViewPath, worldViewHandler := carbonpanelv1connect.NewWorldViewServiceHandler(worldViewService, opts...)
-		mux.Handle(worldViewPath, worldViewHandler)
+	worldViewPath, worldViewHandler := carbonpanelv1connect.NewWorldViewServiceHandler(worldViewService, opts...)
+	mux.Handle(worldViewPath, worldViewHandler)
 
-		worldPath, worldHandler := carbonpanelv1connect.NewWorldServiceHandler(worldService, opts...)
-		mux.Handle(worldPath, worldHandler)
-	}
+	worldPath, worldHandler := carbonpanelv1connect.NewWorldServiceHandler(worldService, opts...)
+	mux.Handle(worldPath, worldHandler)
 }
 
 // The HTTP handler for the server
@@ -727,131 +714,16 @@ func (s *Server) isPollingProcedure(procedure string) bool {
 }
 
 // Frontend serving
-func (s *Server) setupFrontend(mux *http.ServeMux) {
-	// Get frontend source
-	fs := s.getFrontendFS()
-	if fs == nil {
+func (s *Server) setupFrontend(mux httptransport.Mux) {
+	handler, ok := frontend.New()
+	if !ok {
 		s.log.Warn("No frontend found - API only mode")
 		return
 	}
+	s.log.Info("Using embedded frontend")
 
 	// Serve frontend for root path
-	mux.Handle("/", s.createFrontendHandler(fs))
-}
-
-// Get frontend fs
-func (s *Server) getFrontendFS() http.FileSystem {
-	// Try embedded frontend first
-	if buildFS, err := web.BuildFS(); err == nil {
-		s.log.Info("Using embedded frontend")
-		return http.FS(buildFS)
-	}
-	return nil
-}
-
-// safeFrontendAssetPath normalizes a request URL path to a rooted,
-// slash-separated asset path suitable for http.FileSystem.Open, rejecting
-// traversal segments, backslashes, and NUL bytes.
-func safeFrontendAssetPath(rawPath string) (string, bool) {
-	if rawPath == "" {
-		return "/index.html", true
-	}
-	if strings.ContainsRune(rawPath, 0) || strings.ContainsRune(rawPath, '\\') {
-		return "", false
-	}
-	for _, seg := range strings.Split(rawPath, "/") {
-		if seg == ".." {
-			return "", false
-		}
-	}
-	cleaned := path.Clean("/" + rawPath)
-	if cleaned == "/" {
-		return "/index.html", true
-	}
-	if !strings.HasPrefix(cleaned, "/") {
-		return "", false
-	}
-	for _, seg := range strings.Split(cleaned, "/") {
-		if seg == ".." {
-			return "", false
-		}
-	}
-	return cleaned, true
-}
-
-// Create frontend handler
-func (s *Server) createFrontendHandler(fs http.FileSystem) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Only serve frontend for non-Connect paths
-		if isConnectPath(r.URL.Path) {
-			http.NotFound(w, r)
-			return
-		}
-
-		// Confine the requested asset path strictly within the frontend root.
-		assetPath, ok := safeFrontendAssetPath(r.URL.Path)
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-
-		file, err := fs.Open(assetPath)
-		if err == nil {
-			defer func() { _ = file.Close() }()
-			if stat, statErr := file.Stat(); statErr == nil && !stat.IsDir() {
-				setFrontendCacheHeaders(w, assetPath)
-				http.ServeContent(w, r, assetPath, stat.ModTime(), file)
-				return
-			}
-		}
-
-		// Serve index.html for client-side routing
-		indexFile, err := fs.Open("/index.html")
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		defer func() { _ = indexFile.Close() }()
-
-		stat, err := indexFile.Stat()
-		if err != nil || stat.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeContent(w, r, "/index.html", stat.ModTime(), indexFile)
-	}
-}
-
-// setFrontendCacheHeaders prevents browsers from running a stale bundle
-// after a panel upgrade: hashed SvelteKit assets are immutable, HTML entry
-// points must always revalidate.
-func setFrontendCacheHeaders(w http.ResponseWriter, path string) {
-	if strings.HasPrefix(path, "/_app/immutable/") {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		return
-	}
-	if strings.HasSuffix(path, ".html") {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
-}
-
-// Checks if a path is a Connect RPC path
-func isConnectPath(path string) bool {
-	// Connect paths start with service names
-	connectPrefixes := []string{
-		"/carbonpanel.v1.",
-		"/grpc.reflection.",
-		"/connect.",
-	}
-
-	for _, prefix := range connectPrefixes {
-		if len(path) > len(prefix) && path[:len(prefix)] == prefix {
-			return true
-		}
-	}
-	return false
+	mux.Handle("/", handler)
 }
 
 // extractObjectID extracts a named string field from a protobuf request message

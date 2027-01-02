@@ -4,7 +4,7 @@ title: Shared enrollment boundary
 description: One mode-agnostic production package owns managed-node enrollment, canonical claim signing, issuance and the three authorization domains.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/noderuntime/enroll, internal/noderuntime/native/agent.go, internal/nodeinstall, internal/rpc/node_control_enrollment_fixture_test.go, internal/rpc/enrollment_integration_test.go, internal/rpc/oss377_managed_fixture_test.go]
+code_refs: [internal/noderuntime/enroll, internal/noderuntime/native/agent.go, internal/nodeinstall, internal/transport/connect/nodecontrol/node_control_enrollment_fixture_test.go, internal/rpc/enrollment_integration_test.go, internal/transport/connect/nodecontrol/oss377_managed_fixture_test.go]
 sources:
   - title: ADR 0019 node control contract
     resource: ../../docs/adr/0019-node-control-contract.md
@@ -13,7 +13,7 @@ sources:
 # Parts
 
 - [Shared enrollment boundary — Rule + Why](shared-enrollment-boundary-rule.md) — internal/noderuntime/enroll is the SINGLE mode-agnostic production boundary
-- [Shared enrollment boundary — How to check + Read next](shared-enrollment-boundary-how-to-check.md) — go test ./internal/noderuntime/... ./internal/nodeinstall/... ./internal/rpc/... ./internal/db/...
+- [Shared enrollment boundary — How to check + Read next](shared-enrollment-boundary-how-to-check.md) — go test ./internal/noderuntime/... ./internal/nodeinstall/... ./internal/rpc/... ./internal/transport/connect/nodecontrol ./internal/db/...
 
 # Key facts
 

@@ -11,7 +11,7 @@ import "context"
 // declarations (internal/auth/hooks.go, aligned with Track B B-00 in
 // security-runtime-plans/security-hardening.md §5). Track B implements
 // BootstrapAudit from internal/activity and consumes SessionValidator from
-// internal/ws. internal/auth does not import ws, rpc or activity, so no cycle
+// internal/transport/websocket. internal/auth does not import ws, rpc or activity, so no cycle
 // exists. No other track may redefine either hook.
 
 // BootstrapAudit is the minimal audit sink for first-admin bootstrap and

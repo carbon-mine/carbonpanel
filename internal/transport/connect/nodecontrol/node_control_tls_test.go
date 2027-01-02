@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package rpc
+package nodecontrol
 
 import (
 	"crypto/tls"
@@ -44,8 +44,8 @@ func TestPreparedNodeControlHandlerUsesValidatedCredentials(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	panel := &Server{store: store}
-	handler, tlsCfg, err := panel.PreparedNodeControlHandler(prepared)
+	panel := NewListener(Dependencies{Store: store})
+	handler, tlsCfg, err := panel.PreparedHandler(prepared)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +56,10 @@ func TestPreparedNodeControlHandlerUsesValidatedCredentials(t *testing.T) {
 }
 
 func TestPreparedNodeControlHandlerRejectsMissingOrForeignPreparation(t *testing.T) {
-	panel := &Server{store: newTestStore(t)}
+	panel := NewListener(Dependencies{Store: newTestStore(t)})
 	t.Run("missing", func(t *testing.T) {
 		for _, prepared := range []*PreparedNodeControlTLS{nil, {}} {
-			if handler, tlsCfg, err := panel.PreparedNodeControlHandler(prepared); err == nil || handler != nil || tlsCfg != nil {
+			if handler, tlsCfg, err := panel.PreparedHandler(prepared); err == nil || handler != nil || tlsCfg != nil {
 				t.Errorf("attached without validated TLS material (nil input: %t)", prepared == nil)
 			}
 		}
@@ -69,7 +69,7 @@ func TestPreparedNodeControlHandlerRejectsMissingOrForeignPreparation(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		if handler, tlsCfg, err := panel.PreparedNodeControlHandler(prepared); err == nil || handler != nil || tlsCfg != nil {
+		if handler, tlsCfg, err := panel.PreparedHandler(prepared); err == nil || handler != nil || tlsCfg != nil {
 			t.Fatal("attached an authority from another store")
 		}
 	})

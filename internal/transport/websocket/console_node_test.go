@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package ws
+package websocket
 
 import (
 	"errors"
@@ -25,7 +25,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
-	"github.com/gorilla/websocket"
+	gorilla "github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -177,7 +177,7 @@ func TestRemoteConsoleStreamsAndReplaysRequestedTail(t *testing.T) {
 	panel.Start()
 	t.Cleanup(panel.Close)
 
-	read := func(conn *websocket.Conn) *v1.WebSocketServerMessage {
+	read := func(conn *gorilla.Conn) *v1.WebSocketServerMessage {
 		t.Helper()
 		_ = conn.SetReadDeadline(time.Now().Add(8 * time.Second))
 		_, data, err := conn.ReadMessage()
@@ -186,19 +186,19 @@ func TestRemoteConsoleStreamsAndReplaysRequestedTail(t *testing.T) {
 		}
 		return unmarshalServerMessage(t, data)
 	}
-	requestSubscribe := func(conn *websocket.Conn, tail int32) {
+	requestSubscribe := func(conn *gorilla.Conn, tail int32) {
 		t.Helper()
 		data := mustMarshalMsg(t, &v1.WebSocketClientMessage{
 			Type:    v1.WSMessageType_WS_MESSAGE_TYPE_SUBSCRIBE,
 			Payload: &v1.WebSocketClientMessage_Subscribe{Subscribe: &v1.SubscribeMessage{ServerId: "s1", Tail: tail}},
 		})
-		if err := conn.WriteMessage(websocket.BinaryMessage, data); err != nil {
+		if err := conn.WriteMessage(gorilla.BinaryMessage, data); err != nil {
 			t.Fatal(err)
 		}
 	}
-	subscribe := func(tail int32) (*websocket.Conn, []*v1.LogEntry) {
+	subscribe := func(tail int32) (*gorilla.Conn, []*v1.LogEntry) {
 		t.Helper()
-		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(panel.URL, "http")+"/ws", http.Header{"Authorization": {"Bearer " + token}})
+		conn, _, err := gorilla.DefaultDialer.Dial("ws"+strings.TrimPrefix(panel.URL, "http")+"/ws", http.Header{"Authorization": {"Bearer " + token}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -291,7 +291,7 @@ func TestRemoteConsoleStreamsAndReplaysRequestedTail(t *testing.T) {
 
 	// Block only the first socket's forwarder while its owning Docker daemon
 	// sends a recovery burst wider than the logger's subscriber queue.
-	findClient := func(conn *websocket.Conn) *Client {
+	findClient := func(conn *gorilla.Conn) *Client {
 		t.Helper()
 		h.clientsMu.RLock()
 		defer h.clientsMu.RUnlock()
@@ -342,14 +342,14 @@ func TestRemoteConsoleStreamsAndReplaysRequestedTail(t *testing.T) {
 
 	// Saturate only the outgoing socket queue. No further log arrives to
 	// carry the legacy skip notice, so the retained line must trigger resync.
-	pauseSocketQueue := func(conn *websocket.Conn, client *Client, freeSlots int) func() {
+	pauseSocketQueue := func(conn *gorilla.Conn, client *Client, freeSlots int) func() {
 		t.Helper()
 		pause := &consoleWritePause{remote: conn.LocalAddr().String(), entered: make(chan struct{}), release: make(chan struct{})}
 		listener.pause.Store(pause)
 		release := sync.OnceFunc(func() { close(pause.release) })
 		t.Cleanup(release)
 		ping := mustMarshalMsg(t, &v1.WebSocketClientMessage{Type: v1.WSMessageType_WS_MESSAGE_TYPE_PING})
-		if err := conn.WriteMessage(websocket.BinaryMessage, ping); err != nil {
+		if err := conn.WriteMessage(gorilla.BinaryMessage, ping); err != nil {
 			t.Fatal(err)
 		}
 		select {

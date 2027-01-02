@@ -10,9 +10,12 @@ import tempfile
 
 SERVICE = "./internal/rpc/services"
 PACKAGE_PATTERNS = (
-    "./internal/rpc/...", "./internal/auth/", "./internal/reconciler/",
+    "./internal/rpc/...", "./internal/transport/connect/",
+    "./internal/transport/connect/nodecontrol/", "./internal/transport/http/",
+    "./internal/transport/http/frontend/", "./internal/transport/websocket/",
+    "./internal/auth/", "./internal/reconciler/",
     "./internal/scheduler/", "./internal/docker/", "./internal/activity/",
-    "./internal/metrics/", "./internal/proxy/", "./internal/db/", "./internal/ws/",
+    "./internal/metrics/", "./internal/proxy/", "./internal/db/",
     "./internal/s3/", "./internal/snapshot/", "./internal/module/",
     "./internal/app/panel/...", "./internal/integration/routing/", "./internal/platform/logger/",
     "./internal/operation/", "./internal/worldlib/", "./internal/playeradapters/",

@@ -11,7 +11,7 @@ sources:
 ---
 The tool catalog is stable across controller builds. `internal/mcp/catalog.go`
 holds the pinned first-slice declarations and the 27-name mount list mirroring
-`internal/rpc/server.go registerServices`; `catalog_data.go` is generated from
+`internal/rpc/server.go assembleServices`; `catalog_data.go` is generated from
 proto descriptors and the live RBAC map. The single generator also emits
 `integration_catalog.go`, resolving duplicate tools by source precedence so
 `list_files`/`get_file` and similar collisions are never double-registered. The

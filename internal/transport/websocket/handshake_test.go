@@ -6,7 +6,7 @@
 // Merged in the MINE-172 integration: this file existed independently on
 // both lines of development, so the union of both test sets is kept.
 
-package ws
+package websocket
 
 import (
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
@@ -17,7 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/gorilla/websocket"
+	gorilla "github.com/gorilla/websocket"
 	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/protobuf/proto"
 	"net/http"
@@ -142,7 +142,7 @@ func TestServeHTTP_UpgradesWithValidToken(t *testing.T) {
 	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+token)
-	conn, res, err := websocket.DefaultDialer.Dial(wsURL, header)
+	conn, res, err := gorilla.DefaultDialer.Dial(wsURL, header)
 	if err != nil {
 		t.Fatalf("dial with valid token failed: %v (status %v)", err, res)
 	}
@@ -150,7 +150,7 @@ func TestServeHTTP_UpgradesWithValidToken(t *testing.T) {
 
 	// The pre-authenticated client must be able to use the socket without
 	// sending AUTH first: ping/pong proves the pumps run.
-	if err := conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+	if err := conn.WriteMessage(gorilla.PingMessage, nil); err != nil {
 		t.Fatalf("ping failed: %v", err)
 	}
 }
@@ -162,7 +162,7 @@ func TestServeHTTP_UpgradesWithBearerHeader(t *testing.T) {
 
 	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 	header := http.Header{"Authorization": []string{"Bearer " + token}}
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, header)
+	conn, _, err := gorilla.DefaultDialer.Dial(wsURL, header)
 	if err != nil {
 		t.Fatalf("dial with bearer token failed: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestServeHTTP_AllowsAnonymousWhenEnabled(t *testing.T) {
 	defer ts.Close()
 
 	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	conn, _, err := gorilla.DefaultDialer.Dial(wsURL, nil)
 	if err != nil {
 		t.Fatalf("anonymous dial failed: %v", err)
 	}

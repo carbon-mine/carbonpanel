@@ -4875,7 +4875,7 @@ func (s *ServerService) SendCommand(ctx context.Context, req *connect.Request[v1
 	// "not running", and saying so sends the operator down the wrong recovery
 	// path. Deep sleep is visible only in the database row — the container is
 	// exited by design (MINE-121). The wording is shared with the websocket
-	// console path (internal/ws/hub.go).
+	// console path (internal/transport/websocket/hub.go).
 	status, statusErr := dockerCli.GetContainerStatus(ctx, server.ContainerID)
 	if reason := commandBlockedReason(server.Status, status, statusErr); reason != "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(reason))

@@ -501,7 +501,7 @@ managed node agent over loopback TLS. It mounts the shared enrollment service
 and a fixture-owned control service in its own listener. The preceding QEMU
 boot results cover the VM image separately.
 
-Fixture: `internal/rpc/oss377_managed_fixture_test.go`
+Fixture: `internal/transport/connect/nodecontrol/oss377_managed_fixture_test.go`
 (`//go:build linux`, `TestOSS377ManagedControllerAgentFixture`).
 
 What is real in the fixture:
@@ -519,12 +519,13 @@ What is real in the fixture:
 - Controller-owned endpoint generation is supplied by the fixture controller's
   node record; the enrollment authority itself does not own that field.
 
-Exact isolated run used for this evidence (Windows host, static Linux test
-binary, disposable container with networking disabled):
+Reproduce the isolated run (Windows host, static Linux test binary,
+disposable container with networking disabled). The original run compiled
+`./internal/rpc`; the command below uses the current fixture package:
 
 ```sh
 # compile from the checkout (C scratch output, not committed)
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/rpc -o oss377-fixture.test
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/transport/connect/nodecontrol -o oss377-fixture.test
 
 # run with a local alpine:3.20 image and /tmp as the only writable path
 docker run --pull never --rm --network none --read-only --cap-drop ALL \
@@ -539,7 +540,7 @@ The fixture passed three consecutive runs. On a disposable Linux runner it can
 also run directly:
 
 ```sh
-go test ./internal/rpc -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
+go test ./internal/transport/connect/nodecontrol -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
 ```
 
 Coverage limits, stated plainly:

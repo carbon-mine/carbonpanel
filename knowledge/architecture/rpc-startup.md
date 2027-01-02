@@ -4,7 +4,7 @@ title: Panel RPC startup and recovery
 description: Service assembly and route registration are separate from interrupted deletion, restore and world binding recovery.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/app/panel, internal/rpc/server.go, internal/rpc/startup.go, internal/rpc/services, internal/platform/download, internal/platform/upload, internal/ws, internal/playeradapters, internal/worldlib, internal/auth/oidc.go, internal/command, internal/scheduler, internal/module]
+code_refs: [internal/app/panel, internal/rpc/server.go, internal/rpc/startup.go, internal/transport/connect, internal/transport/http, internal/rpc/services, internal/platform/download, internal/platform/upload, internal/transport/websocket, internal/playeradapters, internal/worldlib, internal/auth/oidc.go, internal/command, internal/scheduler, internal/module]
 sources:
   - title: Operator recovery
     resource: ../../docs/operations/runbook-server-operations.md
@@ -15,8 +15,10 @@ The panel owns the store, client pool and scheduler. It binds the configured
 listeners without serving, checks TLS, and runs runtime recovery before RPC
 construction. Verify inventory before resuming saves; resume saves before
 independent staging scans. `rpc.NewServer` bounds OIDC discovery and builds one service
-graph. Mounting routes only attaches adapters to those instances. Do not put a
-scan, worker launch or planner installation in a route factory.
+graph. Build Connect handlers with logging outside authentication. The HTTP
+route table mounts prebuilt handlers on a fresh mux; keep World View ahead
+of the SPA and private NodeControl off this listener. Never start recovery,
+workers or planner installation while mounting routes.
 
 `Server.Start` checks database readiness and runs the following once:
 

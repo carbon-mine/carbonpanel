@@ -4,7 +4,7 @@ title: "Node control protocol — Rule"
 description: "Managed-node control uses the separate versioned contract in"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/node_control.proto, gen/go/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/docker/pool.go, internal/rpc/node_control_contract_test.go]
+code_refs: [proto/carbonpanel/v1/node_control.proto, gen/go/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/docker/pool.go, internal/transport/connect/nodecontrol/node_control_contract_test.go]
 sources:
   - title: Parent concept
     resource: node-control-protocol.md

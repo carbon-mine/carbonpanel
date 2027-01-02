@@ -6,21 +6,20 @@
 package rpc
 
 import (
-	"net/http"
 	"strings"
 
 	carbonpanelv1connect "carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 )
 
 // RegisteredConnectServices is the authoritative set of carbonpanel.v1
-// Connect services whose handlers are mounted by Server.registerServices.
+// Connect services whose handlers are mounted by Server.connectRoutes.
 //
 // It is the source of truth for the gRPC reflection service (setupHandler) and
 // the subject of the drift guard in TestRegisteredConnectServicesMatchesMountedHandlers.
 // RBAC permission coverage is enforced independently by the descriptor-driven
 // conformance gate in internal/rbac/mapping_test.go, which discovers generated
 // carbonpanel.v1 service descriptors directly rather than reading this list.
-// A service mounted by registerServices must therefore be added here in the
+// A service in the public registry must therefore be added here in the
 // same change so reflection cannot drift from the mounted handlers (OSS-403).
 var RegisteredConnectServices = []string{
 	carbonpanelv1connect.AuthServiceName,
@@ -50,13 +49,6 @@ var RegisteredConnectServices = []string{
 	carbonpanelv1connect.PlayerServiceName,
 	carbonpanelv1connect.WorldViewServiceName,
 	carbonpanelv1connect.WorldServiceName,
-}
-
-// connectHandlerMux is the subset of http.ServeMux that registerServices uses.
-// Keeping it narrow lets a test record every mounted path and assert the
-// mounted services match RegisteredConnectServices (OSS-403).
-type connectHandlerMux interface {
-	Handle(pattern string, handler http.Handler)
 }
 
 // connectServiceNameFromPath extracts a carbonpanel.v1 service name from a

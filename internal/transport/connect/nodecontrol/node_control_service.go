@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package rpc
+package nodecontrol
 
 import (
 	"bytes"
@@ -27,6 +27,7 @@ import (
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	conn "carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/auth"
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/noderuntime/enroll"
@@ -99,9 +100,27 @@ func (l *challengeRateLimiter) allow(remoteAddr string, now time.Time) bool {
 // on a dedicated direct TLS 1.3 / mTLS listener. It is never mounted on the
 // main panel RPC mux (enforced by registered_services, rbac, and mcp drift tests).
 type nodeControlService struct {
-	*nodeEnrollmentService
+	*enrollmentService
 	authority *enroll.EnrollmentAuthority
 	store     *storage.Store
+}
+
+// Dependencies are the panel-owned store and authorization collaborators the
+// dedicated node control listener serves.
+type Dependencies struct {
+	Store       *storage.Store
+	AuthManager *auth.Manager
+	Enforcer    *rbac.Enforcer
+}
+
+// Listener builds the dedicated NodeControlService handler for one panel.
+type Listener struct {
+	deps Dependencies
+}
+
+// NewListener binds node control handlers to their panel dependencies.
+func NewListener(deps Dependencies) *Listener {
+	return &Listener{deps: deps}
 }
 
 // PreparedNodeControlTLS binds the listener credentials and enrollment authority
@@ -155,33 +174,33 @@ func PrepareNodeControlTLS(ctx context.Context, store *storage.Store, cfg config
 	return &PreparedNodeControlTLS{store: store, authority: authority, tlsConfig: tlsCfg}, nil
 }
 
-// PreparedNodeControlHandler attaches the dedicated handler without reopening
-// credential files or reloading enrollment state.
-func (s *Server) PreparedNodeControlHandler(prepared *PreparedNodeControlTLS) (http.Handler, *tls.Config, error) {
+// PreparedHandler attaches the dedicated handler without reopening credential
+// files or reloading enrollment state.
+func (l *Listener) PreparedHandler(prepared *PreparedNodeControlTLS) (http.Handler, *tls.Config, error) {
 	if prepared == nil || prepared.authority == nil || prepared.tlsConfig == nil {
 		return nil, nil, errors.New("node control TLS not prepared")
 	}
-	if s.store != prepared.store {
+	if l.deps.Store != prepared.store {
 		return nil, nil, errors.New("node control store differs from prepared authority")
 	}
 	boundary := &enroll.Boundary{Authority: prepared.authority}
-	return s.newNodeControlHandler(boundary, prepared.authority), prepared.tlsConfig, nil
+	return l.newNodeControlHandler(boundary, prepared.authority), prepared.tlsConfig, nil
 }
 
-// NodeControlHandler prepares and attaches the dedicated listener in one step.
-func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlConfig) (http.Handler, *tls.Config, error) {
-	prepared, err := PrepareNodeControlTLS(ctx, s.store, cfg)
+// Handler prepares and attaches the dedicated listener in one step.
+func (l *Listener) Handler(ctx context.Context, cfg config.NodeControlConfig) (http.Handler, *tls.Config, error) {
+	prepared, err := PrepareNodeControlTLS(ctx, l.deps.Store, cfg)
 	if err != nil {
 		return nil, nil, err
 	}
-	return s.PreparedNodeControlHandler(prepared)
+	return l.PreparedHandler(prepared)
 }
 
-func (s *Server) newNodeControlHandler(boundary *enroll.Boundary, authority *enroll.EnrollmentAuthority) http.Handler {
+func (l *Listener) newNodeControlHandler(boundary *enroll.Boundary, authority *enroll.EnrollmentAuthority) http.Handler {
 	service := &nodeControlService{
-		nodeEnrollmentService: &nodeEnrollmentService{panel: s, boundary: boundary},
-		authority:             authority,
-		store:                 s.store,
+		enrollmentService: newEnrollmentService(l.deps.AuthManager, l.deps.Enforcer, boundary),
+		authority:         authority,
+		store:             l.deps.Store,
 	}
 	_, handler := conn.NewNodeControlServiceHandler(
 		service,
@@ -234,7 +253,7 @@ func (s *Server) newNodeControlHandler(boundary *enroll.Boundary, authority *enr
 				return
 			}
 		}
-		ctx := context.WithValue(r.Context(), nodeEnrollmentTLSKey{}, r.TLS)
+		ctx := context.WithValue(r.Context(), enrollmentTLSKey{}, r.TLS)
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -594,7 +613,7 @@ func (s *nodeControlService) RevokeCredential(ctx context.Context, req *connect.
 }
 
 func (s *nodeControlService) requireEnrolledNode(ctx context.Context, objectID, scope string) (enroll.Credential, *storage.Node, error) {
-	state, _ := ctx.Value(nodeEnrollmentTLSKey{}).(*tls.ConnectionState)
+	state, _ := ctx.Value(enrollmentTLSKey{}).(*tls.ConnectionState)
 	if state == nil || len(state.PeerCertificates) == 0 || len(state.VerifiedChains) == 0 {
 		return enroll.Credential{}, nil, connect.NewError(connect.CodePermissionDenied, errors.New("a verified node client certificate is required"))
 	}

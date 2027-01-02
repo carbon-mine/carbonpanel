@@ -5,7 +5,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package rpc
+package nodecontrol
 
 import (
 	"bytes"
@@ -52,8 +52,9 @@ import (
 //
 // Production deliberately does not mount NodeControlService outside the
 // dedicated enrollment listener, so the post-enrollment control surface here is
-// a controller fixture. It proves protocol/authorization compatibility only; it
-// is not evidence that a production controller endpoint exists.
+// a controller fixture. Enrollment itself runs this package's production
+// enrollmentService. The fixture proves protocol/authorization compatibility
+// only; it is not evidence that a production controller endpoint exists.
 
 const (
 	managedFixtureDaemonID = "fixture-private-engine"
@@ -84,7 +85,7 @@ func (s *managedFixtureStateStore) Commit(_ context.Context, expectedRevision in
 }
 
 type managedFixtureService struct {
-	*nodeEnrollmentService
+	*enrollmentService
 	authority   *enroll.EnrollmentAuthority
 	boundary    *enroll.Boundary
 	daemonID    string
@@ -156,12 +157,12 @@ func newManagedFixtureCA(t *testing.T) (*x509.Certificate, ed25519.PrivateKey) {
 
 func (s *managedFixtureService) BeginEnrollmentChallenge(ctx context.Context, req *connect.Request[v1.BeginEnrollmentChallengeRequest]) (*connect.Response[v1.BeginEnrollmentChallengeResponse], error) {
 	s.challenges.Add(1)
-	return s.nodeEnrollmentService.BeginEnrollmentChallenge(ctx, req)
+	return s.enrollmentService.BeginEnrollmentChallenge(ctx, req)
 }
 
 func (s *managedFixtureService) ClaimEnrollment(ctx context.Context, req *connect.Request[v1.ClaimEnrollmentRequest]) (*connect.Response[v1.ClaimEnrollmentResponse], error) {
 	s.claims.Add(1)
-	reply, err := s.nodeEnrollmentService.ClaimEnrollment(ctx, req)
+	reply, err := s.enrollmentService.ClaimEnrollment(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +177,7 @@ func (s *managedFixtureService) ClaimEnrollment(ctx context.Context, req *connec
 }
 
 func (s *managedFixtureService) nodeCredential(ctx context.Context) (enroll.Credential, error) {
-	state, _ := ctx.Value(nodeEnrollmentTLSKey{}).(*tls.ConnectionState)
+	state, _ := ctx.Value(enrollmentTLSKey{}).(*tls.ConnectionState)
 	if state == nil || len(state.PeerCertificates) == 0 || len(state.VerifiedChains) == 0 {
 		return enroll.Credential{}, connect.NewError(connect.CodePermissionDenied, errors.New("a verified node client certificate is required"))
 	}
@@ -433,8 +434,10 @@ func TestOSS377ManagedControllerAgentFixture(t *testing.T) {
 	}))
 
 	service := &managedFixtureService{
-		nodeEnrollmentService: &nodeEnrollmentService{boundary: boundary},
-		authority:             authority, boundary: boundary,
+		// Bootstrap enrollment needs only the boundary; the fixture controller
+		// authorizes operator management directly through the shared authority.
+		enrollmentService: newEnrollmentService(nil, nil, boundary),
+		authority:         authority, boundary: boundary,
 		daemonID: managedFixtureDaemonID, endpointGen: managedFixtureEndpoint,
 		health:     make(chan *v1.NodeHealthReport, 32),
 		preflights: make(chan *v1.NodePreflightReport, 4),
@@ -449,7 +452,7 @@ func TestOSS377ManagedControllerAgentFixture(t *testing.T) {
 			http.Error(w, "direct TLS 1.3 required", http.StatusForbidden)
 			return
 		}
-		ctx := context.WithValue(r.Context(), nodeEnrollmentTLSKey{}, r.TLS)
+		ctx := context.WithValue(r.Context(), enrollmentTLSKey{}, r.TLS)
 		controlHandler.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.VerifyClientCertIfGiven, ClientCAs: roots}

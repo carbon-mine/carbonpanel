@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package rpc
+package nodecontrol
 
 import (
 	"crypto/tls"
@@ -57,7 +57,7 @@ func TestNodeEnrollmentHandlerAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	panel := &Server{authManager: manager, enforcer: enforcer}
+	panel := NewListener(Dependencies{AuthManager: manager, Enforcer: enforcer})
 	server := httptest.NewUnstartedServer(panel.nodeEnrollmentHandler(boundary))
 	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13}
 	server.StartTLS()

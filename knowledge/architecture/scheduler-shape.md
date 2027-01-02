@@ -4,7 +4,7 @@ title: "Scheduler — Shape + Rules"
 description: "The scheduler owns cron expressions and lifecycle actions such as start, stop,"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/scheduler, internal/command, internal/events, internal/ws]
+code_refs: [internal/scheduler, internal/command, internal/events, internal/transport/websocket]
 sources:
   - title: Parent concept
     resource: scheduler.md

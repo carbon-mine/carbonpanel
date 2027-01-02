@@ -7,8 +7,8 @@ owners: [oss-runtime]
 code_refs:
   - internal/platform/logger/log_streamer.go
   - internal/platform/logger/docker_log_records.go
-  - internal/ws/hub.go
-  - internal/ws/console_node_test.go
+  - internal/transport/websocket/hub.go
+  - internal/transport/websocket/console_node_test.go
   - internal/docker/log_resolver.go
   - web/src/lib/components/server-console.svelte
   - web/src/lib/utils/request-sequence.ts

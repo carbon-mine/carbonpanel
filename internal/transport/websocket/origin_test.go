@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package ws
+package websocket
 
 import (
 	"crypto/tls"
@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gorilla/websocket"
+	gorilla "github.com/gorilla/websocket"
 )
 
 func TestCheckSameOrigin_Unit(t *testing.T) {
@@ -178,7 +178,7 @@ func TestServeHTTP_CSWSH_OriginValidation(t *testing.T) {
 
 	// 1. Same-origin connects successfully
 	validOrigin := ts.URL
-	conn, resp, err := websocket.DefaultDialer.Dial(wsURL, http.Header{
+	conn, resp, err := gorilla.DefaultDialer.Dial(wsURL, http.Header{
 		"Origin":        []string{validOrigin},
 		"Authorization": []string{"Bearer " + token},
 	})
@@ -192,7 +192,7 @@ func TestServeHTTP_CSWSH_OriginValidation(t *testing.T) {
 
 	// 2. Cross-origin request is rejected with 403 Forbidden
 	evilOrigin := "http://malicious-website.example.com"
-	_, res, err := websocket.DefaultDialer.Dial(wsURL, http.Header{
+	_, res, err := gorilla.DefaultDialer.Dial(wsURL, http.Header{
 		"Origin":        []string{evilOrigin},
 		"Authorization": []string{"Bearer " + token},
 	})
@@ -210,7 +210,7 @@ func TestServeHTTP_CSWSH_OriginValidation(t *testing.T) {
 	hub.SetCheckOrigin(func(r *http.Request) bool {
 		return true // Allow all for this custom override
 	})
-	conn, _, err = websocket.DefaultDialer.Dial(wsURL, http.Header{
+	conn, _, err = gorilla.DefaultDialer.Dial(wsURL, http.Header{
 		"Origin":        []string{evilOrigin},
 		"Authorization": []string{"Bearer " + token},
 	})

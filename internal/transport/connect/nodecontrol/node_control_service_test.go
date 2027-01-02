@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package rpc
+package nodecontrol
 
 import (
 	"bytes"
@@ -156,8 +156,8 @@ func TestNodeControlHandlerEndToEndAndFailClosed(t *testing.T) {
 	}
 
 	ncCfg := writeNodeControlTestPKI(t)
-	panel := &Server{store: store, authManager: manager, enforcer: enforcer}
-	handler, tlsCfg, err := panel.NodeControlHandler(ctx, ncCfg)
+	panel := NewListener(Dependencies{Store: store, AuthManager: manager, Enforcer: enforcer})
+	handler, tlsCfg, err := panel.Handler(ctx, ncCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestNodeControlHandlerEndToEndAndFailClosed(t *testing.T) {
 	if _, err := bootstrap.RevokeCredential(ctx, revokeReq); err != nil {
 		t.Fatalf("RevokeCredential failed: %v", err)
 	}
-	rebuiltHandler, rebuiltTLS, err := panel.NodeControlHandler(ctx, ncCfg)
+	rebuiltHandler, rebuiltTLS, err := panel.Handler(ctx, ncCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestNodeControlHandlerEndToEndAndFailClosed(t *testing.T) {
 	t.Cleanup(rebuiltSrv.Close)
 	rebuiltNodeClient := conn.NewNodeControlServiceClient(&http.Client{
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{nodeCert}},
+			TLSClientConfig:   &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{nodeCert}},
 			ForceAttemptHTTP2: true,
 		},
 	}, rebuiltSrv.URL)
@@ -428,8 +428,8 @@ func TestNodeControlSecurityHardening(t *testing.T) {
 	// Unknown paths return 404, TLS 1.2 is refused with 403, and valid paths set Cache-Control: no-store.
 	store := newTestStore(t)
 	t.Cleanup(func() { _ = store.Close() })
-	panel := &Server{store: store}
-	handler, tlsCfg, err := panel.NodeControlHandler(t.Context(), ncCfg)
+	panel := NewListener(Dependencies{Store: store})
+	handler, tlsCfg, err := panel.Handler(t.Context(), ncCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -519,7 +519,7 @@ func TestNodeControlSecurityHardening(t *testing.T) {
 	nonCACfg := ncCfg
 	nonCACfg.ClientCAFile = nonCACertFile
 	nonCACfg.ClientCAKeyFile = nonCAKeyFile
-	if _, _, err := panel.NodeControlHandler(t.Context(), nonCACfg); err == nil || !strings.Contains(err.Error(), "CA certificate") {
+	if _, _, err := panel.Handler(t.Context(), nonCACfg); err == nil || !strings.Contains(err.Error(), "CA certificate") {
 		t.Fatalf("non-CA NodeControlHandler error = %v, want CA certificate error", err)
 	}
 
@@ -557,7 +557,7 @@ func TestNodeControlSecurityHardening(t *testing.T) {
 	reuseDirectCfg := ncCfg
 	reuseDirectCfg.ServerCertFile = ncCfg.ClientCAFile
 	reuseDirectCfg.ServerKeyFile = ncCfg.ClientCAKeyFile
-	if _, _, err := panel.NodeControlHandler(t.Context(), reuseDirectCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
+	if _, _, err := panel.Handler(t.Context(), reuseDirectCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
 		t.Fatalf("direct CA reuse error = %v, want must not reuse the client CA", err)
 	}
 
@@ -589,7 +589,7 @@ func TestNodeControlSecurityHardening(t *testing.T) {
 	reuseKeyCfg := ncCfg
 	reuseKeyCfg.ServerCertFile = reusedKeySrvFile
 	reuseKeyCfg.ServerKeyFile = reusedKeySrvKeyFile
-	if _, _, err := panel.NodeControlHandler(t.Context(), reuseKeyCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
+	if _, _, err := panel.Handler(t.Context(), reuseKeyCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
 		t.Fatalf("reused CA key error = %v, want must not reuse the client CA", err)
 	}
 
@@ -604,7 +604,7 @@ func TestNodeControlSecurityHardening(t *testing.T) {
 	}
 	chainReuseCfg := ncCfg
 	chainReuseCfg.ServerCertFile = chainWithCAFile
-	if _, _, err := panel.NodeControlHandler(t.Context(), chainReuseCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
+	if _, _, err := panel.Handler(t.Context(), chainReuseCfg); err == nil || !strings.Contains(err.Error(), "must not reuse the client CA") {
 		t.Fatalf("chain CA reuse error = %v, want must not reuse the client CA", err)
 	}
 
@@ -740,8 +740,8 @@ func TestNodeControlL4PassThroughAndClaimFailClosed(t *testing.T) {
 
 	ncCfg := writeNodeControlTestPKI(t)
 	ncCfg.Topology = "l4_passthrough"
-	panel := &Server{store: store, authManager: manager, enforcer: enforcer}
-	handler, tlsCfg, err := panel.NodeControlHandler(ctx, ncCfg)
+	panel := NewListener(Dependencies{Store: store, AuthManager: manager, Enforcer: enforcer})
+	handler, tlsCfg, err := panel.Handler(ctx, ncCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -848,8 +848,8 @@ func TestNodeControlL4PassThroughAndClaimFailClosed(t *testing.T) {
 
 	// ClaimEnrollment must fail closed when GetNodeByEnrollmentID returns an unexpected DB error.
 	dbErrStore := newTestStore(t)
-	dbErrPanel := &Server{store: dbErrStore}
-	dbErrHandler, dbErrTLS, err := dbErrPanel.NodeControlHandler(ctx, ncCfg)
+	dbErrPanel := NewListener(Dependencies{Store: dbErrStore})
+	dbErrHandler, dbErrTLS, err := dbErrPanel.Handler(ctx, ncCfg)
 	if err != nil {
 		_ = dbErrStore.Close()
 		t.Fatal(err)
@@ -949,7 +949,7 @@ func TestNodeControlEnrollmentTOCTOUAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	boundary := &enroll.Boundary{Authority: authority}
-	panel := &Server{store: store, authManager: manager, enforcer: enforcer}
+	panel := NewListener(Dependencies{Store: store, AuthManager: manager, Enforcer: enforcer})
 	handler := panel.newNodeControlHandler(boundary, authority)
 	srv := httptest.NewUnstartedServer(handler)
 	srv.TLS = &tls.Config{
@@ -1274,7 +1274,7 @@ func setupNodeControlConcurrentFixture(t *testing.T, maxConnections int) (*stora
 		t.Fatal(err)
 	}
 	boundary := &enroll.Boundary{Authority: authority}
-	panel := &Server{store: store, authManager: manager, enforcer: enforcer}
+	panel := NewListener(Dependencies{Store: store, AuthManager: manager, Enforcer: enforcer})
 	handler := panel.newNodeControlHandler(boundary, authority)
 	srv := httptest.NewUnstartedServer(handler)
 	srv.TLS = &tls.Config{
