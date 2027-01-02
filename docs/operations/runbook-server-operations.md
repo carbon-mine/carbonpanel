@@ -42,6 +42,11 @@ lock or an unreadable operation journal prevents the stop. Check the operation
 in **Activity** before deciding how to recover; do not clear a lock just to
 force shutdown.
 
+Allow time for a server to save its world. Once a stop is dispatched, the
+panel gives it a separate save window. If Docker loses the reply and the
+outcome is unknown, the operation stays locked for recovery. Inspect the
+recorded node and operation before retrying.
+
 If the panel cannot confirm a container on its recorded node, check the shutdown
 logs and inspect that node before restarting the panel. Do not stop a similarly
 named local container or remove a world directory to resolve an identity mismatch.
