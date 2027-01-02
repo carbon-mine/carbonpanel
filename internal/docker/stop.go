@@ -109,11 +109,18 @@ func (c *Client) StopContainerForShutdown(ctx context.Context, containerID strin
 	inspectCtx, cancelInspect := context.WithTimeout(ctx, defaultAPITimeout)
 	defer cancelInspect()
 	result, inspectErr := c.docker.ContainerInspect(inspectCtx, containerID, client.ContainerInspectOptions{})
-	state := result.Container.State
-	if inspectErr == nil && result.Container.ID == containerID && state != nil && state.Status == container.StateExited && !state.Running {
+	if inspectErr == nil && ConfirmsContainerExit(result.Container, containerID) {
 		return nil
 	}
 	return errors.Join(err, inspectErr)
+}
+
+// ConfirmsContainerExit requires the recorded ID and an unambiguous exit,
+// both immediately after a lost stop reply and during journal recovery.
+func ConfirmsContainerExit(inspect container.InspectResponse, id string) bool {
+	state := inspect.State
+	return id != "" && inspect.ID == id && state != nil && state.Status == container.StateExited &&
+		!state.Running && !state.Paused && !state.Restarting && !state.Dead
 }
 
 // stopDriver is the stop ladder: ask the game to save, then let Docker wait

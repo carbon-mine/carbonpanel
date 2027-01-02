@@ -160,6 +160,9 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 		{name: "reply lost and inspection unavailable", wantUnknown: true},
 		{name: "reply lost while still saving", inspection: active, wantUnknown: true},
 		{name: "reply lost and wrong container exited", inspection: `{"Id":"other","State":{"Status":"exited"}}`, wantUnknown: true},
+		{name: "contradictory Paused", inspection: `{"Id":"managed","State":{"Status":"exited","Paused":true}}`, wantUnknown: true},
+		{name: "contradictory Restarting", inspection: `{"Id":"managed","State":{"Status":"exited","Restarting":true}}`, wantUnknown: true},
+		{name: "contradictory Dead", inspection: `{"Id":"managed","State":{"Status":"exited","Dead":true}}`, wantUnknown: true},
 		{name: "reply lost but exit confirmed", inspection: `{"Id":"managed","State":{"Status":"exited"}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

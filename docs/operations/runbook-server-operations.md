@@ -80,10 +80,11 @@ directory. Schedule remounts with shared-storage operations paused.
 
 ## When a server stays locked
 
-If the panel restarts while a mutation is in progress, startup reads the
-container from Docker and releases the lock when that read succeeds. If the
-daemon cannot be reached, the lock stays and the panel retries the read until
-the daemon answers. Nothing is deleted while the outcome is unknown.
+On restart the panel checks interrupted operations against Docker. If the
+daemon is unavailable, the panel keeps the lock and retries. For an uncertain
+shutdown stop, a successful read alone is not enough: the recorded container
+must have exited on its original node. Nothing is deleted while the outcome
+is unknown.
 
 ## List and release a lock
 

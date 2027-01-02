@@ -13,7 +13,6 @@ import (
 
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
-	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
 
@@ -106,9 +105,7 @@ func observeInterrupted(ctx context.Context, observer Observer, op db.ServerOper
 	if err != nil {
 		return Observed{}, err
 	}
-	state := result.Container.State
-	if result.Container.ID != op.ContainerID || state == nil || state.Status != container.StateExited ||
-		state.Running || state.Paused || state.Restarting || state.Dead {
+	if !docker.ConfirmsContainerExit(result.Container, op.ContainerID) {
 		return Observed{}, errors.New("exit of the recorded container is not confirmed")
 	}
 	observed.Exists, observed.ContainerID = true, result.Container.ID

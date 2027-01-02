@@ -202,8 +202,6 @@ func TestTransportStopsAcceptedBootAfterCancellation(t *testing.T) {
 }
 
 func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
 	// A missing endpoint must not even negotiate with the SDK's default host.
 	unexpected := func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("unexpected Docker request: %s %s", r.Method, r.URL.Path)
@@ -268,7 +266,7 @@ func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
 		{ID: "blank", Name: "Blank", Host: "  "},
 		{ID: "empty", Name: "Empty"},
 	} {
-		if err := boot.store.CreateNode(ctx, &node); err != nil {
+		if err := boot.store.CreateNode(t.Context(), &node); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -288,6 +286,9 @@ func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
 	if err := boot.store.DB().Create(&servers).Error; err != nil {
 		t.Fatal(err)
 	}
+	// Time the shutdown itself, not fixture migrations or inserts.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	// A detach completed after ListServers but before the transition claim.
 	stale := &storage.Server{ID: "detached", NodeID: "remote", ContainerID: "detached", Status: storage.StatusStarting}
 	if err := stopManagedContainer(ctx, boot.log, boot.store, pool, stale); err == nil {
