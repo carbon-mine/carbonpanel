@@ -89,26 +89,39 @@ case "$1 $2" in
   'create --platform'|'cp '*|'build --quiet'|'rm -f'|'image rm') ;;
   'compose -p')
     case "$6" in
-      up) [[ $(grep -Fc 'tmpfs: ["/app/data"]' "$5") == 2 ]] ;;
+      up)
+        for service in default custom; do
+          for dir in data backups tmp; do
+            [[ -d "$SMOKE_ROOT/$service/$dir" ]]
+            grep -Fq "\${SMOKE_ROOT}/$service/$dir:/app/$dir" "$5"
+          done
+        done ;;
       down) [[ $* != *--volumes* ]] ;;
       ps) echo "$8" ;;
       exec) [[ ${!#} == -version ]] ;;
       *) exit 2 ;;
     esac ;;
   'inspect --format')
-    tmpfs='{"/app/data":""}'
     mounts=''
+    for dir in tmp backups data; do
+      type=bind
+      if [[ $dir == data && $SMOKE_IMAGE == panel:smoke ]]; then
+        case "$scenario" in
+          missing) continue ;;
+          replaced) type=volume ;;
+          transient) type=tmpfs ;;
+        esac
+      fi
+      mounts+="${mounts:+,}{\"Type\":\"$type\",\"Source\":\"$SMOKE_ROOT/$4/$dir\",\"Destination\":\"/app/$dir\",\"RW\":true}"
+    done
     if [[ $4 == custom ]]; then
-      mounts='{"Type":"bind","Destination":"/etc/panel/custom.yaml","RW":false}'
+      mounts+=",{\"Type\":\"bind\",\"Source\":\"${SMOKE_ROOT%/*}/custom.yaml\",\"Destination\":\"/etc/panel/custom.yaml\",\"RW\":false}"
+      if [[ $SMOKE_IMAGE == *:release && $scenario == extra ]]; then
+        mounts+=',{"Type":"volume","Destination":"/other","RW":true}'
+      fi
     fi
-    case "$SMOKE_IMAGE:$4:$scenario" in
-      panel:smoke:default:missing) tmpfs=null ;;
-      panel:smoke:custom:replaced) tmpfs=null; mounts+=',{"Type":"volume","Destination":"/app/data","RW":true}' ;;
-      *:release:custom:extra) mounts+=',{"Type":"volume","Destination":"/other","RW":true}' ;;
-      *:release:custom:healthy) tmpfs=null; mounts+=',{"Type":"tmpfs","Destination":"/app/data","RW":true}' ;;
-    esac
     ./inspect.exe "$3" <<JSON
-{"HostConfig":{"Privileged":false,"CapAdd":null,"Tmpfs":$tmpfs},"Mounts":[$mounts]}
+{"Config":{"User":"$SMOKE_USER"},"HostConfig":{"Privileged":false,"CapAdd":null},"Mounts":[$mounts]}
 JSON
     ;;
   *) exit 2 ;;
@@ -116,7 +129,7 @@ esac
 SH
 chmod +x docker
 export PATH="$work:$PATH" scenario
-for scenario in missing replaced extra; do
+for scenario in missing replaced transient extra; do
   if bash "$root/scripts/panel-image-smoke.sh" panel:smoke >smoke.log 2>&1; then
     echo "unexpectedly accepted $scenario smoke storage" >&2
     exit 1

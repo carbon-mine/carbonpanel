@@ -49,7 +49,11 @@ services:
   default:
     image: ${SMOKE_IMAGE}
     platform: ${SMOKE_PLATFORM}
-    tmpfs: ["/app/data"]
+    user: "${SMOKE_USER}"
+    volumes:
+      - "${SMOKE_ROOT}/default/data:/app/data"
+      - "${SMOKE_ROOT}/default/backups:/app/backups"
+      - "${SMOKE_ROOT}/default/tmp:/app/tmp"
     healthcheck:
       test: ["CMD", "/app/carbon-panel", "-healthcheck"]
       interval: 2s
@@ -59,8 +63,12 @@ services:
     image: ${SMOKE_IMAGE}
     platform: ${SMOKE_PLATFORM}
     command: ["./carbon-panel", "-config", "/etc/panel/custom.yaml"]
-    tmpfs: ["/app/data"]
-    volumes: ["./custom.yaml:/etc/panel/custom.yaml:ro"]
+    user: "${SMOKE_USER}"
+    volumes:
+      - "${SMOKE_ROOT}/custom/data:/app/data"
+      - "${SMOKE_ROOT}/custom/backups:/app/backups"
+      - "${SMOKE_ROOT}/custom/tmp:/app/tmp"
+      - "./custom.yaml:/etc/panel/custom.yaml:ro"
     healthcheck:
       test: ["CMD", "/app/carbon-panel", "-config", "/etc/panel/custom.yaml", "-healthcheck"]
       interval: 2s
@@ -82,11 +90,16 @@ check_image() {
 	fi
 }
 
-export SMOKE_PLATFORM="${platform}" SMOKE_IMAGE
+SMOKE_USER="$(id -u):$(id -g)"
+export SMOKE_PLATFORM="${platform}" SMOKE_IMAGE SMOKE_USER SMOKE_ROOT
 for SMOKE_IMAGE in "${panel_image}" "${release_image}"; do
 	label=panel
 	[ "${SMOKE_IMAGE}" = "${release_image}" ] && label=release
 	check_image "${SMOKE_IMAGE}"
+	# The panel rejects transient data mounts. Use separate runner-owned
+	# directories for every service and image, never an installed volume.
+	SMOKE_ROOT="$work/$label"
+	mkdir -p "$SMOKE_ROOT"/{default,custom}/{data,backups,tmp}
 	if ! compose up -d --quiet-pull --wait --wait-timeout 120 >"${work}/up.log" 2>&1; then
 		cat "${work}/up.log" >&2
 		compose logs --no-color >&2 || true
@@ -95,14 +108,18 @@ for SMOKE_IMAGE in "${panel_image}" "${release_image}"; do
 	fi
 	for service in default custom; do
 		container="$(compose ps -q "$service")"
-		# Compose tmpfs may appear in HostConfig.Tmpfs or as an explicit mount.
-		# List it first regardless of mount order, then allow only the custom config bind.
-		effective="$(docker inspect --format '{{.HostConfig.Privileged}} {{if .HostConfig.CapAdd}}extra{{else}}none{{end}}
-			{{- range $path, $_ := .HostConfig.Tmpfs}} tmpfs:{{$path}}{{end}}
-			{{- range .Mounts}}{{if eq .Type "tmpfs"}} tmpfs:{{.Destination}}{{end}}{{end}}
-			{{- range .Mounts}}{{if ne .Type "tmpfs"}} {{.Type}}:{{.Destination}}:{{.RW}}{{end}}{{end}}' "$container")"
-		expected="false none tmpfs:/app/data"
-		[ "$service" = custom ] && expected+=" bind:/etc/panel/custom.yaml:false"
+		effective="$(docker inspect --format '{{.Config.User}} {{.HostConfig.Privileged}} {{if .HostConfig.CapAdd}}extra{{else}}none{{end}}{{if .HostConfig.Tmpfs}} tmpfs{{end}}
+{{- range .Mounts}}{{println}}{{.Destination}} {{.Type}} {{.Source}} {{.RW}}{{end}}' "$container" | LC_ALL=C sort)"
+		expected="$(
+			echo "$SMOKE_USER false none"
+			for dir in backups data tmp; do
+				echo "/app/$dir bind $SMOKE_ROOT/$service/$dir true"
+			done
+			if [ "$service" = custom ]; then
+				echo "/etc/panel/custom.yaml bind $work/custom.yaml false"
+			fi
+		)"
+		expected="$(printf '%s\n' "$expected" | LC_ALL=C sort)"
 		if [ "$effective" != "$expected" ]; then
 			echo "FAIL unexpected ${label} ${service} privileges or mounts: $effective" >&2
 			exit 1

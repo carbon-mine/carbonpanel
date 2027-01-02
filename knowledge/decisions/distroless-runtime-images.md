@@ -46,7 +46,8 @@ the published port or use `docker cp`, and a container health check runs
 is started with `-config`, the check needs the same value.
 `scripts/panel-image-smoke.sh` starts the panel and release images both ways,
 and the panel image job in CI runs it on amd64. It checks the effective command,
-mounts and privileges using tmpfs for disposable data, not an installed volume.
+mounts and privileges using runner-owned disposable binds. The panel refuses
+transient data mounts; never point a check at installed storage.
 On same-repository PRs the panel job also builds the exact PR base and
 recreates the candidate on temporary seeded binds. Check identity, inventory,
 world and backup after interruption, restart and rollback. This isolated
