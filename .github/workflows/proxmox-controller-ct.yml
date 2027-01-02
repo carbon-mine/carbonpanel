@@ -14,6 +14,8 @@ on:
       - 'deploy/__init__.py'
       - 'deploy/panel/__init__.py'
       - 'deploy/panel/ct/**'
+      - 'deploy/panel/proxmox/install-carbon-panel.sh'
+      - 'scripts/proxmox/install-carbon-panel.sh'
       - 'scripts/proxmox_controller_ct.py'
       - 'scripts/ct_release_draft_gate.py'
       - 'scripts/runtime_artifacts.py'

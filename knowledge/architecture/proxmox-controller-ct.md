@@ -22,7 +22,9 @@ The archive root is a real rootfs (`./etc`, `./usr`, `./sbin`). Build metadata
 lives in `/usr/share/carbon-panel`. First boot is
 `carbon-panel-ct-firstboot.service`, ordered after guest network and Docker,
 retrying on failure, and delegating all existing-state decisions to the
-bundled installer. No host socket, privileged CT, baked identity or secret is
+bundled installer. Qualify changes to both the source under `deploy/panel/proxmox/`
+and its standalone copy under `scripts/proxmox/`; the CT must contain the same
+installer bytes. No host socket, privileged CT, baked identity or secret is
 shipped. Publication attaches the verified CT assets to the existing public
 Stable product release (independently verified tag/release id/commit/digest);
 it never creates a standalone `controller-ct-v*` prerelease. The internal

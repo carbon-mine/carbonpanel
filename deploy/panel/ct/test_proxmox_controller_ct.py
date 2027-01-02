@@ -240,6 +240,12 @@ class ArchiveTests(unittest.TestCase):
 
 
 class PreparedRootfsTests(unittest.TestCase):
+    def test_qualification_tracks_both_installer_sources(self):
+        workflow = (ct.ROOT / ".github/workflows/proxmox-controller-ct.yml").read_text(encoding="utf-8")
+        paths = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
+        for prefix in ("deploy/panel", "scripts"):
+            self.assertIn(f"      - '{prefix}/proxmox/install-carbon-panel.sh'", paths.splitlines())
+
     def test_real_overlay_with_missing_app_dirs(self):
         """The real debootstrap overlay has no /usr/local/share/carbon-panel."""
         with tempfile.TemporaryDirectory() as td:
@@ -263,8 +269,9 @@ class PreparedRootfsTests(unittest.TestCase):
             result = ct.build_rootfs(prepared, prepared_rootfs=prepared,
                                      docker_key=key, package_receipt=str(receipt))
             self.assertFalse(result["fixture"])
-            self.assertTrue((prepared / "usr" / "local" / "share" / "carbon-panel" /
-                             "install-carbon-panel.sh").is_file())
+            installed = prepared / "usr/local/share/carbon-panel/install-carbon-panel.sh"
+            canonical = ct.ROOT / "deploy/panel/proxmox/install-carbon-panel.sh"
+            self.assertEqual(installed.read_bytes(), canonical.read_bytes())
             self.assertTrue((prepared / "etc" / "systemd" / "system" /
                              "carbon-panel-ct-firstboot.service").is_file())
             self.assertTrue((prepared / "opt" / "carbon-panel").is_dir())
