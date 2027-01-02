@@ -17,6 +17,7 @@ from .race_matrix import race_matrix
 LOADS = (1, 2, 3, 5, 8)
 GATE = 'Benchmark / Gate'
 SCOPE = 'CI / Change Scope'
+UNEXPANDED_RACE = "format('Race / {0} · {1} of {2}', matrix.suite, matrix.index, matrix.total)"
 POOLS = ('ubuntu-latest', 'ubuntu-24.04', 'windows-latest', 'blacksmith-4vcpu-ubuntu-2404')
 RESULTS = ('success', 'failure', 'cancelled', 'timed_out', 'skipped', 'neutral',
            'action_required', 'startup_failure', 'stale')
@@ -32,7 +33,8 @@ LIMITS = [
     'Retain baseline. Validate against a real PR, check spare capacity and routing, then collect at least three matched pairs per load.',
     'Descriptive medians, not paired evidence. Coverage equivalence, cache state, competing load, crossover and budgets are unverified.',
     'First attempts only. Queue estimate excludes prerequisites but may include other delays. Last queued start is measured from first submission.',
-    'Dispatch, approval, organisation traffic and unrelated check delay are unknown. Null means unknown or not applicable; incomplete aggregates are not imputed.',
+    'Workflow creation and attempt start are distinct from first observed job creation (submission_to_creation_s). Approval and unrelated traffic are unknown.',
+    'Interrupted batches are excluded from medians. Observed minutes cover timed jobs only. Null means unknown or not applicable.',
 ]
 
 
@@ -60,6 +62,11 @@ def timestamp(value):
     return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
+def chronological(*times):
+    observed = [t for t in times if t is not None]
+    require(observed == sorted(observed), 'inconsistent timestamp order')
+
+
 def seconds(end, start):
     if end is not None and start is not None:
         require(end >= start, 'inconsistent timestamp order')
@@ -79,45 +86,66 @@ def balance(jobs, suite):
         return max(durations) / median(durations)
 
 
-def replica(raw, parents):
+def runner_wait(job, prerequisites, interrupted):
+    if job['conclusion'] == 'skipped':
+        return None
+    first = job['started_at'] or job['completed_at']
+    ready = [job['created_at']]
+    for prior in prerequisites:
+        # A lower bound can disprove chronology but cannot establish queue readiness.
+        lower = prior.get('completed_at') or prior.get('started_at') or prior.get('created_at')
+        if first and lower and lower > first:
+            require(interrupted and job['conclusion'] in ('cancelled', 'failure'), 'job precedes a prerequisite')
+            return None
+        ready.append(prior.get('completed_at'))
+    return seconds(job['started_at'], complete(max, ready))
+
+
+def replica(raw, parents, partial):
     for key in ('id', 'run_id', 'attempt'):
         require(type(raw[key]) is int and raw[key] > 0, f'invalid {key}')
     require(raw['attempt'] == 1 and raw['conclusion'] in RESULTS, 'expected concluded first attempt')
     submitted = timestamp(raw['submitted_at'])
-    require(isinstance(raw['jobs'], list), 'expected jobs array')
+    workflow, attempt = timestamp(raw.get('created_at')), timestamp(raw.get('run_started_at'))
+    chronological(submitted, workflow, attempt)
+    require(isinstance(raw['jobs'], list) and (raw['jobs'] or raw['conclusion'] == 'cancelled'),
+            'expected jobs unless cancelled')
     jobs = {}
     for job in raw['jobs']:
         name, result, labels = job['name'], job['conclusion'], job['labels']
-        require(name in parents and name not in jobs, 'unexpected or duplicate job')
+        unexpanded = result in ('skipped', 'cancelled') and name in (UNEXPANDED_RACE, '${{ ' + UNEXPANDED_RACE + ' }}')
+        if unexpanded:
+            name = UNEXPANDED_RACE
+        require((name in parents or unexpanded) and name not in jobs, 'unexpected or duplicate job')
         require(result in RESULTS and isinstance(labels, list) and all(isinstance(v, str) for v in labels),
                 'invalid job conclusion or labels')
         pool = next((label for label in labels if label in POOLS), 'unknown')
         created, start, end = (timestamp(job[k]) for k in ('created_at', 'started_at', 'completed_at'))
-        observed = [t for t in (submitted, created, start, end) if t is not None]
-        require(observed == sorted(observed), 'inconsistent job timestamps')
+        chronological(submitted, workflow, attempt, created, start, end)
         jobs[name] = dict(name=name, conclusion=result, pool=pool, created_at=created, started_at=start,
                           completed_at=end, execution_s=None if result == 'skipped' else seconds(end, start))
-    require(jobs.keys() == parents.keys(), 'missing full-PR jobs')
-    gate = jobs[GATE]
-    if raw['conclusion'] == 'success' or gate['conclusion'] == 'success':
-        require(raw['conclusion'] == 'success' and all(j['conclusion'] == 'success' for j in jobs.values()),
+    full = jobs.keys() == parents.keys()
+    if UNEXPANDED_RACE in jobs:
+        parents = {**parents, UNEXPANDED_RACE: [SCOPE], GATE: [*parents[GATE], UNEXPANDED_RACE]}
+    gate = jobs.get(GATE)
+    if raw['conclusion'] == 'success' or (gate and gate['conclusion'] == 'success'):
+        require(full and raw['conclusion'] == 'success' and all(j['conclusion'] == 'success' for j in jobs.values()),
                 'success requires all jobs')
-    for name, needs in parents.items():
-        job = jobs[name]
-        ready = [job['created_at'], *(jobs[n]['completed_at'] for n in needs)]
-        job['runner_wait_s'] = None
-        if job['conclusion'] != 'skipped':
-            first_observed = job['started_at'] or job['completed_at']
-            require(not first_observed or all(t <= first_observed for t in ready if t),
-                    'job precedes a prerequisite')
-            job['runner_wait_s'] = seconds(job['started_at'], complete(max, ready))
+    interrupted = partial or not full or raw['conclusion'] == 'cancelled'
+    for name, job in jobs.items():
+        job['runner_wait_s'] = runner_wait(job, (jobs.get(n, {}) for n in parents[name]), interrupted)
     active = [j for j in jobs.values() if j['conclusion'] != 'skipped']
-    finish = gate['completed_at'] if gate['conclusion'] not in ('cancelled', 'skipped') else None
-    ratios = {suite: balance(jobs.values(), suite) for suite in ('Packages', 'Services')}
+    first_job = complete(min, (j['created_at'] for j in active))
+    finish = gate['completed_at'] if gate and gate['conclusion'] not in ('cancelled', 'skipped') else None
+    ratios = {suite: balance(jobs.values(), suite) if full else None for suite in ('Packages', 'Services')}
     return dict(id=raw['id'], run_id=raw['run_id'], attempt=1, conclusion=raw['conclusion'],
-                submitted_at=submitted, gate_completed_at=finish, developer_s=seconds(finish, submitted),
+                full_topology=full, submitted_at=submitted, created_at=workflow, run_started_at=attempt,
+                gate_completed_at=finish, developer_s=seconds(finish, submitted),
                 first_start=complete(min, (j['started_at'] for j in active)),
-                submission_to_creation_s=seconds(complete(min, (j['created_at'] for j in active)), submitted),
+                submission_to_workflow_s=seconds(workflow, submitted), workflow_to_attempt_s=seconds(attempt, workflow),
+                submission_to_attempt_s=seconds(attempt, submitted), attempt_to_first_job_s=seconds(first_job, attempt),
+                attempt_to_gate_s=seconds(finish, attempt),
+                submission_to_creation_s=seconds(first_job, submitted),
                 slowest_over_median=ratios, jobs=list(jobs.values()))
 
 
@@ -138,24 +166,25 @@ def occupancy(jobs, window):
 
 
 def batch(raw):
-    require(isinstance(raw, dict) and set(raw) == {'experiment', 'variant', 'revision', 'replicas'},
+    keys = {'experiment', 'variant', 'revision', 'replicas'}
+    require(isinstance(raw, dict) and set(raw) in (keys, keys | {'requested_replicas', 'partial'}),
             'expected a single batch receipt')
     variant, items = raw['variant'], raw['replicas']
-    require(variant in ('baseline', 'A') and isinstance(items, list) and len(items) in LOADS,
-            'invalid variant or batch size')
+    require(variant in ('baseline', 'A') and isinstance(items, list) and items, 'invalid variant or replicas')
+    size, partial = raw.get('requested_replicas', len(items)), raw.get('partial', False)
+    require(type(size) is int and size in LOADS and type(partial) is bool, 'invalid batch size or partial flag')
     require(re.fullmatch('[0-9a-f]{32}', raw['experiment']), 'invalid experiment')
     require(re.fullmatch('[0-9a-f]{40}', raw['revision']), 'invalid revision')
     parents = topology(variant)
-    replicas = [replica(r, parents) for r in items]
-    require(sorted(r['id'] for r in replicas) == list(range(1, len(items) + 1)), 'invalid replica IDs')
+    replicas = [replica(r, parents, partial) for r in items]
+    ids = {r['id'] for r in replicas}
+    expected = set(range(1, size + 1))
+    require(len(ids) == len(items) and ids <= expected and (partial or ids == expected), 'invalid replica IDs')
+    comparable = not partial and all(r['full_topology'] for r in replicas)
     first = complete(min, (r['submitted_at'] for r in replicas))
-    duration = seconds(complete(max, (r['gate_completed_at'] for r in replicas)), first)
-    starts = [r['first_start'] for r in replicas]
-    waits = [r['developer_s'] for r in replicas]
+    duration = seconds(complete(max, (r['gate_completed_at'] for r in replicas)), first) if comparable else None
     results = Counter(r['conclusion'] for r in replicas)
     work = [j for r in replicas for j in r['jobs'] if j['conclusion'] != 'skipped']
-    queue = [j['runner_wait_s'] for j in work]
-    last = max((j['started_at'] for j in work if j['runner_wait_s']), default=None)
     pools = {}
     for pool in sorted({j['pool'] for j in work}):
         jobs = [j for j in work if j['pool'] == pool]
@@ -164,8 +193,17 @@ def batch(raw):
             elapsed = complete(sum, (j['execution_s'] for j in jobs if j['conclusion'] == result))
             by_result[result] = elapsed / 60 if elapsed is not None else None
         pools[pool] = dict(**occupancy(jobs, duration), minutes_by_conclusion=by_result)
-    return dict(experiment=raw['experiment'], variant=variant, size=len(items), replicas=replicas,
-                conclusions=dict(results), pools=pools, **occupancy(work, duration), batch_s=duration,
+    row = dict(experiment=raw['experiment'], variant=variant, size=size, replicas=replicas,
+               partial=partial, missing_replica_ids=sorted(expected - ids), comparable=comparable,
+               conclusions=dict(results), pools=pools)
+    if not comparable:
+        timed = [j['execution_s'] for j in work if j['execution_s'] is not None]
+        return dict(row, **dict.fromkeys(METRICS), observed_runner_minutes=sum(timed) / 60 if timed else None)
+    starts = [r['first_start'] for r in replicas]
+    waits = [r['developer_s'] for r in replicas]
+    queue = [j['runner_wait_s'] for j in work]
+    last = max((j['started_at'] for j in work if j['runner_wait_s']), default=None)
+    return dict(row, **occupancy(work, duration), batch_s=duration,
                 mean_s=complete(mean, waits), median_s=complete(median, waits),
                 successes_per_hour=results['success'] * 3600 / duration if duration else None,
                 start_skew_s=seconds(complete(max, starts), complete(min, starts)),
@@ -174,12 +212,14 @@ def batch(raw):
 
 
 def compare(receipts):
-    batches = [batch(raw) for raw in receipts]
+    observations = [batch(raw) for raw in receipts]
     revisions = {raw['revision'] for raw in receipts}
     require(len(revisions) <= 1, 'mismatched revisions')
-    require(len({b['experiment'] for b in batches}) == len(batches), 'duplicate experiment')
-    runs = [r['run_id'] for b in batches for r in b['replicas']]
+    require(len({b['experiment'] for b in observations}) == len(observations), 'duplicate experiment')
+    runs = [r['run_id'] for b in observations for r in b['replicas']]
     require(len(runs) == len(set(runs)), 'duplicate run ID')
+    batches = [b for b in observations if b['comparable']]
+    interrupted = [b for b in observations if not b['comparable']]
     grid = []
     for size in LOADS:
         for variant in ('baseline', 'A', 'B', 'C'):
@@ -189,11 +229,14 @@ def compare(receipts):
                 baseline = medians
             delta = {k: v - baseline[k] if v is not None and baseline[k] is not None else None
                      for k, v in medians.items()}
-            state = 'observed' if rows else 'unavailable' if variant in ('B', 'C') else 'unrun'
+            excluded = sum(b['size'] == size and b['variant'] == variant for b in interrupted)
+            state = 'unavailable' if variant in ('B', 'C') else 'unrun'
+            if rows or excluded:
+                state = 'observed' if rows else 'interrupted'
             unsuccessful = sum(r['conclusion'] != 'success' for b in rows for r in b['replicas'])
-            grid.append(dict(size=size, variant=variant, state=state, batches=len(rows),
+            grid.append(dict(size=size, variant=variant, state=state, batches=len(rows), interrupted=excluded,
                              unsuccessful=unsuccessful if rows else None, medians=medians, delta_vs_baseline=delta))
-    return dict(revision=next(iter(revisions), None), limits=LIMITS, grid=grid, batches=batches)
+    return dict(revision=next(iter(revisions), None), limits=LIMITS, grid=grid, batches=batches, interrupted=interrupted)
 
 
 def render(report):
@@ -207,7 +250,7 @@ def render(report):
              '<h1>PR concurrency benchmark</h1>', 'Revision: ' + (report['revision'] or 'unrun'),
              *[f'<p>{escape(note)}</p>' for note in report['limits']],
              '<h2>Synthetic hosted replicas: batch medians</h2><div tabindex="0"><table><tr>'
-             '<th>Load<th>Variant<th>State<th>Batches<th>Unsuccessful replicas']
+             '<th>Load<th>Variant<th>State<th>Batches<th>Interrupted<th>Unsuccessful replicas']
     columns = []
     for key, label in METRICS.items():
         parts.append('<th>' + label)
@@ -216,17 +259,21 @@ def render(report):
             parts.append('<th>Δ vs baseline s')
             columns.append(('delta_vs_baseline', key))
     for row in report['grid']:
-        parts.append('<tr><td>{size}<td>{variant}<td>{state}<td>{batches}'.format(**row))
+        parts.append('<tr><td>{size}<td>{variant}<td>{state}<td>{batches}<td>{interrupted}'.format(**row))
         if not row['batches']:
-            parts.append(f'<td colspan="{len(columns) + 1}">No observations')
+            parts.append(f'<td colspan="{len(columns) + 1}">No comparable batches')
             continue
         parts.append('<td>' + str(row['unsuccessful']))
         parts.extend('<td>' + display(row[group][key]) for group, key in columns)
-    parts.append('</table></div><h2>Raw synthetic batches: results, pools, balance and job timings</h2>')
-    for row in report['batches']:
-        summary = '{variant} × {size} — {experiment}: {conclusions}'.format(**row)
-        raw = json.dumps(row, indent=2, default=datetime.isoformat, ensure_ascii=False)
-        parts.append(f'<details><summary>{escape(summary)}</summary><pre>{escape(raw)}</pre></details>')
+    parts.append('</table></div>')
+    for group, title in (('batches', 'Comparable synthetic batches'), ('interrupted', 'Interrupted observations')):
+        parts.append(f'<h2>{title}: results, pools and timings</h2>')
+        for row in report[group]:
+            summary = '{variant} × {size} — {experiment}: {conclusions}'.format(**row)
+            if not row['comparable']:
+                summary += ' — observed runner min: ' + display(row['observed_runner_minutes'])
+            raw = json.dumps(row, indent=2, default=datetime.isoformat, ensure_ascii=False)
+            parts.append(f'<details><summary>{escape(summary)}</summary><pre>{escape(raw)}</pre></details>')
     return '\n'.join(parts)
 
 

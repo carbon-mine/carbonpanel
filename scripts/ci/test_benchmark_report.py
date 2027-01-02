@@ -6,9 +6,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from . import benchmark_report as report
+from . import benchmark, benchmark_report as report
 from .ci_report import SUITE_DEFINITIONS
+from .test_benchmark import EXPERIMENT, SHA, job as cancelled_gate, run_for
 
 
 def iso(offset):
@@ -96,6 +98,101 @@ class BenchmarkReportTests(unittest.TestCase):
         row = report.batch(raw)
         for key in ('batch_s', 'mean_s', 'successes_per_hour'):
             self.assertIsNone(row[key])
+
+    def test_collected_cancellation_preserves_workflow_intervals_and_observed_cost(self):
+        plan = dict(experiment=EXPERIMENT, revision=SHA, variant='baseline', replicas=1)
+        run = dict(run_for(1), status='completed', conclusion='cancelled',
+                   created_at=iso(2), run_started_at=iso(5))
+        gate = dict(cancelled_gate(101), created_at=iso(8), started_at=iso(9), completed_at=iso(12))
+        responses = [dict(total_count=1, workflow_runs=[run]), dict(total_count=1, jobs=[gate])]
+        with TemporaryDirectory() as tmp, patch.object(benchmark, 'api', side_effect=responses):
+            state, output = Path(tmp) / 'state', Path(tmp) / 'receipt'
+            state.write_text('\n'.join(map(json.dumps, (plan, iso(0), 'dispatched'))), encoding='utf-8')
+            benchmark.collect(state, output)
+            data = report.compare([json.loads(output.read_text(encoding='utf-8'))])
+        row, = data['interrupted']
+        replica, = row['replicas']
+        self.assertEqual(replica['submission_to_workflow_s'], 2)
+        self.assertEqual(replica['workflow_to_attempt_s'], 3)
+        self.assertEqual(replica['attempt_to_first_job_s'], 3)
+        self.assertEqual(replica['submission_to_creation_s'], 8)
+        self.assertIsNone(replica['jobs'][0]['runner_wait_s'])
+        self.assertEqual(row['conclusions'], {'cancelled': 1})
+        self.assertAlmostEqual(row['observed_runner_minutes'], 3 / 60)
+        self.assertIsNone(row['runner_minutes'])
+        self.assertEqual(data['grid'][0]['state'], 'interrupted')
+        self.assertIn('observed runner min: 0.05', report.render(data))
+
+    def test_partial_and_incomplete_batches_do_not_change_any_load_medians(self):
+        partial = dict(receipt(2, size=3, gate_end=60), requested_replicas=3, partial=True)
+        partial['replicas'].pop(1)
+        cancelled = dict(receipt(3), requested_replicas=1, partial=False)
+        cancelled['replicas'][0].update(conclusion='cancelled', jobs=[])
+        data = report.compare([partial, cancelled, receipt(), receipt(4, size=3)])
+        self.assertEqual(len(data['batches']), 2)
+        first, second = data['interrupted']
+        self.assertEqual(first['missing_replica_ids'], [2])
+        self.assertGreater(first['observed_runner_minutes'], 0)
+        self.assertIsNone(second['observed_runner_minutes'])
+        self.assertEqual(second['conclusions'], {'cancelled': 1})
+        for row in (first, second):
+            self.assertIsNone(row['batch_s'])
+        self.assertEqual(data['grid'][0]['medians']['batch_s'], 15)
+        self.assertEqual(data['grid'][4]['state'], 'unrun')
+        self.assertEqual(data['grid'][8]['medians']['batch_s'], 21)
+        with self.assertRaisesRegex(ValueError, 'duplicate run ID'):
+            report.compare([partial, dict(receipt(2), experiment='f' * 32)])
+
+    def test_unexpanded_race_and_early_termination_keep_only_observed_work(self):
+        expression = report.UNEXPANDED_RACE
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/ci-benchmark.yml').read_text(encoding='utf-8')
+        self.assertIn('name: ${{ ' + expression + ' }}', workflow)
+        raw = receipt()
+        first, = raw['replicas']
+        jobs = {j['name']: j for j in first['jobs']}
+        scope, gate = jobs[report.SCOPE], jobs[report.GATE]
+        gate.update(conclusion='failure', started_at=iso(4), completed_at=iso(5))
+        race = dict(gate, conclusion='cancelled')
+        first.update(conclusion='failure', jobs=[scope, race, gate])
+        for name, result in ((expression, 'skipped'), ('${{ ' + expression + ' }}', 'cancelled')):
+            race.update(name=name, conclusion=result)
+            row, = report.compare([raw])['interrupted']
+            self.assertEqual(row['conclusions'], {'failure': 1})
+            self.assertAlmostEqual(row['observed_runner_minutes'], (5 if result == 'skipped' else 6) / 60)
+            for job in row['replicas'][0]['jobs'][1:]:
+                self.assertIsNone(job['runner_wait_s'])
+        race['name'] += '!'
+        with self.assertRaisesRegex(ValueError, 'unexpected'):
+            report.batch(raw)
+
+    def test_partial_metadata_cannot_hide_invalid_replica_ids_or_success(self):
+        raw = dict(receipt(), requested_replicas=2, partial=True)
+        first, = raw['replicas']
+        self.assertFalse(report.batch(dict(raw, requested_replicas=1))['comparable'])
+        for change in (dict(requested_replicas=True), dict(requested_replicas=4), dict(partial=1), dict(replicas=[]),
+                       dict(partial=False), dict(replicas=[first, first]), dict(replicas=[dict(first, id=3)]),
+                       dict(replicas=[dict(first, jobs=first['jobs'][:1])])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                report.batch(dict(raw, **change))
+
+    def test_known_chronology_survives_gaps(self):
+        raw = receipt()
+        first, = raw['replicas']
+        first.update(created_at=None, run_started_at=iso(1))
+        result, = report.batch(raw)['replicas']
+        self.assertIsNone(result['workflow_to_attempt_s'])
+        self.assertEqual(result['submission_to_attempt_s'], 1)
+        self.assertEqual(result['attempt_to_gate_s'], 14)
+        for change in (dict(created_at=iso(2)), dict(run_started_at=iso(3)),
+                       dict(created_at=iso(-1), run_started_at=None)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                report.batch(dict(raw, replicas=[dict(first, **change)]))
+        jobs = {j['name']: j for j in first['jobs']}
+        for created, start in ((iso(1), iso(30)), (iso(20), None)):
+            jobs[report.SCOPE].update(created_at=created, started_at=start, completed_at=None)
+            jobs['Windows / Runtime']['started_at'] = None
+            with self.assertRaisesRegex(ValueError, 'prerequisite'):
+                report.batch(raw)
 
     def test_missing_times_do_not_fabricate_wait_or_free_compute(self):
         raw = receipt()
