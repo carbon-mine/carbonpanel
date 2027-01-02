@@ -10,11 +10,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"time"
-
-	"carbonmine.dev/panel/internal/activity"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/activity"
+	"connectrpc.com/connect"
 
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/serverruntime"
@@ -119,6 +121,30 @@ func TestStartupDatabaseFailureDoesNotOpenAdmission(t *testing.T) {
 			require.False(t, srv.startup.ready.Load())
 		})
 	}
+}
+
+func TestShutdownDrainsPreparedPlayerAction(t *testing.T) {
+	ctx := t.Context()
+	store := newTestStore(t)
+	srv, err := newRPCServerFixture(t, store, http.NotFoundHandler(), serverruntime.NewAdmissionCoordinator())
+	require.NoError(t, err)
+	require.NoError(t, srv.Start(ctx))
+	require.NoError(t, store.CreateServer(ctx, &db.Server{ID: "moderated", Name: "Test", NodeID: "local", ContainerID: "fake", Status: db.StatusRunning}))
+	who, err := store.EnsurePlayerIdentity(ctx, "55555555-5555-5555-5555-555555555555", "Player", "", "", false)
+	require.NoError(t, err)
+	var stopped atomic.Bool
+	require.NoError(t, store.DB().Callback().Create().After("gorm:commit_or_rollback_transaction").Register("test:shutdown", func(tx *gorm.DB) {
+		if _, ok := tx.Statement.Dest.(*db.PlayerModerationAction); ok && stopped.CompareAndSwap(false, true) {
+			srv.Shutdown()
+		}
+	}))
+	_, err = srv.playerService.KickPlayer(ctx, connect.NewRequest(&v1.KickPlayerRequest{ServerId: "moderated", IdentityKey: who.ID, PlayerName: "Player", RequestId: "shutdown-kick"}))
+	require.Error(t, err, "the fixture daemon cannot execute commands")
+	require.True(t, stopped.Load())
+	srv.JoinJobs()
+	var action db.PlayerModerationAction
+	require.NoError(t, store.DB().Where("request_id = ?", "shutdown-kick").First(&action).Error)
+	require.Equal(t, db.PlayerActionFailed, action.Phase, "an admitted request must reach the executor instead of being stranded before negotiation")
 }
 
 func TestStartupShutdownCancelsRecovery(t *testing.T) {

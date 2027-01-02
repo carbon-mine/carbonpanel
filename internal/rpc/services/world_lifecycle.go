@@ -55,10 +55,7 @@ func RecoverWorldBindings(ctx context.Context, store *storage.Store, binder *wor
 		return errors.New("world recovery requires a store and binder")
 	}
 	servers, err := store.ListServers(ctx)
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return ctxErr
-	}
-	if err != nil {
+	if err := errors.Join(err, ctx.Err()); err != nil {
 		return fmt.Errorf("list servers for world recovery: %w", err)
 	}
 	for _, server := range servers {
@@ -70,11 +67,8 @@ func RecoverWorldBindings(ctx context.Context, store *storage.Store, binder *wor
 		if err == nil {
 			summary, err = binder.Recover(ctx, server.ID, server.DataPath, server.NodeID, generation)
 		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		if errors.Is(err, worldlib.ErrRecoveryStore) {
-			return fmt.Errorf("recover world for %s: %w", server.ID, err)
+		if ctxErr := ctx.Err(); ctxErr != nil || errors.Is(err, worldlib.ErrRecoveryStore) {
+			return fmt.Errorf("recover world for %s: %w", server.ID, errors.Join(err, ctxErr))
 		}
 		if err != nil {
 			if log != nil {

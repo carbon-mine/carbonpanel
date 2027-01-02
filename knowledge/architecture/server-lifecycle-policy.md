@@ -13,14 +13,14 @@ sources:
 
 Start admission uses the smaller of the daemon memory and positive operator cap,
 then combines persisted running/starting allocation with the target's memory.
-Already running/starting targets count once. Paused and stopped targets need a
-new active allocation. Admission checks do not mutate status, LastStarted or capacity.
-RPC translates refusals; the scheduler resolves tasks and nodes. `internal/app/panel` supplies one
+Running/starting targets count once; paused/stopped need a fresh allocation.
+Invalid endpoint generations block starts to protect unresolved world recovery.
+Checks leave status, LastStarted and capacity unchanged. RPC translates refusals;
+the scheduler resolves tasks and nodes. `internal/app/panel` supplies one
 `serverruntime.AdmissionCoordinator` to RPC, scheduler (including snapshots),
 wake and reconciliation. It holds the canonical node key from before the check
-through container mutation and status persistence. Same-node starts serialize;
-different nodes proceed in parallel. Boot and scheduled starts settle under the
-gate. A lost reply requires Docker-confirmed identity; an unknown outcome reserves capacity
+through mutation and persistence. Starts serialize per node, not across nodes.
+Boot and scheduled starts settle under the gate. A lost reply requires Docker-confirmed identity; an unknown outcome reserves capacity
 without advancing LastStarted or retrying. Covered paths are RPC start,
 restart and recreate; scheduler start, restart and boot auto-start; staged
 publication with `StartAfter`; deep-sleep wake (where `WakeServer` holds the

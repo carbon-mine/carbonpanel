@@ -17,12 +17,14 @@ import (
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/command"
 	"carbonmine.dev/panel/internal/config"
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 func newStopTestHub() *Hub {
@@ -351,27 +353,7 @@ func TestHubStopCancelsCommandAndJoinsReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = h.docker.Close() })
-	h.enforcer, err = rbac.NewEnforcer(h.store.DB())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := h.enforcer.SeedDefaultPolicies(false); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.store.CreateServer(t.Context(), &db.Server{ID: "s1", Name: "Game", ContainerID: "game", ModLoader: db.ModLoaderVanilla, MCVersion: "1.21"}); err != nil {
-		t.Fatal(err)
-	}
-	exited := runTestHub(t, h)
-	server := httptest.NewServer(h)
-	defer server.Close()
-	conn := dialTestHub(t, server)
-	command := mustMarshalMsg(t, &v1.WebSocketClientMessage{
-		Type:    v1.WSMessageType_WS_MESSAGE_TYPE_COMMAND,
-		Payload: &v1.WebSocketClientMessage_Command{Command: &v1.CommandMessage{ServerId: "s1", Command: "list"}},
-	})
-	if err := conn.WriteMessage(websocket.BinaryMessage, command); err != nil {
-		t.Fatal(err)
-	}
+	exited := runHubCommand(t, h, "", "list")
 	waitHubEvent(t, entered, "command inspect")
 	// Hold cleanup after cancellation so a loop that joins only the writer
 	// cannot pass simply because the reader happened to finish first.
@@ -396,6 +378,100 @@ func TestHubStopCancelsCommandAndJoinsReader(t *testing.T) {
 	}
 	unlock()
 	waitHubEvent(t, exited, "reader to exit")
+}
+
+func runHubCommand(t *testing.T, h *Hub, nodeID, text string) <-chan struct{} {
+	t.Helper()
+	var err error
+	h.enforcer, err = rbac.NewEnforcer(h.store.DB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.enforcer.SeedDefaultPolicies(false); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.CreateServer(t.Context(), &db.Server{ID: "s1", Name: "Game", ContainerID: "game", NodeID: nodeID, ModLoader: db.ModLoaderVanilla, MCVersion: "1.21"}); err != nil {
+		t.Fatal(err)
+	}
+	exited := runTestHub(t, h)
+	server := httptest.NewServer(h)
+	t.Cleanup(server.Close)
+	conn := dialTestHub(t, server)
+	msg := mustMarshalMsg(t, &v1.WebSocketClientMessage{
+		Type:    v1.WSMessageType_WS_MESSAGE_TYPE_COMMAND,
+		Payload: &v1.WebSocketClientMessage_Command{Command: &v1.CommandMessage{ServerId: "s1", Command: text}},
+	})
+	if err := conn.WriteMessage(websocket.BinaryMessage, msg); err != nil {
+		t.Fatal(err)
+	}
+	return exited
+}
+
+func TestHubStopCancelsSenderExecutorLookup(t *testing.T) {
+	h := newSocketTestHub(t)
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/_ping":
+			w.Header().Set("API-Version", "1.45")
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/game/json"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"State":{"Status":"running"}}`))
+		default:
+			t.Errorf("unexpected Docker request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(api.Close)
+	cli, err := docker.NewClient(api.URL, h.log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := docker.NewClientPool(h.store, cli, h.log)
+	t.Cleanup(func() { _ = pool.Close() })
+	h.SetPool(pool)
+	h.sender = command.NewSender(h.store, nil, cli, pool)
+	h.logStreamer = logger.NewLogStreamer(cli.GetDockerClient(), h.log, 10)
+	t.Cleanup(h.logStreamer.Close)
+	node := &db.Node{ID: "game-node", Name: "game-node", Host: api.URL, IsLocal: true}
+	if err := h.store.CreateNode(t.Context(), node); err != nil {
+		t.Fatal(err)
+	}
+
+	// The hub's status check populates the cache. Block the sender's
+	// revalidation of that same node, while the save-on guard is held.
+	entered, canceled, abort := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	defer close(abort)
+	var lookup sync.Once
+	if err := h.store.DB().Callback().Query().Before("gorm:query").Register("test:sender_lookup", func(tx *gorm.DB) {
+		if tx.Statement.Table != "nodes" || pool.Stats().TotalRequests != 2 {
+			return
+		}
+		lookup.Do(func() {
+			close(entered)
+			select {
+			case <-tx.Statement.Context.Done():
+				close(canceled)
+			case <-abort:
+			}
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exited := runHubCommand(t, h, node.ID, "save-on")
+	waitHubEvent(t, entered, "sender executor lookup")
+	if !docker.ServerTransitionInFlight("s1") {
+		t.Fatal("sender lookup started without the save-on guard")
+	}
+	h.Stop()
+	waitHubEvent(t, canceled, "sender executor lookup cancellation")
+	waitHubEvent(t, exited, "reader to exit")
+	if docker.ServerTransitionInFlight("s1") {
+		t.Fatal("save-on guard retained after reader exit")
+	}
+	logs := h.logStreamer.GetLogs("game", 0)
+	if len(logs) != 2 || !logs[0].IsCommand || !logs[1].IsError {
+		t.Fatalf("want command and failure logged before reader exit, got %v", logs)
+	}
 }
 
 func TestHubStopReleasesBlockedControlSend(t *testing.T) {

@@ -16,6 +16,7 @@ PACKAGE_PATTERNS = (
     "./internal/s3/", "./internal/snapshot/", "./internal/module/",
     "./internal/app/panel/...", "./internal/integration/routing/", "./internal/platform/logger/",
     "./internal/operation/", "./internal/worldlib/", "./internal/playeradapters/",
+    "./internal/command/", "./internal/serverruntime/",
     "./internal/platform/download/", "./internal/platform/upload/",
 )
 TEST_FLAGS = ("-race", "-timeout", "35m", "-count=1")

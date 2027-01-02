@@ -6,12 +6,19 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"connectrpc.com/connect"
+
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/playeradapters"
@@ -67,12 +74,15 @@ func TestConfiguredPlayerServiceLifecycle(t *testing.T) {
 		t.Fatalf("management roster: %v", err)
 	}
 	lease := source.(*refCountedSource)
-	err = lease.with(func(playeradapters.Adapter) error {
+	err = lease.with(func(adapter playeradapters.Adapter) error {
 		svc.Stop()
 		svc.Start()
 		checkInactive()
 		if _, err := source.List(ctx); err == nil {
 			t.Error("stopped service admitted a lease on a retired adapter")
+		}
+		if players, err := adapter.List(ctx); err != nil || len(players) != 1 || players[0].Name != "qualplayer1" {
+			t.Errorf("already leased roster after Stop: players=%v, err=%v", players, err)
 		}
 		return nil
 	})
@@ -83,6 +93,55 @@ func TestConfiguredPlayerServiceLifecycle(t *testing.T) {
 		t.Fatal("last lease did not close the adapter")
 	}
 	checkInactive()
+	fixture.check(t)
+}
+
+type stopOnKickAdapter struct {
+	playeradapters.Adapter
+	stop func()
+}
+
+func (a stopOnKickAdapter) Kick(ctx context.Context, name, reason string) error {
+	// The source has acquired its lease but has not sent the mutation yet.
+	a.stop()
+	return a.Adapter.Kick(ctx, name, reason)
+}
+
+func TestPlayerServiceLeasedKickCompletesAcrossStop(t *testing.T) {
+	fixture := newMgmtServiceFixture(t)
+	svc, store, shim := newMgmtServiceFixtureService(t, fixture, "1.21.9")
+	ctx := auth.WithUser(t.Context(), &auth.AuthenticatedUser{ID: "actor-1", Username: "mod"})
+	server, err := store.GetServer(ctx, "srv-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, _, err := shim.Negotiate(ctx, server, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := source.(*refCountedSource).entry
+	entry.adapter = stopOnKickAdapter{Adapter: entry.adapter, stop: svc.Stop}
+
+	identity := seedIdentity(t, store, "qualplayer1", "f865b2ce-4755-3723-bea5-c87ecc602a4d", server.ID, time.Now())
+	req := connect.NewRequest(&v1.KickPlayerRequest{
+		ServerId: server.ID, IdentityKey: identity.ID, Reason: "qual kick", RequestId: "leased-kick-1",
+	})
+	if _, err := svc.KickPlayer(ctx, req); err != nil {
+		t.Fatalf("leased kick: %v", err)
+	}
+	if _, _, err := shim.Negotiate(ctx, server, nil); !errors.Is(err, errPlayerServiceInactive) {
+		t.Fatalf("expected service to stop during kick, got %v", err)
+	}
+	var row storage.PlayerModerationAction
+	if err := store.DB().Where("request_id = ?", req.Msg.RequestId).First(&row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if row.Phase != storage.PlayerActionComplete {
+		t.Fatalf("kick journal phase after Stop: %s", row.Phase)
+	}
+	if frames := fixture.recorded(); len(frames) != 1 || !strings.Contains(frames[0], `"method":"minecraft:players/kick"`) {
+		t.Fatalf("expected one kick frame, got %v", frames)
+	}
 	fixture.check(t)
 }
 

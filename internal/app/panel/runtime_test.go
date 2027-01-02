@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -166,6 +167,42 @@ func TestStartRuntimeOwnsValkeySubscription(t *testing.T) {
 	request, err := io.ReadAll(subscription)
 	if err != nil || !strings.Contains(string(request), "SUBSCRIBE") {
 		t.Fatalf("expected a subscription followed by EOF: %q, %v", request, err)
+	}
+}
+
+func TestBootRejectsUnresolvedWorldEndpoint(t *testing.T) {
+	boot, life := runtimeFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("Docker start could recreate the missing world")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	ctx := t.Context()
+	if err := boot.store.CreateNode(ctx, &db.Node{ID: "default", Name: "Local", Enabled: true, IsLocal: true, EndpointGeneration: -1}); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := buildRuntime(ctx, life, boot, serverruntime.NewAdmissionCoordinator())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	held := filepath.Join(root, ".world-library", "old-test", "world", "level.dat")
+	if err := os.MkdirAll(filepath.Dir(held), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(held, []byte("retained"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server := &db.Server{ID: "invalid", NodeID: "default", ContainerID: "boot", Name: "Invalid", Memory: 512, DataPath: root, Status: db.StatusStopped, AutoStart: true}
+	if err := boot.store.CreateServer(ctx, server); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.taskScheduler.StartServerForBoot(ctx, server); err == nil || !strings.Contains(err.Error(), "endpoint generation") {
+		t.Fatalf("boot refusal = %v", err)
+	}
+	if got, err := os.ReadFile(held); err != nil || string(got) != "retained" {
+		t.Fatalf("retained world changed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "world")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected live world: %v", err)
 	}
 }
 

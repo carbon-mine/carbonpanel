@@ -30,6 +30,7 @@ After recovery, start transfer cleanup, file and player workers and the hub.
 The panel then starts runtime producers, scheduling, metrics and serving.
 
 On shutdown, fence new work, end hijacked connections and stream sessions,
-drain admitted requests and join the jobs they launched. Release transfer
+drain admitted requests before retiring player adapters, then join the jobs
+handlers launched. Release transfer
 managers and log followers before closing the pool or database. A deadline
 is not evidence that a worker has exited.

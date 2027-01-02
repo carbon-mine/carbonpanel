@@ -653,9 +653,6 @@ func (s *Server) Shutdown() {
 			s.wsHub.Stop()
 			s.wsLoop.Wait()
 		}
-		if s.playerService != nil {
-			s.playerService.Stop()
-		}
 	})
 }
 
@@ -665,6 +662,9 @@ func (s *Server) Shutdown() {
 func (s *Server) JoinJobs() {
 	s.Shutdown()
 	s.joinOnce.Do(func() {
+		if s.playerService != nil {
+			s.playerService.Stop()
+		}
 		if s.fileService != nil {
 			s.fileService.Stop()
 		}
