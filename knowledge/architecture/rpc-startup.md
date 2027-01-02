@@ -39,8 +39,9 @@ After recovery, start transfer cleanup, file and player workers and the hub.
 The panel then starts runtime producers, scheduling, metrics and serving.
 Keep the startup signal watcher active through proxy and module route restoration
 and synchronous scheduler recovery. An invalid stored endpoint generation
-blocks the affected server's start, world bind and reconciler recreation,
-not panel startup. Never create a replacement world to bypass recovery.
+blocks capacity-checked starts, world binds and reconciler recreation, not
+panel startup. Backup and snapshot recovery can restart directly; verify
+the endpoint before retrying. Never recreate a missing world manually.
 
 On shutdown, fence new work, end hijacked connections and stream sessions,
 drain admitted requests before retiring player adapters, then join the jobs

@@ -47,9 +47,11 @@ An interrupted restore may require review even if the panel starts. Check the
 server's operation and backup history before retrying. If a world binding
 cannot be confirmed, preserve both the live and retained files and verify
 the owning node before deciding which copy to use. An invalid stored endpoint
-generation prevents starting that server or binding a new world, but does
-not by itself prevent the panel from serving other servers. Do not start a container manually to recreate
-a missing world.
+generation blocks starts that check capacity, world binding and automatic
+container recreation. The panel can still serve other servers. Backup and
+snapshot rollback can restart a server without that check. Verify the node
+and retained files before retrying either operation. Do not start a container
+manually to recreate a missing world.
 
 If a backup was interrupted while the game was running, verify that saves
 are enabled. The panel needs a verified container inventory before it can

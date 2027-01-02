@@ -14,7 +14,7 @@ sources:
 Start admission uses the smaller of the daemon memory and positive operator cap,
 then combines persisted running/starting allocation with the target's memory.
 Running/starting targets count once; paused/stopped need a fresh allocation.
-Invalid endpoint generations block starts to protect unresolved world recovery.
+Only capacity-checked starts reject invalid generations, not direct backup or rollback restarts.
 Checks leave status, LastStarted and capacity unchanged. RPC translates refusals;
 the scheduler resolves tasks and nodes. `internal/app/panel` supplies one
 `serverruntime.AdmissionCoordinator` to RPC, scheduler (including snapshots),
