@@ -30,7 +30,9 @@ The packages setup-go cache hit throughout. No p95 inference.
 ## Attempts
 
 Gate is attempt start to gate completion. Minutes sum job durations, not billing.
-All layouts waited for scope unlike production. Path runs from scope completion
+All layouts waited for scope, unlike the original workflow at `4580ec7a0`.
+The [browser pilot](../ci-frontend-selection.md) also waits for scope even
+when selection is disabled. Path runs from scope completion
 to the last Chromium consumer finishing; queue is the range of job creation to
 start. Browser totals include any producer. Build, Chromium installation and
 handoff are summed step seconds, not additive wall-time savings. Attempt 5
