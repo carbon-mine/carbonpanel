@@ -3,7 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package ws
+package websocket
 
 import (
 	"context"
@@ -23,7 +23,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
-	"github.com/gorilla/websocket"
+	gorilla "github.com/gorilla/websocket"
 	"gorm.io/gorm"
 )
 
@@ -240,9 +240,9 @@ func waitHubEvent(t *testing.T, event <-chan struct{}, name string) {
 	}
 }
 
-func dialTestHub(t *testing.T, server *httptest.Server) *websocket.Conn {
+func dialTestHub(t *testing.T, server *httptest.Server) *gorilla.Conn {
 	t.Helper()
-	conn, _, err := websocket.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+	conn, _, err := gorilla.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestHubStopBeforeRunRejectsUpgrade(t *testing.T) {
 	waitHubEvent(t, runTestHub(t, h), "Run after Stop")
 	server := httptest.NewServer(h)
 	defer server.Close()
-	conn, res, err := websocket.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+	conn, res, err := gorilla.DefaultDialer.DialContext(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
 	if conn != nil {
 		_ = conn.Close()
 	}
@@ -310,7 +310,7 @@ func TestHubStopJoinsBlockedWriter(t *testing.T) {
 	release := sync.OnceFunc(func() { close(pause.release) })
 	defer release()
 	ping := mustMarshalMsg(t, &v1.WebSocketClientMessage{Type: v1.WSMessageType_WS_MESSAGE_TYPE_PING})
-	if err := conn.WriteMessage(websocket.BinaryMessage, ping); err != nil {
+	if err := conn.WriteMessage(gorilla.BinaryMessage, ping); err != nil {
 		t.Fatal(err)
 	}
 	waitHubEvent(t, pause.entered, "blocked pong")
@@ -401,7 +401,7 @@ func runHubCommand(t *testing.T, h *Hub, nodeID, text string) <-chan struct{} {
 		Type:    v1.WSMessageType_WS_MESSAGE_TYPE_COMMAND,
 		Payload: &v1.WebSocketClientMessage_Command{Command: &v1.CommandMessage{ServerId: "s1", Command: text}},
 	})
-	if err := conn.WriteMessage(websocket.BinaryMessage, msg); err != nil {
+	if err := conn.WriteMessage(gorilla.BinaryMessage, msg); err != nil {
 		t.Fatal(err)
 	}
 	return exited
@@ -505,11 +505,11 @@ func TestHubStopJoinsHijackedUpgrade(t *testing.T) {
 	release := sync.OnceFunc(func() { close(pause.release) })
 	defer release()
 	// Pause the 101 response after Hijack but before the registration send.
-	dialed := make(chan *websocket.Conn, 1)
+	dialed := make(chan *gorilla.Conn, 1)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	go func() {
-		conn, _, _ := websocket.DefaultDialer.DialContext(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
+		conn, _, _ := gorilla.DefaultDialer.DialContext(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/ws", nil)
 		dialed <- conn
 	}()
 	waitHubEvent(t, pause.entered, "hijacked upgrade")
@@ -527,7 +527,7 @@ func TestHubStopJoinsHijackedUpgrade(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-	if _, _, err := conn.ReadMessage(); !websocket.IsCloseError(err, websocket.CloseAbnormalClosure) {
+	if _, _, err := conn.ReadMessage(); !gorilla.IsCloseError(err, gorilla.CloseAbnormalClosure) {
 		t.Fatalf("late upgrade was not closed: %v", err)
 	}
 }

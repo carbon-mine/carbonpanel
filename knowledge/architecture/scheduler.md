@@ -4,7 +4,7 @@ title: Scheduler
 description: Cron and lifecycle tasks run in the controller and surface progress over the WebSocket hub.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/scheduler, internal/command, internal/events, internal/ws]
+code_refs: [internal/scheduler, internal/command, internal/events, internal/transport/websocket]
 sources:
   - title: Cron validation on task creation and update
     resource: ../../internal/rpc/services/task_test.go

@@ -113,7 +113,7 @@ func sourcePriority(source string) int {
 }
 
 // MountedServices mirrors the 25 mux.Handle registrations in
-// internal/rpc/server.go registerServices. It is the authoritative shared
+// internal/rpc/server.go assembleServices. It is the authoritative shared
 // list used by the coverage drift gate; gRPC reflection (19 services) and the
 // RBAC parity test (24 services) are both stale and are never used here.
 var MountedServices = []string{

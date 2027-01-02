@@ -4,7 +4,7 @@ title: "Shared enrollment boundary — Rule + Why"
 description: "internal/noderuntime/enroll is the SINGLE mode-agnostic production boundary"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/noderuntime/enroll, internal/noderuntime/native/agent.go, internal/nodeinstall, internal/rpc/node_control_enrollment_fixture_test.go, internal/rpc/enrollment_integration_test.go]
+code_refs: [internal/noderuntime/enroll, internal/noderuntime/native/agent.go, internal/nodeinstall, internal/transport/connect/nodecontrol/node_control_enrollment_fixture_test.go, internal/rpc/enrollment_integration_test.go]
 sources:
   - title: Parent concept
     resource: shared-enrollment-boundary.md

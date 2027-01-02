@@ -4,7 +4,7 @@ title: Panel RPC startup and recovery
 description: Service assembly and route registration are separate from interrupted deletion, restore and world binding recovery.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/app/panel, internal/rpc/server.go, internal/rpc/startup.go, internal/transport/connect, internal/transport/http, internal/rpc/services, internal/platform/download, internal/platform/upload, internal/ws, internal/playeradapters, internal/worldlib, internal/auth/oidc.go, internal/command, internal/scheduler, internal/module]
+code_refs: [internal/app/panel, internal/rpc/server.go, internal/rpc/startup.go, internal/transport/connect, internal/transport/http, internal/rpc/services, internal/platform/download, internal/platform/upload, internal/transport/websocket, internal/playeradapters, internal/worldlib, internal/auth/oidc.go, internal/command, internal/scheduler, internal/module]
 sources:
   - title: Operator recovery
     resource: ../../docs/operations/runbook-server-operations.md

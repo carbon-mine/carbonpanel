@@ -46,15 +46,28 @@ func TestMountedPanelRoutesKeepAuthenticationAndFallback(t *testing.T) {
 		{"/carbonpanel.v1.AuthService/GetAuthStatus", http.StatusOK},
 		{"/carbonpanel.v1.ServerService/ListServers", http.StatusUnauthorized},
 		{"/carbonpanel.v1.ServerService/NoSuchMethod", http.StatusNotFound},
-		{"/carbonpanel.v1.NodeControlService/ReportStatus", http.StatusNotFound},
+		{"/carbonpanel.v1.NodeControlService/ReportHealth", http.StatusNotFound},
+		{"/carbonpanel.v1.UserService/ListUsers", http.StatusUnauthorized},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader("{}"))
 			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Accept-Encoding", "gzip")
 			w := httptest.NewRecorder()
 			srv.Handler().ServeHTTP(w, r)
 			require.Equal(t, tc.status, w.Code)
 			require.NotContains(t, w.Header().Get("Content-Type"), "text/html")
+			if tc.status == http.StatusOK {
+				// The panel explicitly removes Connect's default gzip codec.
+				require.Empty(t, w.Header().Get("Content-Encoding"))
+			}
+			if tc.path == "/carbonpanel.v1.UserService/ListUsers" {
+				// Unlike ListServers this isn't a polling method. A denial must
+				// reach the outer logger before auth short-circuits the call.
+				require.True(t, slices.ContainsFunc(srv.log.GetRecentLogs(), func(line string) bool {
+					return strings.Contains(line, "RPC ") && strings.Contains(line, tc.path)
+				}), "denied RPC bypassed request logging")
+			}
 		})
 	}
 }

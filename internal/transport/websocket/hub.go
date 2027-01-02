@@ -6,7 +6,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain
 // one at https://mozilla.org/MPL/2.0/.
 
-package ws
+package websocket
 
 import (
 	"context"
@@ -27,7 +27,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
-	"github.com/gorilla/websocket"
+	gorilla "github.com/gorilla/websocket"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -72,7 +72,7 @@ type Hub struct {
 	log         *logger.Logger
 	sender      *command.Sender
 
-	upgrader websocket.Upgrader
+	upgrader gorilla.Upgrader
 
 	// clientsMu serializes upgrade admission and registration with Stop.
 	clients   map[*Client]bool
@@ -105,7 +105,7 @@ const defaultRegisterTimeout = 5 * time.Second
 // Client represents a single WebSocket connection
 type Client struct {
 	hub  *Hub
-	conn *websocket.Conn
+	conn *gorilla.Conn
 	send chan []byte
 
 	// done is closed exactly once when the client disconnects. It
@@ -160,7 +160,7 @@ func NewHub(logStreamer *logger.LogStreamer, authManager *auth.Manager, enforcer
 		docker:      docker,
 		log:         log,
 		sender:      sender,
-		upgrader: websocket.Upgrader{
+		upgrader: gorilla.Upgrader{
 			CheckOrigin:      func(r *http.Request) bool { return checkOrigin(r, originPolicy{}) },
 			HandshakeTimeout: defaultRegisterTimeout,
 		},
@@ -501,7 +501,7 @@ func (c *Client) readPump(ctx context.Context) {
 	for {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+			if gorilla.IsUnexpectedCloseError(err, gorilla.CloseGoingAway, gorilla.CloseAbnormalClosure) {
 				c.hub.log.Error("WebSocket read error: %v", err)
 			}
 			break
@@ -526,13 +526,13 @@ func (c *Client) writePump() {
 			return
 		case message := <-c.send:
 			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
-			if err := c.conn.WriteMessage(websocket.BinaryMessage, message); err != nil {
+			if err := c.conn.WriteMessage(gorilla.BinaryMessage, message); err != nil {
 				return
 			}
 
 		case <-ticker.C:
 			c.conn.SetWriteDeadline(time.Now().Add(writeWait))
-			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+			if err := c.conn.WriteMessage(gorilla.PingMessage, nil); err != nil {
 				return
 			}
 		}

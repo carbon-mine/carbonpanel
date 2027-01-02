@@ -5,8 +5,8 @@ description: Socket callbacks and timers belong to one connection generation, su
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - internal/ws/hub.go
-  - internal/ws/console_node_test.go
+  - internal/transport/websocket/hub.go
+  - internal/transport/websocket/console_node_test.go
   - internal/platform/logger/log_resync_test.go
   - scripts/manual-review/e2e/websocket-browser/socket.test.ts
   - web/src/lib/stores/websocket.svelte.ts

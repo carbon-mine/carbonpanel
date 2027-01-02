@@ -494,7 +494,7 @@ test('generated console client changes keep Go, frontend and website checks on P
 for (const [workflow, required] of [
   ['release.yml', ['cmd/carbon-panel/main.go', 'internal/app/panel/**']],
   ['upgrade-rehearsal.yml', ['cmd/carbon-panel/**', 'internal/app/panel/**']],
-  ['server-archive-rehearsal.yml', ['cmd/carbon-panel/**', 'internal/app/panel/**', 'internal/rpc/server.go', 'internal/rpc/startup.go']],
+  ['server-archive-rehearsal.yml', ['cmd/carbon-panel/**', 'internal/app/panel/**', 'internal/rpc/server.go', 'internal/rpc/startup.go', 'internal/transport/connect/**', 'internal/transport/connect/nodecontrol/**', 'internal/transport/http/**', 'internal/transport/http/frontend/**']],
   ['build-inputs.yml', ['cmd/carbon-panel/healthcheck.go', 'internal/app/panel/config_healthcheck.go']],
 ]) {
   test(`${workflow} PR filters follow the panel command split`, () => {

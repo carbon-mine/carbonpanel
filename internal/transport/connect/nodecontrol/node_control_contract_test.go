@@ -3,10 +3,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-package rpc
+package nodecontrol_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,11 +17,34 @@ import (
 	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"carbonmine.dev/panel/internal/auth"
 	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
+
+func newContractTestStore(t *testing.T) *storage.Store {
+	t.Helper()
+	dbName := strings.NewReplacer("/", "_", " ", "_").Replace(t.Name())
+	cfg := &config.Config{
+		Database: config.DatabaseConfig{
+			Path:           fmt.Sprintf("file:%s?mode=memory&cache=shared", dbName),
+			AutoMigrate:    true,
+			MaxConnections: 5,
+		},
+	}
+	store, err := storage.NewSQLiteStore(cfg)
+	if err != nil {
+		t.Fatalf("failed to create sqlite store: %v", err)
+	}
+	if err := store.Migrate(); err != nil {
+		t.Fatalf("failed to run migrations: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	return store
+}
 
 type nodeControlCall struct {
 	name string
@@ -94,7 +118,7 @@ func TestNodeControlRPCsDeniedByDefault(t *testing.T) {
 
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			store := newTestStore(t)
+			store := newContractTestStore(t)
 			defer func() { _ = store.Close() }()
 
 			enforcer, err := rbac.NewEnforcer(store.DB())
@@ -125,12 +149,12 @@ func TestNodeControlRPCsDeniedByDefault(t *testing.T) {
 			if scenario.nilEnforcer {
 				enforcer = nil
 			}
-			server := &Server{store: store, authManager: manager, enforcer: enforcer, log: logger.New()}
+			interceptor := rpc.NewAuthInterceptor(manager, enforcer, store, logger.New())
 
 			mux := http.NewServeMux()
 			path, handler := carbonpanelv1connect.NewNodeControlServiceHandler(
 				carbonpanelv1connect.UnimplementedNodeControlServiceHandler{},
-				connect.WithInterceptors(server.authInterceptor()),
+				connect.WithInterceptors(interceptor),
 			)
 			mux.Handle(path, handler)
 			httpServer := httptest.NewServer(mux)

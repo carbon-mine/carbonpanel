@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package rpc
+package nodecontrol
 
 import (
 	"context"
@@ -10,23 +10,34 @@ import (
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	conn "carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/auth"
 	"carbonmine.dev/panel/internal/noderuntime/enroll"
 	"carbonmine.dev/panel/internal/rbac"
 	"connectrpc.com/connect"
 )
 
-type nodeEnrollmentTLSKey struct{}
+// enrollmentTLSKey carries the listener's TLS state into enrollment and node
+// control RPCs.
+type enrollmentTLSKey struct{}
 
-type nodeEnrollmentService struct {
+// enrollmentService serves the operator and bootstrap enrollment surface.
+type enrollmentService struct {
 	conn.UnimplementedNodeControlServiceHandler
-	panel    *Server
-	boundary *enroll.Boundary
+	authManager *auth.Manager
+	enforcer    *rbac.Enforcer
+	boundary    *enroll.Boundary
+}
+
+// newEnrollmentService binds enrollment calls to their authorization
+// dependencies and the shared enrollment authority boundary.
+func newEnrollmentService(authManager *auth.Manager, enforcer *rbac.Enforcer, boundary *enroll.Boundary) *enrollmentService {
+	return &enrollmentService{authManager: authManager, enforcer: enforcer, boundary: boundary}
 }
 
 // nodeEnrollmentHandler is the enrollment surface for a dedicated TLS
 // listener. The general panel RPC mux retains its fail-closed mappings.
-func (s *Server) nodeEnrollmentHandler(boundary *enroll.Boundary) http.Handler {
-	service := &nodeEnrollmentService{panel: s, boundary: boundary}
+func (l *Listener) nodeEnrollmentHandler(boundary *enroll.Boundary) http.Handler {
+	service := newEnrollmentService(l.deps.AuthManager, l.deps.Enforcer, boundary)
 	_, handler := conn.NewNodeControlServiceHandler(service, connect.WithReadMaxBytes(64*1024))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -47,12 +58,12 @@ func (s *Server) nodeEnrollmentHandler(boundary *enroll.Boundary) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		ctx := context.WithValue(r.Context(), nodeEnrollmentTLSKey{}, r.TLS)
+		ctx := context.WithValue(r.Context(), enrollmentTLSKey{}, r.TLS)
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-func (s *nodeEnrollmentService) CreateEnrollment(ctx context.Context, req *connect.Request[v1.CreateEnrollmentRequest]) (*connect.Response[v1.CreateEnrollmentResponse], error) {
+func (s *enrollmentService) CreateEnrollment(ctx context.Context, req *connect.Request[v1.CreateEnrollmentRequest]) (*connect.Response[v1.CreateEnrollmentResponse], error) {
 	if err := s.authorizeOperator(ctx, req.Header(), rbac.ActionCreate, req.Msg.GetNodeId()); err != nil {
 		return nil, err
 	}
@@ -60,7 +71,7 @@ func (s *nodeEnrollmentService) CreateEnrollment(ctx context.Context, req *conne
 	return nodeEnrollmentResponse(reply, err)
 }
 
-func (s *nodeEnrollmentService) BeginEnrollmentChallenge(ctx context.Context, req *connect.Request[v1.BeginEnrollmentChallengeRequest]) (*connect.Response[v1.BeginEnrollmentChallengeResponse], error) {
+func (s *enrollmentService) BeginEnrollmentChallenge(ctx context.Context, req *connect.Request[v1.BeginEnrollmentChallengeRequest]) (*connect.Response[v1.BeginEnrollmentChallengeResponse], error) {
 	state, err := bootstrapTLSState(ctx, req.Header())
 	if err != nil {
 		return nil, err
@@ -69,7 +80,7 @@ func (s *nodeEnrollmentService) BeginEnrollmentChallenge(ctx context.Context, re
 	return nodeEnrollmentResponse(reply, err)
 }
 
-func (s *nodeEnrollmentService) ClaimEnrollment(ctx context.Context, req *connect.Request[v1.ClaimEnrollmentRequest]) (*connect.Response[v1.ClaimEnrollmentResponse], error) {
+func (s *enrollmentService) ClaimEnrollment(ctx context.Context, req *connect.Request[v1.ClaimEnrollmentRequest]) (*connect.Response[v1.ClaimEnrollmentResponse], error) {
 	state, err := bootstrapTLSState(ctx, req.Header())
 	if err != nil {
 		return nil, err
@@ -78,7 +89,7 @@ func (s *nodeEnrollmentService) ClaimEnrollment(ctx context.Context, req *connec
 	return nodeEnrollmentResponse(reply, err)
 }
 
-func (s *nodeEnrollmentService) RevokeCredential(ctx context.Context, req *connect.Request[v1.RevokeCredentialRequest]) (*connect.Response[v1.RevokeCredentialResponse], error) {
+func (s *enrollmentService) RevokeCredential(ctx context.Context, req *connect.Request[v1.RevokeCredentialRequest]) (*connect.Response[v1.RevokeCredentialResponse], error) {
 	if err := s.authorizeOperator(ctx, req.Header(), rbac.ActionUpdate, req.Msg.GetNodeId()); err != nil {
 		return nil, err
 	}
@@ -86,12 +97,12 @@ func (s *nodeEnrollmentService) RevokeCredential(ctx context.Context, req *conne
 	return nodeEnrollmentResponse(reply, err)
 }
 
-func (s *nodeEnrollmentService) authorizeOperator(ctx context.Context, header http.Header, action, nodeID string) error {
-	state, _ := ctx.Value(nodeEnrollmentTLSKey{}).(*tls.ConnectionState)
+func (s *enrollmentService) authorizeOperator(ctx context.Context, header http.Header, action, nodeID string) error {
+	state, _ := ctx.Value(enrollmentTLSKey{}).(*tls.ConnectionState)
 	if state == nil || len(state.PeerCertificates) != 0 {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("operator domain required"))
 	}
-	manager, enforcer := s.panel.authManager, s.panel.enforcer
+	manager, enforcer := s.authManager, s.enforcer
 	scheme, token, ok := strings.Cut(header.Get("Authorization"), " ")
 	if manager == nil || !manager.IsAnyAuthEnabled() || !ok || !strings.EqualFold(scheme, "bearer") {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("operator session required"))
@@ -114,7 +125,7 @@ func (s *nodeEnrollmentService) authorizeOperator(ctx context.Context, header ht
 }
 
 func bootstrapTLSState(ctx context.Context, header http.Header) (*tls.ConnectionState, error) {
-	state, _ := ctx.Value(nodeEnrollmentTLSKey{}).(*tls.ConnectionState)
+	state, _ := ctx.Value(enrollmentTLSKey{}).(*tls.ConnectionState)
 	if state == nil || len(state.PeerCertificates) != 0 || header.Get("Authorization") != "" || header.Get("Cookie") != "" {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("bootstrap domain required"))
 	}

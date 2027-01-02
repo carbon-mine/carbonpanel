@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,9 +43,9 @@ import (
 	"carbonmine.dev/panel/internal/serverruntime"
 	"carbonmine.dev/panel/internal/transport/connect"
 	"carbonmine.dev/panel/internal/transport/http"
+	"carbonmine.dev/panel/internal/transport/http/frontend"
+	ws "carbonmine.dev/panel/internal/transport/websocket"
 	"carbonmine.dev/panel/internal/worldview"
-	"carbonmine.dev/panel/internal/ws"
-	web "carbonmine.dev/panel/web"
 	"connectrpc.com/connect"
 	"connectrpc.com/grpcreflect"
 	"google.golang.org/protobuf/proto"
@@ -716,130 +715,15 @@ func (s *Server) isPollingProcedure(procedure string) bool {
 
 // Frontend serving
 func (s *Server) setupFrontend(mux httptransport.Mux) {
-	// Get frontend source
-	fs := s.getFrontendFS()
-	if fs == nil {
+	handler, ok := frontend.New()
+	if !ok {
 		s.log.Warn("No frontend found - API only mode")
 		return
 	}
+	s.log.Info("Using embedded frontend")
 
 	// Serve frontend for root path
-	mux.Handle("/", s.createFrontendHandler(fs))
-}
-
-// Get frontend fs
-func (s *Server) getFrontendFS() http.FileSystem {
-	// Try embedded frontend first
-	if buildFS, err := web.BuildFS(); err == nil {
-		s.log.Info("Using embedded frontend")
-		return http.FS(buildFS)
-	}
-	return nil
-}
-
-// safeFrontendAssetPath normalizes a request URL path to a rooted,
-// slash-separated asset path suitable for http.FileSystem.Open, rejecting
-// traversal segments, backslashes, and NUL bytes.
-func safeFrontendAssetPath(rawPath string) (string, bool) {
-	if rawPath == "" {
-		return "/index.html", true
-	}
-	if strings.ContainsRune(rawPath, 0) || strings.ContainsRune(rawPath, '\\') {
-		return "", false
-	}
-	for _, seg := range strings.Split(rawPath, "/") {
-		if seg == ".." {
-			return "", false
-		}
-	}
-	cleaned := path.Clean("/" + rawPath)
-	if cleaned == "/" {
-		return "/index.html", true
-	}
-	if !strings.HasPrefix(cleaned, "/") {
-		return "", false
-	}
-	for _, seg := range strings.Split(cleaned, "/") {
-		if seg == ".." {
-			return "", false
-		}
-	}
-	return cleaned, true
-}
-
-// Create frontend handler
-func (s *Server) createFrontendHandler(fs http.FileSystem) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		// Only serve frontend for non-Connect paths
-		if isConnectPath(r.URL.Path) {
-			http.NotFound(w, r)
-			return
-		}
-
-		// Confine the requested asset path strictly within the frontend root.
-		assetPath, ok := safeFrontendAssetPath(r.URL.Path)
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-
-		file, err := fs.Open(assetPath)
-		if err == nil {
-			defer func() { _ = file.Close() }()
-			if stat, statErr := file.Stat(); statErr == nil && !stat.IsDir() {
-				setFrontendCacheHeaders(w, assetPath)
-				http.ServeContent(w, r, assetPath, stat.ModTime(), file)
-				return
-			}
-		}
-
-		// Serve index.html for client-side routing
-		indexFile, err := fs.Open("/index.html")
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		defer func() { _ = indexFile.Close() }()
-
-		stat, err := indexFile.Stat()
-		if err != nil || stat.IsDir() {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeContent(w, r, "/index.html", stat.ModTime(), indexFile)
-	}
-}
-
-// setFrontendCacheHeaders prevents browsers from running a stale bundle
-// after a panel upgrade: hashed SvelteKit assets are immutable, HTML entry
-// points must always revalidate.
-func setFrontendCacheHeaders(w http.ResponseWriter, path string) {
-	if strings.HasPrefix(path, "/_app/immutable/") {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		return
-	}
-	if strings.HasSuffix(path, ".html") {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
-}
-
-// Checks if a path is a Connect RPC path
-func isConnectPath(path string) bool {
-	// Connect paths start with service names
-	connectPrefixes := []string{
-		"/carbonpanel.v1.",
-		"/grpc.reflection.",
-		"/connect.",
-	}
-
-	for _, prefix := range connectPrefixes {
-		if len(path) > len(prefix) && path[:len(prefix)] == prefix {
-			return true
-		}
-	}
-	return false
+	mux.Handle("/", handler)
 }
 
 // extractObjectID extracts a named string field from a protobuf request message

@@ -46,6 +46,30 @@ class RaceCITests(unittest.TestCase):
                                              "panel/internal/rpc", "panel/internal/rpc/services/sub",
                                              "panel/internal/app/panel"], check=True)
 
+    def test_transport_selectors_migrate_websocket_and_preserve_existing_packages(self):
+        selectors = set(race_ci.PACKAGE_PATTERNS)
+        self.assertEqual(len(race_ci.PACKAGE_PATTERNS), len(selectors))
+        self.assertNotIn("./internal/ws/", selectors)
+        for selector in (
+            "./internal/transport/websocket/",
+            "./internal/transport/connect/",
+            "./internal/transport/connect/nodecontrol/",
+            "./internal/transport/http/",
+            "./internal/transport/http/frontend/",
+        ):
+            self.assertIn(selector, selectors)
+        for selector in (
+            "./internal/rpc/...", "./internal/auth/", "./internal/reconciler/",
+            "./internal/scheduler/", "./internal/docker/", "./internal/activity/",
+            "./internal/metrics/", "./internal/proxy/", "./internal/db/",
+            "./internal/s3/", "./internal/snapshot/", "./internal/module/",
+            "./internal/app/panel/...", "./internal/integration/routing/",
+            "./internal/platform/logger/", "./internal/operation/", "./internal/worldlib/",
+            "./internal/playeradapters/", "./internal/command/", "./internal/serverruntime/",
+            "./internal/platform/download/", "./internal/platform/upload/",
+        ):
+            self.assertIn(selector, selectors)
+
     def test_shards_list_and_run_from_the_package_directory(self):
         for lane, pattern in (("services-1", "^(Example|TestA)$"), ("services-2", "^(FuzzRead|TestB)$")):
             with self.subTest(lane=lane), patch.object(subprocess, "check_output",
