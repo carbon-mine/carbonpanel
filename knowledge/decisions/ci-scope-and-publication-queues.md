@@ -34,6 +34,7 @@ sources:
   or unavailable comparison retains full PR checks.
 - Keep frontend scope full by default. The [browser pilot](ci-frontend-selection.md)
   is independent of presentation; candidate summaries never authorize skips.
+  [Rollout criteria](../../docs/research/ci-rollout.md) require measured parity before expansion.
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
   quality, publication contracts and the established merge-group policy.
   Partition the long services race package on PRs from its compiled test inventory.
