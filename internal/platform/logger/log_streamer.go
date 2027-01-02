@@ -56,6 +56,8 @@ type LogStreamer struct {
 	docker     *client.Client
 	streams    map[string]*ContainerLogStream // containerID -> stream
 	mu         sync.RWMutex
+	closed     bool
+	followers  sync.WaitGroup
 	log        *Logger
 	maxEntries int
 	// Wakes availability watchers that are waiting for a stopped stream to return.
@@ -113,6 +115,9 @@ func (ls *LogStreamer) SetClientResolver(r LogClientResolver) {
 func (ls *LogStreamer) StartStreaming(containerID string) error {
 	ls.mu.Lock()
 	defer ls.mu.Unlock()
+	if ls.closed {
+		return errors.New("log streamer is closed")
+	}
 
 	stream := ls.streams[containerID]
 	if stream == nil {
@@ -138,16 +143,31 @@ func (ls *LogStreamer) StartStreaming(containerID string) error {
 		close(ls.streamStarted)
 		ls.streamStarted = make(chan struct{})
 	}
-	go ls.streamLogs(ctx, stream)
+	ls.followers.Go(func() { ls.streamLogs(ctx, stream) })
 
 	return nil
+}
+
+// Close fences new starts and joins all followers, including those already
+// removed by StopStreaming that may still be resolving a Docker client.
+func (ls *LogStreamer) Close() {
+	ls.mu.Lock()
+	ls.closed = true
+	for id := range ls.streams {
+		ls.stopStreamingLocked(id)
+	}
+	ls.mu.Unlock()
+	ls.followers.Wait()
 }
 
 // StopStreaming stops streaming logs for a container and frees its log buffer
 func (ls *LogStreamer) StopStreaming(containerID string) {
 	ls.mu.Lock()
 	defer ls.mu.Unlock()
+	ls.stopStreamingLocked(containerID)
+}
 
+func (ls *LogStreamer) stopStreamingLocked(containerID string) {
 	if stream, exists := ls.streams[containerID]; exists {
 		stream.mu.Lock()
 		if stream.cancelFunc != nil {
@@ -355,7 +375,6 @@ func (ls *LogStreamer) followLogs(ctx context.Context, stream *ContainerLogStrea
 	if err != nil {
 		return !errdefs.IsNotFound(err), err
 	}
-	defer reader.Close()
 	stream.setUnavailable(false)
 
 	replayPartial := func() []byte {
@@ -494,7 +513,6 @@ func (ls *LogStreamer) followDegradedTail(ctx context.Context, dock *client.Clie
 	if err != nil {
 		return !errdefs.IsNotFound(err), err
 	}
-	defer func() { _ = reader.Close() }()
 	stream.setUnavailable(false)
 
 	tail := stream.degradedTail
@@ -655,7 +673,6 @@ func readDockerLogHistory(ctx context.Context, dock *client.Client, containerID 
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = reader.Close() }()
 	history := dockerLogHistory{stopped: stoppedProbe}
 	replay := stoppedDockerLogReplay{probe: stoppedProbe}
 	// The Docker request is finite, but a running producer can still append
@@ -803,16 +820,21 @@ func (ls *LogStreamer) loadLogHistory(ctx context.Context, dock *client.Client, 
 	return nil
 }
 
-func streamDockerLogRecords(reader io.Reader, tty bool, acceptPartialAtEOF func([]byte) bool, replayPartial func() []byte, record func(dockerLogRecord) error) (time.Time, error) {
+// streamDockerLogRecords owns the Docker body. On early return release both
+// a blocked pipe write and a blocked Docker read before joining the decoder.
+func streamDockerLogRecords(reader io.ReadCloser, tty bool, acceptPartialAtEOF func([]byte) bool, replayPartial func() []byte, record func(dockerLogRecord) error) (time.Time, error) {
+	var decoder sync.WaitGroup
+	defer decoder.Wait()
+	defer func() { _ = reader.Close() }()
 	if tty {
 		return readDockerLogRecords(reader, acceptPartialAtEOF, replayPartial, record)
 	}
 	pr, pw := io.Pipe()
 	defer func() { _ = pr.Close() }()
-	go func() {
+	decoder.Go(func() {
 		_, err := CopyDockerLogs(pw, pw, reader)
 		_ = pw.CloseWithError(err)
-	}()
+	})
 	return readDockerLogRecords(pr, acceptPartialAtEOF, replayPartial, record)
 }
 

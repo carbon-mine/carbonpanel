@@ -27,8 +27,9 @@ service recovery. Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
 The panel attaches handlers with the prepared credentials before `startRuntime`.
 After startup, losing NodeControl leaves the primary panel available.
-Shutdown joins HTTP handlers, idle sweeps and health checks before closing
-the pool and store. The pool owns the Docker client after construction.
+Shutdown fences stream registration and joins handlers, log followers and idle sweeps.
+The pool owns the Docker client, rejects late acquisitions and joins probes and
+network setup before disposing clients. The store closes after the pool.
 
 The Docker event supervisor refreshes its node set while it runs, including
 each node's endpoint generation. A changed generation replaces that node's

@@ -344,13 +344,13 @@ var FamilyStreamAudit = []FamilyStreamSurface{
 		},
 	},
 	{
-		Route: "/ (frontend catch-all)", Mount: "internal/rpc/server.go:349,695",
+		Route: "/ (frontend catch-all)", Mount: "internal/rpc/server.go:363,708",
 		Decision: FamilyStreamDecisionPrivate, ReasonCode: StreamReasonFrontend,
-		Reason: "Static SvelteKit assets served for non-RPC routes (server.go:340-341,551-615). It is a transport fallback, not product data; raw arbitrary URLs are never exposed to the model.",
+		Reason: "Static SvelteKit assets served for non-RPC routes (server.go:363,699-708). It is a transport fallback, not product data; raw arbitrary URLs are never exposed to the model.",
 		ACL:    "none (static assets)",
 		Sources: []string{
-			"internal/rpc/server.go:349:s.setupFrontend(mux)",
-			"internal/rpc/server.go:695:mux.Handle(\"/\", s.createFrontendHandler(fs))",
+			"internal/rpc/server.go:363:s.setupFrontend(mux)",
+			"internal/rpc/server.go:708:mux.Handle(\"/\", s.createFrontendHandler(fs))",
 		},
 	},
 }

@@ -91,18 +91,18 @@ type controllerStreamSession struct {
 	// is never the shared registry lock: a slow remote read cannot block
 	// lookups or frames for other sessions. Lock order is always
 	// state.mu -> session.mu, never the reverse.
-	mu       sync.Mutex
-	owner    string
-	serverID string
-	path     string
-	handle   storageworker.ReadHandle
-	accessor nodestorage.Accessor
-	ctx      context.Context    // bounded session lifetime, service-owned
-	cancel   context.CancelFunc // releases the handle's context exactly once
-	expires  time.Time
-	closed   bool
-	failed   bool
-	total    int64
+	mu        sync.Mutex
+	owner     string
+	serverID  string
+	path      string
+	handle    storageworker.ReadHandle
+	accessor  nodestorage.Accessor
+	ctx       context.Context    // bounded session lifetime, service-owned
+	cancel    context.CancelFunc // releases the handle's context exactly once
+	expires   time.Time
+	closed    bool
+	failed    bool
+	total     int64
 	nextFrame int32
 	offset    int64
 	hash      hash.Hash
@@ -121,7 +121,7 @@ func (s *FileService) streamState() *controllerStreamState {
 	defer s.streamMu.Unlock()
 	if s.streams == nil {
 		s.streams = &controllerStreamState{
-			sessions: map[string]*controllerStreamSession{},
+			sessions:       map[string]*controllerStreamSession{},
 			openingByOwner: map[string]int{},
 		}
 	}
@@ -255,7 +255,7 @@ func (s *FileService) OpenStream(ctx context.Context, req *connect.Request[v1.Op
 		return nil, serverReadError(ctx, s.log, err)
 	}
 	if dsid := msg.GetDownloadSessionId(); dsid != "" {
-		return s.openStagedDownloadStream(ctx, owner, server, dsid, msg.GetTotalSize())
+		return s.openStagedDownloadStream(owner, server, dsid, msg.GetTotalSize(), os.Open)
 	}
 
 	state := s.streamState()
@@ -278,42 +278,26 @@ func (s *FileService) OpenStream(ctx context.Context, req *connect.Request[v1.Op
 	state.openingByOwner[owner]++
 	state.mu.Unlock()
 
-	releaseReservation := func() {
-		state.mu.Lock()
-		state.opening--
-		state.openingByOwner[owner]--
-		state.mu.Unlock()
-	}
-
 	sessionCtx, cancel := context.WithTimeout(s.jobCtx, streamSessionTTL)
 	_, accessor, err := s.openReadOnlyStorage(sessionCtx, server)
 	if err != nil {
-		releaseReservation()
+		state.releaseReservation(owner)
 		cancel()
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	handle, err := accessor.OpenRead(sessionCtx, msg.GetPath())
 	if err != nil {
-		releaseReservation()
+		state.releaseReservation(owner)
 		cancel()
 		_ = accessor.Close()
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("stream source not available"))
 	}
 
-	state.mu.Lock()
-	// The reservation guarantees a slot is still available: release it as the
-	// established session is inserted, keeping the cap invariant continuous.
-	state.opening--
-	state.openingByOwner[owner]--
-	id := newStreamID()
-	state.sessions[id] = &controllerStreamSession{
+	return state.publish(&controllerStreamSession{
 		owner: owner, serverID: msg.GetServerId(), path: msg.GetPath(),
 		handle: handle, accessor: accessor, ctx: sessionCtx, cancel: cancel,
-		expires: time.Now().Add(streamSessionTTL), hash: sha256.New(), total: msg.GetTotalSize(),
-		frames: make(map[int32]cachedFrame, streamFrameCache),
-	}
-	state.mu.Unlock()
-	return connect.NewResponse(&v1.OpenStreamResponse{SessionId: id, Size: msg.GetTotalSize()}), nil
+		total: msg.GetTotalSize(),
+	})
 }
 
 // openStagedDownloadStream opens a bounded frame stream over a download session
@@ -324,8 +308,8 @@ func (s *FileService) OpenStream(ctx context.Context, req *connect.Request[v1.Op
 // files/read[server_id], and the session's immutable server binding is checked
 // here before a handle is opened. There is no remote->controller fallback and no
 // gateway-visible storage path.
-func (s *FileService) openStagedDownloadStream(ctx context.Context, owner string, server *storage.Server,
-	downloadSessionID string, declared int64) (*connect.Response[v1.OpenStreamResponse], error) {
+func (s *FileService) openStagedDownloadStream(owner string, server *storage.Server,
+	downloadSessionID string, declared int64, openFile func(string) (*os.File, error)) (*connect.Response[v1.OpenStreamResponse], error) {
 	if s.downloadManager == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("download manager is not configured"))
 	}
@@ -365,35 +349,53 @@ func (s *FileService) openStagedDownloadStream(ctx context.Context, owner string
 	state.opening++
 	state.openingByOwner[owner]++
 	state.mu.Unlock()
-	releaseReservation := func() {
-		state.mu.Lock()
-		state.opening--
-		state.openingByOwner[owner]--
-		state.mu.Unlock()
-	}
 
 	sessionCtx, cancel := context.WithTimeout(s.jobCtx, streamSessionTTL)
-	file, err := os.Open(download.FilePath)
+	file, err := openFile(download.FilePath)
 	if err != nil {
-		releaseReservation()
+		state.releaseReservation(owner)
 		cancel()
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("download file not available"))
 	}
 
+	return state.publish(&controllerStreamSession{
+		owner: owner, serverID: server.ID, path: download.Filename,
+		handle: file, ctx: sessionCtx, cancel: cancel, total: declared,
+	})
+}
+
+func (state *controllerStreamState) releaseReservation(owner string) {
 	state.mu.Lock()
+	state.releaseReservationLocked(owner)
+	state.mu.Unlock()
+}
+
+func (state *controllerStreamState) releaseReservationLocked(owner string) {
 	state.opening--
 	state.openingByOwner[owner]--
-	id := newStreamID()
-	// accessor stays nil: this session owns a controller temp file, not a node
-	// storage transport. cleanupSession nil-guards the accessor release.
-	state.sessions[id] = &controllerStreamSession{
-		owner: owner, serverID: server.ID, path: download.Filename,
-		handle: file, ctx: sessionCtx, cancel: cancel,
-		expires: time.Now().Add(streamSessionTTL), hash: sha256.New(), total: declared,
-		frames: make(map[int32]cachedFrame, streamFrameCache),
+	if state.openingByOwner[owner] == 0 {
+		delete(state.openingByOwner, owner)
 	}
+}
+
+// publish consumes the reservation and takes ownership of the opened resources.
+// Stop cancels the session's parent before sweeping under this same lock, so
+// either the sweep sees the session or the opener must close it here.
+func (state *controllerStreamState) publish(session *controllerStreamSession) (*connect.Response[v1.OpenStreamResponse], error) {
+	state.mu.Lock()
+	state.releaseReservationLocked(session.owner)
+	if err := session.ctx.Err(); err != nil {
+		state.mu.Unlock()
+		cleanupSession(session)
+		return nil, storageError(err)
+	}
+	id := newStreamID()
+	session.expires = time.Now().Add(streamSessionTTL)
+	session.hash = sha256.New()
+	session.frames = make(map[int32]cachedFrame, streamFrameCache)
+	state.sessions[id] = session
 	state.mu.Unlock()
-	return connect.NewResponse(&v1.OpenStreamResponse{SessionId: id, Size: declared}), nil
+	return connect.NewResponse(&v1.OpenStreamResponse{SessionId: id, Size: session.total}), nil
 }
 
 // ReadStreamFrame returns at most one W17-bounded frame. It never re-reads the

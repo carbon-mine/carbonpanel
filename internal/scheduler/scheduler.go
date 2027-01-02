@@ -1748,7 +1748,9 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 		fields["last_started"] = *server.LastStarted
 	}
 	if len(fields) > 0 {
-		if err := s.store.UpdateServerFields(ctx, server.ID, fields); err != nil {
+		saveCtx, cancel := startPersistenceContext(ctx, status == storage.StatusStarting)
+		defer cancel()
+		if err := s.store.UpdateServerFields(saveCtx, server.ID, fields); err != nil {
 			return fmt.Errorf("container started but server state could not be saved: %w", err)
 		}
 	}
@@ -1757,6 +1759,16 @@ func (s *Scheduler) StartServerForBoot(ctx context.Context, server *storage.Serv
 		return err
 	}
 	return nil
+}
+
+// Once Docker accepts a start or unpause, the next admission check needs its
+// persisted reservation even if shutdown cancels the caller. Bound that write
+// while the node gate is held; observations and wake preparation stay cancelable.
+func startPersistenceContext(ctx context.Context, started bool) (context.Context, context.CancelFunc) {
+	if !started {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 }
 
 func (s *Scheduler) finishNextRestartBatch(ctx context.Context, serverID string) error {
@@ -1965,7 +1977,9 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 	// completion once its start is observed; a caller with no completion owner
 	// accepts the created replacement directly.
 	publication.RuntimeAccepted = startReplacement || result.WasRunning || transfer == nil
-	if err := store.ClearEphemeralConfigFields(ctx, server.ID); err != nil {
+	saveCtx, cancel := startPersistenceContext(ctx, markStarted)
+	defer cancel()
+	if err := store.ClearEphemeralConfigFields(saveCtx, server.ID); err != nil {
 		return true, fmt.Errorf("server restarted but temporary config could not be cleared: %w", err)
 	}
 	if !markStarted {
@@ -1974,7 +1988,7 @@ func prepareStagedLifecycle(ctx context.Context, store *storage.Store, dockerCli
 	server.Status = storage.StatusStarting
 	now := time.Now()
 	server.LastStarted = &now
-	if err := serverruntime.PersistStarted(ctx, store, server); err != nil {
+	if err := serverruntime.PersistStarted(saveCtx, store, server); err != nil {
 		return true, fmt.Errorf("server restarted but status could not be saved: %w", err)
 	}
 	return true, nil

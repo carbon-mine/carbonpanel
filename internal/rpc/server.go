@@ -659,11 +659,15 @@ func (s *Server) Shutdown() {
 	})
 }
 
-// Close releases the transfer managers and their temporary files after HTTP
-// requests have drained. It is also safe on startup failure before serving.
+// Close joins log followers and releases transfer managers after HTTP drain,
+// before the controller disposes of the Docker pool. It is also safe on
+// startup failure before serving.
 func (s *Server) Close() {
 	s.Shutdown()
 	s.closeOnce.Do(func() {
+		if s.logStreamer != nil {
+			s.logStreamer.Close()
+		}
 		if s.downloadManager != nil {
 			s.downloadManager.Stop()
 		}

@@ -27,6 +27,8 @@ import (
 // daemon than the one already accepted for that endpoint.
 var ErrDaemonIdentity = errors.New("docker: daemon identity mismatch")
 
+var errClientPoolClosed = errors.New("docker: client pool closed")
+
 var errManagedAgentEndpoint = errors.New("node requires managed agent control")
 
 func requiresManagedAgent(node *models.Node) bool {
@@ -90,6 +92,9 @@ type ClientPool struct {
 	allowFallback bool
 	checkerCancel context.CancelFunc
 	checkerDone   chan struct{}
+	workerCtx     context.Context
+	cancelWorkers context.CancelFunc
+	workers       sync.WaitGroup
 	closed        bool
 	stats         poolStatsInternal
 	hostMemories  map[string]int64
@@ -111,7 +116,10 @@ func NewClientPool(store NodeStore, defaultClient *Client, log *logger.Logger, c
 		}
 	}
 
+	workerCtx, cancelWorkers := context.WithCancel(context.Background())
 	p := &ClientPool{
+		workerCtx:     workerCtx,
+		cancelWorkers: cancelWorkers,
 		clients:       make(map[string]*Client),
 		nodeConfigs:   make(map[string]*models.Node),
 		store:         store,
@@ -129,7 +137,6 @@ func NewClientPool(store NodeStore, defaultClient *Client, log *logger.Logger, c
 	return p
 }
 
-// RegisterClient explicitly registers a client for a given nodeID.
 // SetProxyEnabled propagates the proxy mode setting across all pooled clients and base config.
 func (p *ClientPool) SetProxyEnabled(enabled bool) {
 	if p == nil {
@@ -145,8 +152,15 @@ func (p *ClientPool) SetProxyEnabled(enabled bool) {
 	}
 }
 
+// RegisterClient transfers ownership to the pool, closing the client if the
+// pool has already stopped accepting registrations.
 func (p *ClientPool) RegisterClient(nodeID string, cli *Client) {
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		_ = cli.Close()
+		return
+	}
 	defer p.mu.Unlock()
 	p.clients[nodeID] = cli
 	if nodeID == p.defaultNodeID && p.defaultClient == nil {
@@ -182,6 +196,9 @@ func (p *ClientPool) GetDefaultNodeID() string {
 func (p *ClientPool) GetDefaultClient() *Client {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	if p.closed {
+		return nil
+	}
 	if p.defaultClient != nil {
 		return p.defaultClient
 	}
@@ -226,12 +243,10 @@ func (p *ClientPool) GetClientStrictContext(ctx context.Context, nodeID string) 
 // endpoint before constructing a client, since construction can set up the
 // Docker network. The allocation caller also checks the returned client.
 func (p *ClientPool) getClientStrictContext(ctx context.Context, nodeID, allocationHost string) (*Client, error) {
-	return p.resolveClient(ctx, nodeID, allocationHost, NewClientForNodeContext)
+	return p.resolveClient(ctx, nodeID, allocationHost, true)
 }
 
-func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost string,
-	open func(context.Context, *models.Node, *logger.Logger, ClientConfig) (*Client, error),
-) (*Client, error) {
+func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost string, setupNetwork bool) (*Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -275,6 +290,10 @@ func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost s
 	}
 
 	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return nil, errClientPoolClosed
+	}
 	def, cfg := p.defaultClient, p.baseConfig
 	if node.IsLocal && def != nil {
 		p.clients[nodeID] = def
@@ -287,7 +306,7 @@ func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost s
 
 	// See GetClient: build the client outside the pool lock so its bounded
 	// API-version ping cannot stall callers for other nodes.
-	newCli, err := open(ctx, node, p.log, cfg)
+	newCli, err := openVerifiedNodeTransport(ctx, node, p.log, cfg)
 	if err != nil {
 		atomic.AddUint64(&p.stats.createErrors, 1)
 		return nil, fmt.Errorf("failed to create client for node %s: %w", nodeID, err)
@@ -305,6 +324,9 @@ func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost s
 	if err := ctx.Err(); err != nil {
 		return nil, errors.Join(err, newCli.Close())
 	}
+	if p.closed {
+		return nil, errors.Join(errClientPoolClosed, newCli.Close())
+	}
 	if existing, ok := p.clients[nodeID]; ok && existing != nil {
 		_ = newCli.Close()
 		return existing, nil
@@ -312,6 +334,17 @@ func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost s
 
 	p.clients[nodeID] = newCli
 	p.nodeConfigs[nodeID] = cloneNode(node)
+	if setupNetwork {
+		// Only the published client starts setup. Either the initiating
+		// operation or pool shutdown can cancel it.
+		setupCtx, cancel := context.WithCancel(ctx)
+		stop := context.AfterFunc(p.workerCtx, cancel)
+		p.workers.Go(func() {
+			defer stop()
+			defer cancel()
+			_ = newCli.EnsureNetworkContext(setupCtx)
+		})
+	}
 	return newCli, nil
 }
 
@@ -321,6 +354,10 @@ func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost s
 // without an endpoint, such as a test double, is returned as-is.
 func (p *ClientPool) lookupCachedClient(ctx context.Context, nodeID string) (*Client, bool, error) {
 	p.mu.RLock()
+	if p.closed {
+		p.mu.RUnlock()
+		return nil, false, errClientPoolClosed
+	}
 	cli := p.clients[nodeID]
 	var cached *models.Node
 	if cfg := p.nodeConfigs[nodeID]; cfg != nil {
@@ -348,6 +385,11 @@ func (p *ClientPool) lookupCachedClient(ctx context.Context, nodeID string) (*Cl
 		return nil, false, errManagedAgentEndpoint
 	}
 	if !endpointChanged(cached, node) {
+		p.mu.RLock()
+		defer p.mu.RUnlock()
+		if p.closed {
+			return nil, false, errClientPoolClosed
+		}
 		return cli, true, nil
 	}
 	p.dropCachedClient(nodeID)
@@ -501,6 +543,17 @@ func (p *ClientPool) ProbeNodes(ctx context.Context) ([]NodeProbe, error) {
 	return out, nil
 }
 
+// PingNodeAsync starts an initial probe independent of the creating RPC and
+// the periodic checker. Close cancels and joins it before releasing clients.
+func (p *ClientPool) PingNodeAsync(nodeID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return
+	}
+	p.workers.Go(func() { _, _ = p.PingNode(p.workerCtx, nodeID) })
+}
+
 // PingNode tests connectivity to a specific Docker node and updates its DB status.
 func (p *ClientPool) PingNode(ctx context.Context, nodeID string) (bool, error) {
 	return p.checkNode(ctx, ctx, nodeID)
@@ -525,8 +578,8 @@ func (p *ClientPool) checkNode(ctx, callerCtx context.Context, nodeID string) (b
 	}
 	// Checks ensure the network synchronously below. Do not also launch
 	// network setup that could outlive the check on a cold cache miss.
-	cli, err := p.resolveClient(ctx, nodeID, "", openVerifiedNodeTransport)
-	if errors.Is(err, errManagedAgentEndpoint) {
+	cli, err := p.resolveClient(ctx, nodeID, "", false)
+	if errors.Is(err, errManagedAgentEndpoint) || errors.Is(err, errClientPoolClosed) {
 		return false, err
 	}
 	if err != nil {
@@ -638,7 +691,9 @@ func (p *ClientPool) GetHostMemoryMB(ctx context.Context, nodeID string) (int64,
 	}
 
 	p.mu.Lock()
-	p.hostMemories[nodeID] = mem
+	if !p.closed {
+		p.hostMemories[nodeID] = mem
+	}
 	p.mu.Unlock()
 	return mem, nil
 }
@@ -725,16 +780,21 @@ func (p *ClientPool) checkAllNodes(ctx context.Context) {
 	wg.Wait()
 }
 
-// Close prevents checker restarts and joins the checker before closing clients.
+// Close fences acquisitions and joins pool-owned work before closing clients.
 func (p *ClientPool) Close() error {
 	return p.closeWith((*Client).Close)
 }
 
 func (p *ClientPool) closeWith(closeClient func(*Client) error) error {
+	// Both worker launches hold mu and check closed before adding to workers.
 	p.mu.Lock()
 	p.closed = true
 	p.mu.Unlock()
+	if p.cancelWorkers != nil {
+		p.cancelWorkers()
+	}
 	p.StopHealthChecker()
+	p.workers.Wait()
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -746,6 +806,8 @@ func (p *ClientPool) closeWith(closeClient func(*Client) error) error {
 		owned[cli] = struct{}{}
 	}
 	clear(p.clients)
+	clear(p.nodeConfigs)
+	clear(p.hostMemories)
 	p.defaultClient = nil
 
 	var firstErr error

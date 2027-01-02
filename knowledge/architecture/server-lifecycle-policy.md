@@ -21,7 +21,7 @@ The check does not reserve capacity. `internal/app/panel` supplies one
 `serverruntime.AdmissionCoordinator` to RPC, scheduler (including snapshots),
 wake and reconciliation. It holds the canonical node key from before the check
 through container mutation and status persistence. Same-node starts serialize;
-different nodes proceed in parallel. Covered paths are RPC start,
+different nodes proceed in parallel. Accepted boot starts get a bounded write even on cancellation. Covered paths are RPC start,
 restart and recreate; scheduler start, restart and boot auto-start; staged
 publication with `StartAfter`; deep-sleep wake (where `WakeServer` holds the
 gate across the wake preparer, `StartContainer`, the bounded running wait and

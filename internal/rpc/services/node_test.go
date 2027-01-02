@@ -524,3 +524,57 @@ func TestNodeMovedDuringItsCheckIsNotReportedOnline(t *testing.T) {
 		t.Fatalf("server after the refusal = %+v, %v", server, err)
 	}
 }
+
+func TestNodeServiceCreateNodeProbeCanceledByPoolClose(t *testing.T) {
+	for _, key := range []string{"DOCKER_HOST", "DOCKER_API_VERSION", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"} {
+		t.Setenv(key, "")
+	}
+	entered, canceled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var pings atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/_ping" || pings.Add(1) != 1 {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		close(entered)
+		select {
+		case <-r.Context().Done():
+			close(canceled)
+		case <-release:
+		}
+	}))
+	defer api.Close()
+	defer close(release)
+	store := setupTestStore(t)
+	pool := docker.NewClientPool(store, nil, nil)
+	defer func() { _ = pool.Close() }()
+	svc := NewNodeService(store, pool, logger.New())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	resp, err := svc.CreateNode(ctx, connect.NewRequest(&v1.CreateNodeRequest{
+		Name: "fixture", Host: "tcp://" + api.Listener.Addr().String(), Enabled: true,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel() // The probe belongs to the pool, not to the completed RPC.
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("added node did not start an independent cold probe")
+	}
+	start := time.Now()
+	if err := pool.Close(); err != nil || time.Since(start) >= time.Second {
+		t.Fatalf("Close should interrupt the probe before its negotiation timeout: %v", err)
+	}
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("pool closure did not interrupt the independent probe")
+	}
+	node, err := store.GetNode(t.Context(), resp.Msg.Node.Id)
+	if err != nil || node.Status != db.NodeStatusOffline || node.LastHeartbeat != nil {
+		t.Fatalf("interrupted probe changed the initial node state: %v", err)
+	}
+}

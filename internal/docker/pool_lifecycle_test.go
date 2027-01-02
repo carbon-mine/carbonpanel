@@ -8,6 +8,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -199,4 +200,125 @@ func TestClientPoolColdCheckCancelsNetworkSetup(t *testing.T) {
 	if got := setups.Load(); got != 1 {
 		t.Fatalf("cold check started %d network setups, want one", got)
 	}
+}
+
+func TestClientPoolCloseFencesColdAcquisitionAndRegistration(t *testing.T) {
+	for _, key := range []string{"DOCKER_HOST", "DOCKER_API_VERSION", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"} {
+		t.Setenv(key, "")
+	}
+	entered, release := make(chan struct{}), make(chan struct{})
+	closed := make(chan struct{}, 2)
+	var pings atomic.Int32
+	api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/_ping" {
+			t.Errorf("unexpected Docker request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if pings.Add(1) == 1 {
+			close(entered)
+			<-release
+		}
+		w.Header().Set("Api-Version", "1.45")
+	}))
+	api.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closed <- struct{}{}
+		}
+	}
+	api.Start()
+	defer api.Close()
+	node := &models.Node{ID: "remote", Host: fakeDockerHost(t, api)}
+	pool := NewClientPool(newMockNodeStore(node), nil, nil)
+	done := make(chan error, 1)
+	go func() {
+		cli, err := pool.GetClientStrictContext(t.Context(), node.ID)
+		if cli != nil {
+			t.Error("late acquisition returned a client")
+		}
+		done <- err
+	}()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("cold acquisition did not start")
+	}
+	start := time.Now()
+	err := pool.Close()
+	close(release)
+	if err != nil || time.Since(start) >= time.Second {
+		t.Fatalf("Close should not wait for a caller-owned opener: %v", err)
+	}
+	if err := <-done; !errors.Is(err, errClientPoolClosed) || len(pool.clients) != 0 {
+		t.Fatalf("late acquisition: err=%v clients=%d", err, len(pool.clients))
+	}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("late transport was not closed")
+	}
+	if cli, err := pool.GetClient(node.ID); err == nil || cli != nil || pings.Load() != 1 {
+		t.Fatal("closed pool allowed another acquisition")
+	}
+
+	late, err := openVerifiedNodeTransport(t.Context(), node, nil, ClientConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.RegisterClient(pool.GetDefaultNodeID(), late)
+	if pool.GetDefaultClient() != nil || len(pool.clients) != 0 {
+		t.Fatal("closed pool accepted registration")
+	}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("late registration did not release the transport")
+	}
+}
+
+func TestClientPoolCloseFencesCachedValidation(t *testing.T) {
+	store := &overlappedStore{Store: newNodeDB(t)}
+	node := &models.Node{ID: "remote", Name: "remote", Host: "tcp://127.0.0.1:0"}
+	if err := store.CreateNode(t.Context(), node); err != nil {
+		t.Fatal(err)
+	}
+	pool := NewClientPool(store, nil, nil)
+	pool.clients[node.ID] = &Client{}
+	pool.nodeConfigs[node.ID] = node
+	store.meanwhile = func() { _ = pool.Close() }
+	if cli, err := pool.GetClientStrict(node.ID); !errors.Is(err, errClientPoolClosed) || cli != nil {
+		t.Fatal("cached endpoint validation returned a disposed client")
+	}
+}
+
+func TestClientPoolCloseJoinsIndependentProbe(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := &healthLookupStore{
+			mockNodeStore: newMockNodeStore(&models.Node{ID: "remote", Enabled: true}),
+			entered:       make(chan context.Context, 1),
+			release:       make(chan struct{}),
+		}
+		pool := NewClientPool(store, &Client{}, nil)
+		pool.PingNodeAsync("remote")
+		lookup := <-store.entered
+		closed := make(chan error, 1)
+		go func() { closed <- pool.Close() }()
+		synctest.Wait()
+		if lookup.Err() != context.Canceled || len(closed) != 0 {
+			t.Errorf("Close did not cancel and wait for the probe: err=%v returned=%v", lookup.Err(), len(closed) != 0)
+		}
+		if pool.GetDefaultClient() != nil {
+			t.Error("default client available during Close")
+		}
+		pool.PingNodeAsync("remote")
+		synctest.Wait()
+		if got := store.reads.Load(); got != 2 {
+			t.Errorf("probe admitted during Close: %d store reads", got)
+		}
+		close(store.release)
+		if err := <-closed; err != nil {
+			t.Fatal(err)
+		}
+	})
 }

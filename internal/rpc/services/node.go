@@ -230,9 +230,7 @@ func (s *NodeService) CreateNode(ctx context.Context, req *connect.Request[v1.Cr
 	})
 
 	if node.Enabled && s.pool != nil {
-		go func() {
-			_, _ = s.pool.PingNode(context.Background(), node.ID)
-		}()
+		s.pool.PingNodeAsync(node.ID)
 	}
 
 	return connect.NewResponse(&v1.CreateNodeResponse{
