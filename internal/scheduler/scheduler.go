@@ -1852,7 +1852,7 @@ func observeDispatchedStart(ctx context.Context, client stagedLifecycleDocker, i
 	if err != nil {
 		return false, fmt.Errorf("inspect after start: %w", err)
 	}
-	if state == nil || state.ContainerID != id {
+	if state == nil || state.IDInferred || state.ContainerID != id {
 		return false, fmt.Errorf("inspect after start did not confirm container %q", id)
 	}
 	switch state.Status {

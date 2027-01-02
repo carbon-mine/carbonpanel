@@ -743,6 +743,17 @@ func TestTaskMutationWritesAuditRow(t *testing.T) {
 
 // TestTriggerTaskWhileDataIsReplacedIsRetryable pins the code a caller gets for
 // a run that a backup restore refuses.
+func TestTriggerTaskDuringShutdownReturnsCanceled(t *testing.T) {
+	svc, server, _ := setupTaskTestServiceAuthorized(t)
+	ctx := taskAdminContext()
+	task := &storage.ScheduledTask{ID: "shutdown", ServerID: server.ID, Name: "shutdown", TaskType: storage.TaskTypeStart, Config: "{}", Status: storage.TaskStatusEnabled, Schedule: storage.ScheduleTypeOnce}
+	require.NoError(t, svc.store.CreateScheduledTask(ctx, task))
+	svc.scheduler.BeginShutdown()
+	_, err := svc.TriggerTask(ctx, connect.NewRequest(&v1.TriggerTaskRequest{Id: task.ID}))
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, connect.CodeCanceled, connect.CodeOf(err))
+}
+
 func TestTriggerTaskWhileDataIsReplacedIsRetryable(t *testing.T) {
 	svc, server, _ := setupTaskTestServiceAuthorized(t)
 	ctx := taskAdminContext()

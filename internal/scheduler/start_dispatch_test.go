@@ -126,6 +126,7 @@ func TestStartDispatchLostReply(t *testing.T) {
 	}{
 		{"active", `{"Id":"original","State":{"Status":"running","Running":true,"Health":{"Status":"starting"}}}`, db.StatusStarting, true},
 		{"inactive", `{"Id":"original","State":{"Status":"exited"}}`, db.StatusError, false},
+		{"missing identity", `{"State":{"Status":"running","Running":true}}`, db.StatusStarting, false},
 		{"different identity", `{"Id":"other","State":{"Status":"running","Running":true}}`, db.StatusStarting, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

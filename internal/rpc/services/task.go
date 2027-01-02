@@ -778,6 +778,9 @@ func (s *TaskService) TriggerTask(ctx context.Context, req *connect.Request[v1.T
 		if errors.Is(err, operation.ErrDataBeingReplaced) {
 			return nil, connect.NewError(connect.CodeAborted, err)
 		}
+		if errors.Is(err, context.Canceled) {
+			return nil, connect.NewError(connect.CodeCanceled, context.Canceled)
+		}
 		s.log.Error("Failed to trigger task: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to trigger task: %v", err))
 	}

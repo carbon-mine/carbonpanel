@@ -20,7 +20,7 @@ RPC translates refusals; the scheduler resolves tasks and nodes. `internal/app/p
 wake and reconciliation. It holds the canonical node key from before the check
 through container mutation and status persistence. Same-node starts serialize;
 different nodes proceed in parallel. Boot and scheduled starts settle under the
-gate. A lost reply triggers a bounded check; an unknown outcome reserves capacity
+gate. A lost reply requires Docker-confirmed identity; an unknown outcome reserves capacity
 without advancing LastStarted or retrying. Covered paths are RPC start,
 restart and recreate; scheduler start, restart and boot auto-start; staged
 publication with `StartAfter`; deep-sleep wake (where `WakeServer` holds the
