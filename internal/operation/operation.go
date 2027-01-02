@@ -255,6 +255,14 @@ func keepsWorldLock(kind string) bool {
 }
 
 func noteHeldWorld(ctx context.Context, store Store, log *logger.Logger, op db.ServerOperation, detail string) {
+	if op.Kind == "delete" && op.Phase == db.ServerOperationExecuting {
+		// Observing a container cannot settle the world. Preserve the original
+		// error and timestamp, or mark the interruption if that write failed.
+		if strings.Contains(op.LastError, UncertainOutcomeMarker) {
+			return
+		}
+		detail = UncertainOutcomeMarker + "; " + detail
+	}
 	if err := store.NoteActiveServerOperation(ctx, op.ID, detail); err != nil && log != nil {
 		log.Error("Interrupted %s operation %s for server %s stays locked, and the next action could not be recorded: %v", op.Kind, op.ID, op.ServerID, err)
 		return
@@ -284,6 +292,10 @@ func nextAction(kind string) string {
 }
 
 func recoveryDetail(kind string, observed Observed) string {
+	if kind == "delete" {
+		// Observing the container says nothing about the world outcome.
+		return nextAction(kind) + " " + containerState(observed)
+	}
 	state := describeObservation(observed)
 	if action := nextAction(kind); action != "" {
 		return action + " " + state
@@ -292,6 +304,10 @@ func recoveryDetail(kind string, observed Observed) string {
 }
 
 func describeObservation(observed Observed) string {
+	return containerState(observed) + "; intent outcome observed at startup and reconciliation will converge status"
+}
+
+func containerState(observed Observed) string {
 	state := "container absent"
 	if observed.Exists {
 		state = "container stopped"
@@ -302,7 +318,7 @@ func describeObservation(observed Observed) string {
 			state = fmt.Sprintf("%s (%s)", state, shortID(observed.ContainerID))
 		}
 	}
-	return state + "; intent outcome observed at startup and reconciliation will converge status"
+	return state
 }
 
 func shortID(id string) string {

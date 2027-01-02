@@ -24,6 +24,11 @@ import (
 
 // Module subsystem subscription to the central event bus
 func (m *Manager) HandleServerEvent(ctx context.Context, event events.Event) {
+	ctx, done := m.beginWorker(ctx)
+	if done == nil {
+		return
+	}
+	defer done()
 	switch event.Type {
 	case v1.TriggeredEventType_TRIGGERED_EVENT_TYPE_SERVER_START:
 		m.autoStartModules(ctx, event.ServerID)
@@ -33,6 +38,25 @@ func (m *Manager) HandleServerEvent(ctx context.Context, event events.Event) {
 
 	// Execute configured event hooks for every event type
 	m.dispatchHooks(ctx, event.ServerID, event.Type)
+}
+
+// Hook actions outlive bus delivery, but not the manager. Keep event values
+// while making both the slot wait and the action itself cancellable at close.
+func (m *Manager) launchHook(ctx context.Context, action func(context.Context)) {
+	actCtx, done := m.beginWorker(context.WithoutCancel(ctx))
+	if done == nil {
+		return
+	}
+	go func() {
+		defer done()
+		if !m.acquireHookSlot(actCtx) {
+			return
+		}
+		defer m.releaseHookSlot()
+		if actCtx.Err() == nil {
+			action(actCtx)
+		}
+	}()
 }
 
 // Starts modules with AutoStart enabled when the parent server starts
@@ -48,26 +72,18 @@ func (m *Manager) autoStartModules(ctx context.Context, serverID string) {
 	// number of concurrent Docker operations.
 	for _, module := range modules {
 		if module.AutoStart && !module.Detached {
-			go func(mod *storage.Module) {
-				// The event that scheduled this outlives the dispatch, so keep
-				// the bus' Values but not its cancellation.
-				actCtx := context.WithoutCancel(ctx)
-				if !m.acquireHookSlot(actCtx) {
-					return
-				}
-				defer m.releaseHookSlot()
-
+			m.launchHook(ctx, func(actCtx context.Context) {
 				// Small delay to let the server settle before starting modules.
 				// Cancellable, so shutdown is not blocked for the full delay.
 				if !sleepCtx(actCtx, 2*time.Second) {
 					return
 				}
-				if err := m.StartModule(actCtx, mod.ID); err != nil {
-					m.logger.Error("Failed to start module %s on server start: %v", mod.Name, err)
+				if err := m.StartModule(actCtx, module.ID); err != nil {
+					m.logger.Error("Failed to start module %s on server start: %v", module.Name, err)
 				} else {
-					m.logger.Info("Started module %s with server", mod.Name)
+					m.logger.Info("Started module %s with server", module.Name)
 				}
-			}(module)
+			})
 		}
 	}
 }
@@ -82,7 +98,7 @@ func (m *Manager) stopLifecycleModules(ctx context.Context, serverID string) {
 
 	for _, module := range modules {
 		if module.Status == storage.ModuleStatusRunning && !module.Detached {
-			if err := m.StopModule(ctx, module.ID); err != nil {
+			if err := m.stopModuleWithGate(ctx, module.ID, workerStop); err != nil {
 				m.logger.Error("Failed to stop module %s on server stop: %v", module.Name, err)
 			} else {
 				m.logger.Info("Stopped module %s with server", module.Name)
@@ -107,16 +123,9 @@ func (m *Manager) dispatchHooks(ctx context.Context, serverID string, eventType 
 			if hook == nil || hook.Event != eventType {
 				continue
 			}
-			// Execute hook asynchronously, with a shared bounded slot so the
-			// fan-out cannot spawn unbounded concurrent Docker operations.
-			go func(mod *storage.Module, h *v1.ModuleEventHook) {
-				actCtx := context.WithoutCancel(ctx)
-				if !m.acquireHookSlot(actCtx) {
-					return
-				}
-				defer m.releaseHookSlot()
-				m.executeHook(actCtx, mod, h, serverID)
-			}(module, hook)
+			m.launchHook(ctx, func(actCtx context.Context) {
+				m.executeHook(actCtx, module, hook, serverID)
+			})
 		}
 	}
 }
@@ -157,12 +166,12 @@ func (m *Manager) executeHook(ctx context.Context, module *storage.Module, hook 
 		}
 
 	case v1.ModuleEventAction_MODULE_EVENT_ACTION_STOP:
-		if err := m.StopModule(ctx, module.ID); err != nil {
+		if err := m.stopModuleWithGate(ctx, module.ID, workerStop); err != nil {
 			m.logger.Error("Hook failed to stop module %s: %v", module.Name, err)
 		}
 
 	case v1.ModuleEventAction_MODULE_EVENT_ACTION_RESTART:
-		if err := m.RestartModule(ctx, module.ID); err != nil {
+		if err := m.restartModule(ctx, module.ID, workerStop); err != nil {
 			m.logger.Error("Hook failed to restart module %s: %v", module.Name, err)
 		}
 
@@ -183,7 +192,7 @@ func (m *Manager) executeHook(ctx context.Context, module *storage.Module, hook 
 
 // Starts a module, creating its container if needed
 func (m *Manager) ensureModuleStarted(ctx context.Context, module *storage.Module) error {
-	cli, err := m.resolveDocker(module.NodeID)
+	cli, err := m.resolveDockerContext(ctx, module.NodeID)
 	if err != nil {
 		return err
 	}

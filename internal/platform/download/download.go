@@ -6,7 +6,6 @@
 // If a copy of the MPL was not distributed with this file, You can obtain
 // one at https://mozilla.org/MPL/2.0/.
 
-
 package download
 
 import (
@@ -49,25 +48,40 @@ type Manager struct {
 	tempDir    string
 	sessionTTL time.Duration
 	log        *logger.Logger
-	stopCh     chan struct{}
+
+	startOnce sync.Once
+	stopOnce  sync.Once
+	stopCh    chan struct{}
+	doneCh    chan struct{}
 }
 
-// New download manager and starts the cleanup loop
+// NewManager creates and starts a download manager.
 func NewManager(tempDir string, sessionTTL time.Duration, log *logger.Logger) *Manager {
-	if err := os.MkdirAll(tempDir, 0755); err != nil {
-		log.Error("Failed to create download temp directory: %v", err)
-	}
+	m := NewUnstartedManager(tempDir, sessionTTL, log)
+	m.Start()
+	return m
+}
 
-	m := &Manager{
+// NewUnstartedManager defers directory creation and cleanup until Start.
+func NewUnstartedManager(tempDir string, sessionTTL time.Duration, log *logger.Logger) *Manager {
+	return &Manager{
 		sessions:   make(map[string]*Session),
 		tempDir:    tempDir,
 		sessionTTL: sessionTTL,
 		log:        log,
 		stopCh:     make(chan struct{}),
+		doneCh:     make(chan struct{}),
 	}
+}
 
-	go m.cleanupLoop()
-	return m
+// Start prepares the temp directory and starts cleanup once, unless already stopped.
+func (m *Manager) Start() {
+	m.startOnce.Do(func() {
+		if err := os.MkdirAll(m.tempDir, 0755); err != nil {
+			m.log.Error("Failed to create download temp directory: %v", err)
+		}
+		go m.cleanupLoop()
+	})
 }
 
 func (m *Manager) TempDir() string {
@@ -125,10 +139,18 @@ func (m *Manager) CleanupSession(id string) {
 	m.cleanupSession(id)
 }
 
-// Stop manager and clean up sessions
+// Stop joins cleanup and releases the remaining sessions once.
 func (m *Manager) Stop() {
-	close(m.stopCh)
+	m.stopOnce.Do(func() {
+		// If Stop wins startup, no loop will signal completion or start later.
+		m.startOnce.Do(func() { close(m.doneCh) })
+		close(m.stopCh)
+		<-m.doneCh
+		m.releaseSessions()
+	})
+}
 
+func (m *Manager) releaseSessions() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -141,6 +163,7 @@ func (m *Manager) Stop() {
 }
 
 func (m *Manager) cleanupLoop() {
+	defer close(m.doneCh)
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 

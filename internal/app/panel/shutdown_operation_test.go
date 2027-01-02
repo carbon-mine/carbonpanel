@@ -264,7 +264,10 @@ func TestStopManagedContainerSaveWindowAndRecovery(t *testing.T) {
 			var review []string
 			for phase := int32(1); phase <= 3; phase++ {
 				recovery.Store(phase)
-				observer, review = recoverOperations(ctx, boot, locator)
+				observer, review, err = recoverOperations(ctx, boot, locator)
+				if err != nil {
+					t.Fatal(err)
+				}
 				if len(review) != 1 || review[0] != view.ID || !errors.Is(boot.store.AssertNoServerOperation(ctx, server.ID), storage.ErrServerOperationActive) {
 					t.Fatalf("recovery phase %d did not retain stop for review: %v", phase, review)
 				}

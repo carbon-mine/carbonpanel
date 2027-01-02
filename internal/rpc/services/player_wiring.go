@@ -7,10 +7,12 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"carbonmine.dev/panel/internal/command"
@@ -45,10 +47,11 @@ type adapterEntry struct {
 // negotiatorShim builds adapter inputs from controller configuration. It never
 // writes controller state into a world and never logs secrets.
 type negotiatorShim struct {
-	cfg     *config.Config
-	sender  *command.Sender
-	mu      sync.Mutex
-	entries map[string]*adapterEntry
+	cfg      *config.Config
+	sender   *command.Sender
+	mu       sync.Mutex
+	entries  map[string]*adapterEntry
+	inactive bool
 }
 
 func newNegotiatorShim(cfg *config.Config, sender *command.Sender) *negotiatorShim {
@@ -62,6 +65,8 @@ func globalString(cfg *config.Config, key string) string {
 	value, _ := cfg.Minecraft.GlobalConfig[key].(string)
 	return strings.TrimSpace(value)
 }
+
+var errPlayerServiceInactive = errors.New("player service is not running")
 
 func (n *negotiatorShim) Negotiate(ctx context.Context, server *storage.Server, serverCfg *storage.ServerConfig) (playerSource, capabilityInfo, error) {
 	info := playeradapters.ServerInfo{
@@ -109,11 +114,15 @@ func (n *negotiatorShim) Negotiate(ctx context.Context, server *storage.Server, 
 		}
 	}
 	n.mu.Lock()
+	if n.inactive {
+		n.mu.Unlock()
+		return nil, capabilityInfo{}, errPlayerServiceInactive
+	}
 	entry := n.entries[server.ID]
 	if entry != nil && entry.info != info {
 		entry.retired = true
 		if entry.refs == 0 {
-			closeAdapterEntry(entry)
+			defer closeAdapterEntry(entry)
 			delete(n.entries, server.ID)
 		}
 		entry = nil
@@ -155,13 +164,14 @@ func closeAdapterEntry(entry *adapterEntry) {
 
 func (n *negotiatorShim) release(serverID string, entry *adapterEntry) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	entry.refs--
-	if entry.retired && entry.refs <= 0 {
+	closeEntry := entry.retired && entry.refs == 0
+	if closeEntry && n.entries[serverID] == entry {
+		delete(n.entries, serverID)
+	}
+	n.mu.Unlock()
+	if closeEntry {
 		closeAdapterEntry(entry)
-		if n.entries[serverID] == entry {
-			delete(n.entries, serverID)
-		}
 	}
 }
 
@@ -227,31 +237,50 @@ func (r *refCountedSource) SetWhitelist(ctx context.Context, name string, remove
 // Calls in flight keep their adapter alive until they release it.
 func (n *negotiatorShim) Close() {
 	n.mu.Lock()
-	defer n.mu.Unlock()
+	n.inactive = true
+	var idle []*adapterEntry
 	for id, entry := range n.entries {
+		entry.retired = true
 		if entry.refs == 0 {
-			closeAdapterEntry(entry)
+			idle = append(idle, entry)
 			delete(n.entries, id)
-		} else {
-			entry.retired = true
 		}
+	}
+	n.mu.Unlock()
+	for _, entry := range idle {
+		closeAdapterEntry(entry)
 	}
 }
 
-type skinShim struct{ cache *playerskin.Cache }
+type skinShim struct {
+	dir   string
+	cache atomic.Pointer[playerskin.Cache]
+}
 
-func (s skinShim) Get(ctx context.Context, uuid, kind string) (skinAsset, error) {
-	asset, err := s.cache.Get(ctx, uuid, kind)
+func (s *skinShim) Get(ctx context.Context, uuid, kind string) (skinAsset, error) {
+	cache := s.cache.Load()
+	if cache == nil {
+		return skinAsset{}, errPlayerServiceInactive
+	}
+	asset, err := cache.Get(ctx, uuid, kind)
 	return convertSkin(asset), err
 }
 
-func (s skinShim) Refresh(ctx context.Context, uuid, kind string) (skinAsset, error) {
-	asset, err := s.cache.Refresh(ctx, uuid, kind)
+func (s *skinShim) Refresh(ctx context.Context, uuid, kind string) (skinAsset, error) {
+	cache := s.cache.Load()
+	if cache == nil {
+		return skinAsset{}, errPlayerServiceInactive
+	}
+	asset, err := cache.Refresh(ctx, uuid, kind)
 	return convertSkin(asset), err
 }
 
-func (s skinShim) Lookup(ctx context.Context, query string) (identityLookup, error) {
-	result, err := s.cache.Lookup(ctx, query)
+func (s *skinShim) Lookup(ctx context.Context, query string) (identityLookup, error) {
+	cache := s.cache.Load()
+	if cache == nil {
+		return identityLookup{}, errPlayerServiceInactive
+	}
+	result, err := cache.Lookup(ctx, query)
 	return identityLookup{
 		Status: string(result.Status),
 		UUID:   result.UUID,
@@ -261,7 +290,7 @@ func (s skinShim) Lookup(ctx context.Context, query string) (identityLookup, err
 	}, err
 }
 
-func (s skinShim) Close() { s.cache.Close() }
+func (s *skinShim) Close() { s.cache.Swap(nil).Close() }
 
 func convertSkin(asset playerskin.Asset) skinAsset {
 	return skinAsset{
@@ -288,10 +317,24 @@ func (d deepShim) Read(ctx context.Context, server *storage.Server, uuid, kind s
 	return deepResult{Fields: fields, SnapshotNote: result.SnapshotNote}, nil
 }
 
-// NewConfiguredPlayerService wires the concrete adapters at the composition
-// root. The cache directory is supplied by configuration so no workstation-
-// specific path is embedded here. Both owned resources are released by Stop.
+// NewConfiguredPlayerService returns a started service for existing callers.
 func NewConfiguredPlayerService(
+	store *storage.Store,
+	cfg *config.Config,
+	sender *command.Sender,
+	resolver *nodestorage.Resolver,
+	collector *metrics.Collector,
+	log *logger.Logger,
+	skinDir string,
+) *PlayerService {
+	service := NewUnstartedConfiguredPlayerService(store, cfg, sender, resolver, collector, log, skinDir)
+	service.Start()
+	return service
+}
+
+// NewUnstartedConfiguredPlayerService wires the adapters without creating the
+// cache directory or starting workers. Call Start before serving, then Stop.
+func NewUnstartedConfiguredPlayerService(
 	store *storage.Store,
 	cfg *config.Config,
 	sender *command.Sender,
@@ -302,9 +345,24 @@ func NewConfiguredPlayerService(
 ) *PlayerService {
 	service := NewPlayerService(store, log, collector)
 	negotiator := newNegotiatorShim(cfg, sender)
+	negotiator.inactive = true
 	service.SetSourceNegotiator(negotiator)
 	service.SetEdition(globalString(cfg, "player_edition"))
-	service.SetSkinProvider(skinShim{cache: playerskin.NewCache(skinDir, 12*time.Hour, nil)})
+	service.SetSkinProvider(&skinShim{dir: skinDir})
 	service.SetDeepDataReader(deepShim{reader: playerdata.NewReader(store, resolver)})
 	return service
+}
+
+// Start activates configured player resources once, before serving requests.
+func (s *PlayerService) Start() {
+	s.startOnce.Do(func() {
+		if skins, ok := s.skins.(*skinShim); ok {
+			skins.cache.Store(playerskin.NewCache(skins.dir, 12*time.Hour, nil))
+		}
+		if negotiator, ok := s.negotiator.(*negotiatorShim); ok {
+			negotiator.mu.Lock()
+			negotiator.inactive = false
+			negotiator.mu.Unlock()
+		}
+	})
 }

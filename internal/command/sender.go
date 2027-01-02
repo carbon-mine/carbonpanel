@@ -105,8 +105,8 @@ func NewSender(store *storage.Store, cfg *config.Config, dockerExec DockerExecut
 // resolveExecutor returns the DockerExecutor for the given nodeID, preferring a
 // strict node-specific client from the pool over the single default executor so
 // commands are not silently sent to the wrong (local) daemon for a remote node.
-func (s *Sender) resolveExecutor(nodeID string) (DockerExecutor, error) {
-	executor, err := docker.NewExecutorLocator(s.pool, s.docker, s.store).ExecutorFor(context.Background(), nodeID)
+func (s *Sender) resolveExecutor(ctx context.Context, nodeID string) (DockerExecutor, error) {
+	executor, err := docker.NewExecutorLocator(s.pool, s.docker, s.store).ExecutorFor(ctx, nodeID)
 	if err != nil {
 		return nil, fmt.Errorf("docker executor unavailable for node %q: %w", nodeID, err)
 	}
@@ -138,7 +138,7 @@ func (s *Sender) SendCommand(ctx context.Context, serverID string, command strin
 		return "", fmt.Errorf("%w: key %s", ErrCommandRateLimited, limitKey)
 	}
 
-	executor, err := s.resolveExecutor(server.NodeID)
+	executor, err := s.resolveExecutor(ctx, server.NodeID)
 	if err != nil {
 		return "", err
 	}
@@ -156,6 +156,9 @@ func (s *Sender) SendCommand(ctx context.Context, serverID string, command strin
 	// create/attach/inspect, and a read wedged inside the exec stream is
 	// abandoned with this call's deadline instead of blocking forever.
 	dockerExec := func(cause error) (string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		if executor == nil {
 			if cause != nil {
 				return "", fmt.Errorf("no docker executor available: %w", cause)
@@ -252,7 +255,7 @@ func (s *Sender) SendCommand(ctx context.Context, serverID string, command strin
 	if s.config != nil {
 		networkName = s.config.Docker.NetworkName
 	}
-	ip, err := proxy.GetContainerIP(cli, server.ContainerID, networkName)
+	ip, err := proxy.GetContainerIPContext(ctx, cli, server.ContainerID, networkName)
 	if err != nil {
 		return dockerExec(fmt.Errorf("failed to resolve container ip: %w", err))
 	}

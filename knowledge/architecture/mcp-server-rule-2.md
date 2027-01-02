@@ -43,7 +43,7 @@ and close is re-authorized with `files/read[server_id]` and bound to the exact
 server the session was opened for. Session contexts are real bounded contexts
 owned by the service (not `context.WithoutCancel`); frames are idempotent by
 index, partial/over-cap reads terminate the session, and a bounded reaper plus
-`Server.Shutdown -> FileService.Stop -> StopStreams` release handles on expiry
+`Server.Shutdown -> FileService.StopStreams` release handles on expiry
 and shutdown. See [controller stream session semantics](../decisions/mcp-controller-stream-sessions.md).
 
 The download lane adds the staged-download byte path for the four FileService

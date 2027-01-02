@@ -35,6 +35,7 @@ import (
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/events"
+	"carbonmine.dev/panel/internal/nodestorage"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/serverruntime"
 )
@@ -100,6 +101,7 @@ var activeReconciler atomic.Pointer[Reconciler]
 // never calls the full-row UpdateServer, which would clobber a ContainerID
 // written concurrently by another subsystem.
 type Store interface {
+	GetNode(ctx context.Context, id string) (*db.Node, error)
 	GetServer(ctx context.Context, id string) (*db.Server, error)
 	ListServers(ctx context.Context) ([]*db.Server, error)
 	GetServerConfig(ctx context.Context, serverID string) (*db.ServerConfig, error)
@@ -944,6 +946,13 @@ func (r *Reconciler) ReconcileServer(ctx context.Context, serverID string) error
 			}
 		}
 		if err := r.selfHealRecreate(ctx, cli, server); err != nil {
+			// An unresolved endpoint is not a failed recreation. Preserve
+			// the server's intent and identity for a later pass.
+			var refusal *serverruntime.AdmissionError
+			if errors.As(err, &refusal) && refusal.Kind == serverruntime.InvalidNode {
+				retry = true
+				return err
+			}
 			if r.log != nil {
 				r.log.Error("reconciler: self-heal recreate failed for server %s: %v", server.Name, err)
 			}
@@ -1141,6 +1150,23 @@ func (r *Reconciler) selfHealRecreate(ctx context.Context, cli Client, server *d
 		return fmt.Errorf("node %s start admission: %w", server.NodeID, err)
 	}
 	defer release()
+
+	// Match world recovery before a replacement can create a new level.
+	node, err := r.store.GetNode(ctx, server.NodeID)
+	switch {
+	case errors.Is(err, db.ErrNodeNotFound) && nodestorage.IsLegacyLocalNodeID(server.NodeID):
+		// A legacy local server may predate its node row.
+	case err != nil:
+		return &serverruntime.AdmissionError{
+			Kind:  serverruntime.InvalidNode,
+			Cause: fmt.Errorf("load self-heal node %q: %w", server.NodeID, err),
+		}
+	case node == nil || node.EndpointGeneration <= 0:
+		return &serverruntime.AdmissionError{
+			Kind:  serverruntime.InvalidNode,
+			Cause: fmt.Errorf("node %q has no valid endpoint generation", server.NodeID),
+		}
+	}
 
 	cfg, err := r.store.GetServerConfig(ctx, server.ID)
 	if err != nil {

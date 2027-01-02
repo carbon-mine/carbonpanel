@@ -44,26 +44,32 @@ func NewWorldBinder(store *storage.Store, cfg *config.Config, log *logger.Logger
 		newWorldLifecycleAdapter(servers, store, enforcer), WorldLibraryRoot(cfg))
 }
 
-// RecoverWorldBindings observes retained node state at startup. It restores a
-// level family only when the live family is missing and leaves ambiguous states
-// for operator resolution; it never retries a mutation that may have succeeded.
-func RecoverWorldBindings(ctx context.Context, store *storage.Store, binder *worldlib.Binder, log *logger.Logger) {
-	if binder == nil {
-		return
+// RecoverWorldBindings observes retained node state at startup. Store failures
+// and cancellation return errors. Unresolved servers remain for operator review;
+// recovery never retries the bind itself.
+func RecoverWorldBindings(ctx context.Context, store *storage.Store, binder *worldlib.Binder, log *logger.Logger) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if store == nil || binder == nil {
+		return errors.New("world recovery requires a store and binder")
 	}
 	servers, err := store.ListServers(ctx)
-	if err != nil {
-		if log != nil {
-			log.Warn("World Library recovery could not list servers: %v", err)
-		}
-		return
+	if err := errors.Join(err, ctx.Err()); err != nil {
+		return fmt.Errorf("list servers for world recovery: %w", err)
 	}
 	for _, server := range servers {
-		generation := int64(1)
-		if node, err := store.GetNode(ctx, server.NodeID); err == nil && node.EndpointGeneration > 0 {
-			generation = node.EndpointGeneration
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		summary, err := binder.Recover(ctx, server.ID, server.DataPath, server.NodeID, generation)
+		_, generation, err := worldlib.RecoveryNode(ctx, store, server.NodeID)
+		var summary string
+		if err == nil {
+			summary, err = binder.Recover(ctx, server.ID, server.DataPath, server.NodeID, generation)
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil || errors.Is(err, worldlib.ErrRecoveryStore) {
+			return fmt.Errorf("recover world for %s: %w", server.ID, errors.Join(err, ctxErr))
+		}
 		if err != nil {
 			if log != nil {
 				log.Warn("World Library recovery for %s is unresolved: %v", server.ID, err)
@@ -74,6 +80,7 @@ func RecoverWorldBindings(ctx context.Context, store *storage.Store, binder *wor
 			log.Info("World Library recovery for %s: %s", server.ID, summary)
 		}
 	}
+	return ctx.Err()
 }
 
 // worldLifecycleAdapter changes the existing container under the bind journal.

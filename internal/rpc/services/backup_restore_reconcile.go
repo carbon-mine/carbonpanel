@@ -29,24 +29,30 @@ import (
 // conditional, so repeated startup passes are idempotent and never duplicate
 // the audit entry.
 func (s *BackupService) ReconcileInterruptedRestores(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	if s == nil || s.store == nil || s.store.DB() == nil {
 		return 0, errors.New("backup restore reconciliation requires an initialized database")
 	}
 
 	records, err := s.store.ListBackupRecordsByStatus(ctx, storage.BackupStatusRestoring)
 	if err != nil {
-		return 0, fmt.Errorf("list restoring backup records: %w", err)
+		return 0, fmt.Errorf("list restoring backup records: %w", errors.Join(err, ctx.Err()))
 	}
-	if len(records) == 0 {
-		return 0, nil
+	if len(records) == 0 || ctx.Err() != nil {
+		return 0, ctx.Err()
 	}
 
 	active, err := s.store.ListActiveServerOperations(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("list active server operations: %w", err)
+		return 0, fmt.Errorf("list active server operations: %w", errors.Join(err, ctx.Err()))
 	}
 	activeRestores := make(map[string]string, len(active))
 	for _, op := range active {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
 		if op.Kind == "restore" && op.ActiveServer != nil {
 			activeRestores[op.ServerID] = op.ID
 		}
@@ -54,6 +60,9 @@ func (s *BackupService) ReconcileInterruptedRestores(ctx context.Context) (int, 
 
 	reconciled := 0
 	for _, rec := range records {
+		if err := ctx.Err(); err != nil {
+			return reconciled, err
+		}
 		if rec == nil {
 			continue
 		}
@@ -68,7 +77,7 @@ func (s *BackupService) ReconcileInterruptedRestores(ctx context.Context) (int, 
 
 		changed, err := s.store.ReconcileInterruptedBackupRestore(ctx, rec.ID, rec.ServerID)
 		if err != nil {
-			return reconciled, fmt.Errorf("mark interrupted restore %s failed: %w", rec.ID, err)
+			return reconciled, fmt.Errorf("mark interrupted restore %s failed: %w", rec.ID, errors.Join(err, ctx.Err()))
 		}
 		if !changed {
 			// Another pass or the restore itself settled the row between the
@@ -81,5 +90,5 @@ func (s *BackupService) ReconcileInterruptedRestores(ctx context.Context) (int, 
 			s.log.Warn("Backup %s restore was interrupted before completion; marked failed for operator review (server %s)", rec.ID, rec.ServerID)
 		}
 	}
-	return reconciled, nil
+	return reconciled, ctx.Err()
 }

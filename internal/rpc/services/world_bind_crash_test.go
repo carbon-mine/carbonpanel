@@ -113,7 +113,10 @@ func TestBindWorldProcessExitBeforeNetherPromotion(t *testing.T) {
 	require.ErrorIs(t, recoverErr, worldlib.ErrUncertainOutcome)
 	require.ErrorContains(t, recoverErr, storage.ErrServerOperationActive.Error())
 	require.ErrorContains(t, recoverErr, op.ID)
-	RecoverWorldBindings(ctx, store, svc.binder, nil)
+	for range 2 {
+		require.NoError(t, RecoverWorldBindings(ctx, store, svc.binder, svc.log))
+	}
+	require.Equal(t, 2, strings.Count(strings.Join(svc.log.GetRecentLogs(), "\n"), op.ID))
 	for _, key := range []string{requestID, "fresh-family-swap"} {
 		out, err := svc.BindWorld(ctx, connect.NewRequest(&v1.BindWorldRequest{
 			ServerId: server.ID, LevelName: "world", RevisionId: revision.ID, RequestId: key,

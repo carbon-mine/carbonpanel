@@ -118,6 +118,7 @@ type ManagementAdapter struct {
 	profileErr error
 
 	mu         sync.Mutex
+	readers    sync.WaitGroup
 	conn       *websocket.Conn
 	generation uint64
 	pending    map[uint64]chan rpcReply
@@ -187,11 +188,12 @@ func (m *ManagementAdapter) Snapshot() ([]ObservedPlayer, time.Time, string) {
 	return roster, m.rosterAt, source
 }
 
-// Close stops the background reader and fails all outstanding requests.
+// Close fences new readers, fails outstanding requests and joins all generations.
 func (m *ManagementAdapter) Close() error {
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
+		m.readers.Wait()
 		return nil
 	}
 	m.closed = true
@@ -200,10 +202,12 @@ func (m *ManagementAdapter) Close() error {
 	m.generation++
 	failPendingLocked(m.pending, errors.New("playeradapters: management: adapter closed"))
 	m.mu.Unlock()
+	var err error
 	if conn != nil {
-		return conn.Close()
+		err = conn.Close()
 	}
-	return nil
+	m.readers.Wait()
+	return err
 }
 
 func failPendingLocked(pending map[uint64]chan rpcReply, err error) {
@@ -269,23 +273,32 @@ func (m *ManagementAdapter) ensureConnected(ctx context.Context) (uint64, error)
 		_ = conn.Close()
 		return 0, errors.New("playeradapters: management: connection generation changed during connect")
 	}
+	// Another caller may have finished dialing the same generation first.
+	// Keep its reader and discard our socket before issuing any requests.
+	if m.conn != nil {
+		m.mu.Unlock()
+		_ = conn.Close()
+		return gen, nil
+	}
 	m.conn = conn
-	connectedGen := m.generation
+	m.readers.Go(func() { m.readLoop(conn, gen) })
 	m.mu.Unlock()
-
-	go m.readLoop(conn, connectedGen)
-	return connectedGen, nil
+	return gen, nil
 }
 
 func (m *ManagementAdapter) failConnection(gen uint64, cause error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if gen != m.generation || m.conn == nil {
+		m.mu.Unlock()
 		return
 	}
+	conn := m.conn
 	m.generation++
 	m.conn = nil
 	failPendingLocked(m.pending, m.info.sourceError(SourceManagementProtocol, cause))
+	m.mu.Unlock()
+	// A write failure must also unblock the reader on this generation.
+	_ = conn.Close()
 }
 
 func (m *ManagementAdapter) readLoop(conn *websocket.Conn, gen uint64) {

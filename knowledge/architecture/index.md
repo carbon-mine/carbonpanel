@@ -43,6 +43,7 @@
 - [Node VM artifact — Why + How to check + Read next](node-vm-artifact-why.md) — A shared image with baked credentials or an unpinned base would defeat the
 - [Operation journal](operation-journal.md) — Lifecycle mutations are journalled before the Docker call, so an interrupted request leaves evidence and a release path instead of a half-changed server.
 - [Operation journal — Shape + Rules + Read next](operation-journal-shape.md) — Every create, start, stop, restart, delete and migrate is written to
+- [Panel RPC startup and recovery](rpc-startup.md) — Service assembly and route registration are separate from interrupted deletion, restore and world binding recovery.
 - [Persistence](persistence.md) — SQLite is the controller's single-writer store, with embedded migrations and durable user data.
 - [Player identity and provenance](player-identity.md) — How identities are registered versus observed, and where skins resolve.
 - [Player lookup profile](player-management-lookup-profile.md) — Read-only exact account resolution, bounded skin portraits and authorized session observations.

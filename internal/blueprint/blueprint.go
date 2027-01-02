@@ -3,7 +3,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
 package blueprint
 
 import (
@@ -51,8 +50,7 @@ func Seed() []storage.ServerBlueprint {
 }
 
 // InitBuiltinBlueprints upserts builtin seeds (idempotent).
-func InitBuiltinBlueprints(store *storage.Store) error {
-	ctx := context.Background()
+func InitBuiltinBlueprints(ctx context.Context, store *storage.Store) error {
 	for _, b := range Seed() {
 		bp := b
 		if err := store.SaveBlueprint(ctx, &bp); err != nil {

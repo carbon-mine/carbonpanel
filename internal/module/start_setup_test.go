@@ -223,6 +223,7 @@ func (f *startSetupFixture) startPanel(t *testing.T) {
 	t.Cleanup(func() { _ = routes.Stop() })
 	f.proxy = routes
 	f.manager = NewManager(f.store, f.cli, nil, f.cfg, routes, logger.New())
+	t.Cleanup(f.manager.CloseWorkers)
 }
 
 // failStart starts the module with the write that records it as running failing.
@@ -352,7 +353,7 @@ func (f *startSetupFixture) runNow(t *testing.T, run *initRun) int {
 	now := &initRun{module: &module}
 	now.overtaken.Store(run.overtaken.Load())
 	f.manager.initRuns.CompareAndSwap(f.module.ID, run, now)
-	f.manager.runInitCommand(now)
+	f.manager.runInitCommand(t.Context(), now)
 	ran := len(f.execs)
 	for range ran {
 		<-f.execs

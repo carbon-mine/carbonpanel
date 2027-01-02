@@ -66,9 +66,18 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	boot.poolOwnsClient = true
 	life.deferClose(func() { _ = rt.clientPool.Close() })
 	locator := docker.NewLocator(rt.clientPool, dockerClient, store)
-	rt.nodeObserver, rt.reviewIDs = recoverOperations(ctx, boot, locator)
-	reconcileContainers(ctx, boot)
+	var err error
+	rt.nodeObserver, rt.reviewIDs, err = recoverOperations(ctx, boot, locator)
+	if err != nil {
+		return nil, err
+	}
+	if err := reconcileContainers(ctx, boot); err != nil {
+		return nil, err
+	}
 	loadProxyConfig(ctx, boot)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rt.clientPool.SetProxyEnabled(cfg.Proxy.Enabled)
 
 	// A missing worker image leaves transport-only nodes unavailable. Shared
@@ -79,7 +88,9 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	}
 	rt.storageResolver = nodestorage.NewResolver(storageTransport)
 	rt.sender = command.NewSender(store, cfg, dockerClient, rt.clientPool)
-	recoverStagingAndBackups(ctx, boot, rt)
+	if err := recoverBackupsAndStaging(ctx, boot, rt); err != nil {
+		return nil, err
+	}
 
 	rt.eventBus = events.NewBus(log)
 	rt.metricsCollector = metrics.NewCollectorWithPool(store, dockerClient, rt.clientPool, rt.sender, cfg, rt.eventBus, log)
@@ -99,6 +110,9 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	rt.taskScheduler.SetModuleRecreator(rt.moduleManager.RecreateModule)
 	rt.eventBus.Subscribe(rt.moduleManager.HandleServerEvent)
 	rt.placementEngine = docker.NewPlacementEngine(store)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return rt, nil
 }
 
@@ -226,35 +240,38 @@ func startRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, rt *run
 	}
 	// A failed start may still have opened direct-knock listeners.
 	life.deferClose(func() { _ = rt.proxyManager.Stop() })
-	if err := rt.proxyManager.Start(); err != nil {
+	if err := rt.proxyManager.StartContext(ctx); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		log.Error("Failed to start proxy manager: %v", err)
 	}
 	rt.deepSleepMgr.Start(ctx, 60*time.Second)
 	life.deferClose(rt.deepSleepMgr.Stop)
 	startPanelDBBackup(ctx, life, store, boot.cfg, log)
-	startModules(boot, rt.moduleManager)
+	startModules(ctx, boot, rt.moduleManager)
 }
 
 // Start launches no worker. Stop shuts down running workloads, so
 // the caller invokes it only on orderly shutdown, not on startup failure.
-func startModules(boot *bootstrap, moduleManager *module.Manager) {
+func startModules(ctx context.Context, boot *bootstrap, moduleManager *module.Manager) {
 	log, store := boot.log, boot.store
 	// Initialize builtin module templates
-	if err := module.InitBuiltinTemplates(store); err != nil {
+	if err := module.InitBuiltinTemplatesContext(ctx, store); err != nil {
 		log.Error("Failed to initialize builtin module templates: %v", err)
 	}
 	// Grandfather modules that were already provisioned with the named
 	// host-extension profile before the persisted approval gate existed. This
 	// writes system-attributed markers only; it never creates a container.
-	if err := module.MigrateHostExtensionApprovals(context.Background(), store, log); err != nil {
+	if err := module.MigrateHostExtensionApprovals(ctx, store, log); err != nil {
 		log.Error("Failed to migrate host-extension module approvals: %v", err)
 	}
 
 	// Initialize builtin server blueprints (MINE-143)
-	if err := blueprint.InitBuiltinBlueprints(store); err != nil {
+	if err := blueprint.InitBuiltinBlueprints(ctx, store); err != nil {
 		log.Error("Failed to initialize builtin server blueprints: %v", err)
 	}
-	if err := moduleManager.Start(); err != nil {
+	if err := moduleManager.StartContext(ctx); err != nil {
 		log.Error("Failed to start module manager: %v", err)
 	}
 }
