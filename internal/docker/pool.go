@@ -239,6 +239,12 @@ func (p *ClientPool) GetClientStrictContext(ctx context.Context, nodeID string) 
 	return p.getClientStrictContext(ctx, nodeID, "")
 }
 
+// GetClientForShutdown resolves the owning daemon strictly without starting
+// network setup for a cold client while the panel is shutting down.
+func (p *ClientPool) GetClientForShutdown(ctx context.Context, nodeID string) (*Client, error) {
+	return p.resolveClient(ctx, nodeID, "", false)
+}
+
 // An allocation supplies the host from its node snapshot. Refuse a newer
 // endpoint before constructing a client, since construction can set up the
 // Docker network. The allocation caller also checks the returned client.
@@ -926,9 +932,11 @@ func openNodeTransport(ctx context.Context, node *models.Node, log *logger.Logge
 	}
 
 	host := nodeDockerHost(node.Host, node.IsLocal)
-	if host != "" {
-		opts = append(opts, client.WithHost(host))
+	if host == "" {
+		// Omitting WithHost would use the SDK's environment or local socket.
+		return nil, fmt.Errorf("remote node %q has no Docker host", node.ID)
 	}
+	opts = append(opts, client.WithHost(host))
 
 	// TLS configuration. The SDK no longer exposes the underlying transport,
 	// so build the TLS config here and hand the client a transport carrying

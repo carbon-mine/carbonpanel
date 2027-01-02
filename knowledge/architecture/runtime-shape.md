@@ -26,7 +26,7 @@ RPC services and reconciler. `rpc.NewServer` checks its required inputs before
 service recovery. Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
 The panel attaches handlers with the prepared credentials before `startRuntime`.
-After startup, losing NodeControl leaves the primary panel available.
+Losing NodeControl leaves the panel available. Only [orderly shutdown](../../docs/operations/runbook-server-operations.md#stop-the-panel) stops managed workloads.
 Shutdown fences stream registration and joins handlers, log followers and idle sweeps.
 The pool owns the Docker client, rejects late acquisitions and joins probes and
 network setup before disposing clients. The store closes after the pool.

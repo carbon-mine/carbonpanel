@@ -30,6 +30,19 @@ An **unknown** outcome with reason code `executing_stale` or
 blindly. Check the container and world on the node first, then use **Release
 lock** (or `-operations resolve`) if the lock still needs releasing.
 
+## Stop the panel
+
+Before planned maintenance, stop managed servers in the panel and wait for their
+status to settle. An orderly panel shutdown also attempts to stop active managed
+containers recorded as running or starting, including a boot start that Docker
+accepted just before shutdown. Auto-start is not a condition for stopping a
+running server. Detached servers are left alone.
+
+If the panel cannot confirm a container on its recorded node, check the shutdown
+logs and inspect that node before restarting the panel. Do not stop a similarly
+named local container or remove a world directory to resolve an identity mismatch.
+A failed panel startup is not a request to stop existing servers.
+
 ## Verify a remote shared storage mount
 
 Before upgrading a controller that uses remote shared storage, create a

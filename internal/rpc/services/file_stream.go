@@ -591,8 +591,8 @@ func (s *FileService) reapExpiredStreams() int {
 // context cancellation; it never leaks a goroutine per FileService.
 func (s *FileService) reapStreams() {
 	ticker := time.NewTicker(streamReapInterval)
-	defer ticker.Stop()
 	defer close(s.reaperDone)
+	defer ticker.Stop()
 	for {
 		select {
 		case <-s.cleanupStop:

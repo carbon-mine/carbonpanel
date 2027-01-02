@@ -23,13 +23,12 @@ import (
 
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rpc"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 )
-
-type containerStopper interface {
-	StopContainer(context.Context, string) (bool, error)
-}
 
 type transport struct {
 	panel      *boundServer
@@ -188,9 +187,9 @@ func (b *boundServer) drain(ctx context.Context) error {
 	return nil
 }
 
-func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storage.Store, dockerClient containerStopper, beginShutdown func(orderly bool), shutdownRPC func()) error {
+func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storage.Store, pool *docker.ClientPool, beginShutdown func(orderly bool), shutdownRPC func()) error {
 	if t.panel.server.Handler == nil || (t.node != nil && t.node.server.Handler == nil) ||
-		log == nil || store == nil || dockerClient == nil || beginShutdown == nil || shutdownRPC == nil {
+		log == nil || store == nil || pool == nil || beginShutdown == nil || shutdownRPC == nil {
 		return errors.New("incomplete panel transport dependencies")
 	}
 	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
@@ -244,7 +243,7 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 	}
 	// Losing a listener is not an operator request to stop running worlds.
 	if orderly {
-		stopManagedContainers(shutdownCtx, log, store, dockerClient)
+		stopManagedContainers(shutdownCtx, log, store, pool)
 	}
 	// Shutdown does not wait for hijacked WebSocket connections.
 	shutdownRPC()
@@ -259,21 +258,76 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 	return err
 }
 
-func stopManagedContainers(ctx context.Context, log *logger.Logger, store *storage.Store, dockerClient containerStopper) {
+func stopManagedContainers(ctx context.Context, log *logger.Logger, store *storage.Store, pool *docker.ClientPool) {
 	log.Info("Checking for managed containers...")
-	managedServers, lsErr := store.ListServers(ctx)
-	if lsErr != nil {
-		log.Error("Unable to list managed containers prior to shutdown: %v", lsErr)
+	servers, err := store.ListServers(ctx)
+	if err != nil {
+		log.Error("Unable to list managed containers prior to shutdown: %v", err)
+		return
 	}
-
-	for _, server := range managedServers {
-		if server.Detached {
-			log.Info("Skipping shutdown of detached server: %s", server.Name)
-		} else if server.Status == storage.StatusRunning {
-			log.Info("Stopping managed container for server: %s", server.Name)
-			if _, err := dockerClient.StopContainer(ctx, server.ContainerID); err != nil {
-				log.Error("Failed to stop container %s: %v", server.ContainerID, err)
-			}
+	for _, server := range servers {
+		if !shutdownCandidate(server) {
+			continue
+		}
+		if err := stopManagedContainer(ctx, log, store, pool, server); err != nil {
+			log.Error("Failed to stop server %s on node %s: %v", server.ID, server.NodeID, err)
 		}
 	}
+}
+
+// Boot can settle an accepted start after cancellation, too late for the
+// reconciler to promote it. Neither status alone proves Docker is still up.
+func shutdownCandidate(server *storage.Server) bool {
+	return !server.Detached && (server.Status == storage.StatusRunning || server.Status == storage.StatusStarting)
+}
+
+func stopManagedContainer(ctx context.Context, log *logger.Logger, store *storage.Store, pool *docker.ClientPool, server *storage.Server) error {
+	// Admission is sealed, but a previously admitted detach or recreation can
+	// still be finishing. Recheck the snapshot under the lifecycle claim.
+	transition, err := docker.TryBeginServerTransition(server.ID)
+	if err != nil {
+		return err
+	}
+	defer transition.Release()
+	current, err := store.GetServer(ctx, server.ID)
+	if err != nil {
+		return err
+	}
+	if !shutdownCandidate(current) {
+		return errors.New("server no longer eligible for shutdown")
+	}
+	if current.NodeID != server.NodeID || current.ContainerID != server.ContainerID || server.ContainerID == "" {
+		return errors.New("container identity missing or changed")
+	}
+	cli, err := pool.GetClientForShutdown(ctx, server.NodeID)
+	if err != nil {
+		return err
+	}
+	// Inspect the recorded ID, never a name or the first label search result.
+	result, err := cli.GetDockerClient().ContainerInspect(ctx, server.ContainerID, client.ContainerInspectOptions{})
+	if err != nil {
+		return err
+	}
+	actual := result.Container
+	if actual.ID != server.ContainerID || actual.Config == nil {
+		return errors.New("container identity not confirmed")
+	}
+	labels := actual.Config.Labels
+	if labels["carbon-panel.managed"] != "true" || labels["carbon-panel.server.id"] != server.ID {
+		return errors.New("managed server labels do not match")
+	}
+	// Legacy managed containers predate the installation label.
+	if owner, present := labels[docker.LabelInstallation]; present && (owner == "" || owner != cli.GetConfig().InstallationID) {
+		return errors.New("container installation does not match")
+	}
+	state := actual.State
+	if state == nil || !state.Running || state.Paused || state.Dead || (state.Status != container.StateRunning && state.Status != container.StateRestarting) {
+		return errors.New("container is not confirmed active")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	log.Info("Stopping managed container for server: %s", current.Name)
+	_, err = cli.StopContainer(ctx, actual.ID)
+	return err
 }

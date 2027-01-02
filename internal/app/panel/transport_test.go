@@ -8,6 +8,7 @@ package panel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -15,13 +16,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
+	"gorm.io/gorm"
 )
 
 func TestBindTransportUnwindsPanelOnNodeControlConflict(t *testing.T) {
@@ -89,11 +95,213 @@ func (l nodeFailureLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-type transportShutdownTrace struct{ order string }
+func shutdownDockerHost(t *testing.T, handler http.HandlerFunc) string {
+	t.Helper()
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/_ping" {
+			w.Header().Set("Api-Version", "1.45")
+			w.Header().Set("Ostype", "linux")
+			return
+		}
+		handler(w, r)
+	}))
+	t.Cleanup(daemon.Close)
+	return "tcp://" + strings.TrimPrefix(daemon.URL, "http://")
+}
 
-func (s *transportShutdownTrace) StopContainer(_ context.Context, id string) (bool, error) {
-	s.order += "stop:" + id + " "
-	return true, nil
+func shutdownDocker(t *testing.T, handler http.HandlerFunc) *docker.Client {
+	t.Helper()
+	cli, err := docker.NewClient(shutdownDockerHost(t, handler), logger.New(), docker.ClientConfig{InstallationID: "ours"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cli // ownership transfers to the runtime pool
+}
+
+func TestTransportStopsAcceptedBootAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	boot, life := runtimeFixture(t, nil)
+	boot.cfg.Server.Host, boot.cfg.Server.Port = "127.0.0.1", "0"
+	listeners, err := bindTransport(ctx, life, boot.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listeners.panel.server.Handler = http.NotFoundHandler()
+	rt, err := buildRuntime(ctx, life, boot, serverruntime.NewAdmissionCoordinator())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var running, joined, stopped atomic.Bool
+	remote := shutdownDocker(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/info"):
+			_, _ = io.WriteString(w, `{"MemTotal":4294967296}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/accepted/json"):
+			if !running.Load() {
+				_, _ = io.WriteString(w, `{"Id":"accepted","State":{"Status":"exited"}}`)
+				return
+			}
+			if !joined.Load() {
+				t.Error("shutdown inspected the container before joining boot")
+			}
+			_, _ = io.WriteString(w, `{"Id":"accepted","Config":{"Labels":{"carbon-panel.managed":"true","carbon-panel.server.id":"boot","carbon-panel.installation":"ours"}},"State":{"Running":true,"Status":"running","Health":{"Status":"starting"}}}`)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/accepted/start") && running.CompareAndSwap(false, true):
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/accepted/exec") && running.Load():
+			http.Error(w, "RCON not ready", http.StatusConflict)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/accepted/stop") && running.CompareAndSwap(true, false):
+			stopped.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected remote request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	})
+	rt.clientPool.RegisterClient("remote", remote)
+	if err := boot.store.CreateNode(ctx, &storage.Node{ID: "remote", Name: "Remote", Host: remote.GetDockerClient().DaemonHost(), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	server := &storage.Server{ID: "boot", Name: "Boot", NodeID: "remote", ContainerID: "accepted", Status: storage.StatusStopped, AutoStart: true, Memory: 1024}
+	if err := boot.store.CreateServer(ctx, server); err != nil {
+		t.Fatal(err)
+	}
+
+	var producers lifecycle
+	producerCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	// Interrupt after Docker accepts the start, before the status transaction.
+	// Only the producer is canceled: the bounded settlement must still commit.
+	if err := boot.store.DB().Callback().Update().Before("gorm:begin_transaction").Register("test:interrupt_boot", func(tx *gorm.DB) {
+		fields, ok := tx.Statement.Dest.(map[string]any)
+		if ok && fields["status"] == storage.StatusStarting {
+			listeners.quit <- os.Interrupt
+			<-producerCtx.Done()
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	startBootServers(producerCtx, &producers, boot, rt, nil)
+	err = listeners.serve(ctx, boot.log, boot.store, rt.clientPool, func(orderly bool) {
+		rt.taskScheduler.BeginShutdown()
+		stop()
+		producers.close()
+		joined.Store(orderly)
+	}, func() {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := boot.store.GetServer(ctx, server.ID)
+	if err != nil || saved.Status != storage.StatusStarting || saved.LastStarted == nil {
+		t.Fatalf("boot settlement = %+v, %v", saved, err)
+	}
+	if !joined.Load() || !stopped.Load() || running.Load() {
+		t.Fatalf("accepted boot after interrupt: joined=%t stopped=%t running=%t", joined.Load(), stopped.Load(), running.Load())
+	}
+}
+
+func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	// A missing endpoint must not even negotiate with the SDK's default host.
+	unexpected := func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected Docker request: %s %s", r.Method, r.URL.Path)
+		http.NotFound(w, r)
+	}
+	fallback := httptest.NewServer(http.HandlerFunc(unexpected))
+	defer fallback.Close()
+	t.Setenv("DOCKER_HOST", "tcp://"+strings.TrimPrefix(fallback.URL, "http://"))
+	boot, _ := runtimeFixture(t, nil)
+	pool := docker.NewClientPool(boot.store, shutdownDocker(t, unexpected), boot.log)
+	defer func() { _ = pool.Close() }()
+
+	var inspected sync.Map
+	var stopped atomic.Bool
+	host := shutdownDockerHost(t, func(w http.ResponseWriter, r *http.Request) {
+		// A cold shutdown lookup verifies the daemon, but must not set up networks.
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/info"):
+			_, _ = io.WriteString(w, `{"ID":"remote-daemon"}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/json"):
+			_, path, ok := strings.Cut(r.URL.Path, "/containers/")
+			id := strings.TrimSuffix(path, "/json")
+			if !ok || !docker.ServerTransitionInFlight(id) {
+				t.Errorf("inspection without server transition: %s", r.URL.Path)
+			}
+			inspected.Store(id, true)
+			serverID, owner, managed, status, running := id, "ours", "true", "running", true
+			switch id {
+			case "running":
+			case "foreign":
+				owner = "theirs"
+			case "unmanaged":
+				managed = "false"
+			case "wrong-server":
+				serverID = "different"
+			case "short-id":
+				id += "-full"
+			case "failed-start":
+				status, running = "exited", false
+			case "inconsistent":
+				running = false
+			case "paused":
+				status = "paused"
+			case "unavailable":
+				http.Error(w, "inspection failed", http.StatusServiceUnavailable)
+				return
+			default:
+				unexpected(w, r)
+				return
+			}
+			_, _ = fmt.Fprintf(w, `{"Id":%q,"Config":{"Labels":{"carbon-panel.managed":%q,"carbon-panel.server.id":%q,"carbon-panel.installation":%q}},"State":{"Running":%t,"Status":%q}}`, id, managed, serverID, owner, running, status)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/running/exec"):
+			http.Error(w, "RCON disabled", http.StatusConflict)
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/running/stop") && stopped.CompareAndSwap(false, true):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			unexpected(w, r)
+		}
+	})
+	for _, node := range []storage.Node{
+		{ID: "remote", Name: "Remote", Host: host, DaemonID: "remote-daemon"},
+		{ID: "blank", Name: "Blank", Host: "  "},
+		{ID: "empty", Name: "Empty"},
+	} {
+		if err := boot.store.CreateNode(ctx, &node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	servers := []storage.Server{
+		{ID: "blank", NodeID: "blank", ContainerID: "blank", Status: storage.StatusStarting},
+		{ID: "empty", NodeID: "empty", ContainerID: "empty", Status: storage.StatusRunning},
+		{ID: "unknown", NodeID: "missing", ContainerID: "unknown", Status: storage.StatusStarting},
+		{ID: "detached", NodeID: "remote", ContainerID: "detached", Status: storage.StatusStarting, Detached: true},
+		{ID: "error", NodeID: "remote", ContainerID: "error", Status: storage.StatusError},
+		{ID: "missing-id", NodeID: "remote", Status: storage.StatusStarting},
+		{ID: "running", NodeID: "remote", ContainerID: "running", Status: storage.StatusRunning},
+	}
+	invalid := []string{"foreign", "unmanaged", "wrong-server", "short-id", "failed-start", "inconsistent", "paused", "unavailable"}
+	for _, id := range invalid {
+		servers = append(servers, storage.Server{ID: id, NodeID: "remote", ContainerID: id, Status: storage.StatusStarting})
+	}
+	if err := boot.store.DB().Create(&servers).Error; err != nil {
+		t.Fatal(err)
+	}
+	// A detach completed after ListServers but before the transition claim.
+	stale := &storage.Server{ID: "detached", NodeID: "remote", ContainerID: "detached", Status: storage.StatusStarting}
+	if err := stopManagedContainer(ctx, boot.log, boot.store, pool, stale); err == nil {
+		t.Error("stale snapshot authorized shutdown after detach")
+	}
+	stopManagedContainers(ctx, boot.log, boot.store, pool)
+	if !stopped.Load() {
+		t.Error("running remote server not stopped")
+	}
+	for _, id := range append(invalid, "running") {
+		if _, ok := inspected.Load(id); !ok || docker.ServerTransitionInFlight(id) {
+			t.Errorf("%s: missing inspection or leaked transition", id)
+		}
+	}
 }
 
 func TestTransportServeShutdown(t *testing.T) {
@@ -117,6 +325,9 @@ func TestTransportServeShutdown(t *testing.T) {
 				{ID: "running", ContainerID: "managed", Status: storage.StatusRunning},
 				{ID: "detached", ContainerID: "detached", Detached: true, Status: storage.StatusRunning},
 				{ID: "stopped", ContainerID: "stopped", Status: storage.StatusStopped},
+			}
+			if tc == "cancel" || tc == "panel failure" {
+				servers = append(servers, storage.Server{ID: "starting", ContainerID: "starting", Status: storage.StatusStarting})
 			}
 			if err := store.DB().Create(&servers).Error; err != nil {
 				t.Fatal(err)
@@ -150,10 +361,33 @@ func TestTransportServeShutdown(t *testing.T) {
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			var trace transportShutdownTrace
+			var mu sync.Mutex
+			var order []string
+			trace := func(step string) {
+				mu.Lock()
+				defer mu.Unlock()
+				order = append(order, step)
+			}
+			local := shutdownDocker(t, func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/containers/managed/json"):
+					trace("inspect:managed")
+					_, _ = io.WriteString(w, `{"Id":"managed","Config":{"Labels":{"carbon-panel.managed":"true","carbon-panel.server.id":"running"}},"State":{"Running":true,"Status":"running"}}`)
+				case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/managed/exec"):
+					http.Error(w, "RCON disabled", http.StatusConflict)
+				case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/managed/stop"):
+					trace("stop:managed")
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					t.Errorf("unexpected shutdown request: %s %s", r.Method, r.URL.Path)
+					http.NotFound(w, r)
+				}
+			})
+			pool := docker.NewClientPool(store, local, log)
+			defer func() { _ = pool.Close() }()
 			done := make(chan error, 1)
 			go func() {
-				done <- listeners.serve(ctx, log, store, &trace, func(orderly bool) {
+				done <- listeners.serve(ctx, log, store, pool, func(orderly bool) {
 					for _, b := range []*boundServer{listeners.panel, listeners.node} {
 						if b == nil {
 							continue
@@ -165,11 +399,11 @@ func TestTransportServeShutdown(t *testing.T) {
 						}
 					}
 					if orderly {
-						trace.order += "orderly "
+						trace("orderly")
 					} else {
-						trace.order += "failure "
+						trace("failure")
 					}
-				}, func() { trace.order += "rpc" })
+				}, func() { trace("rpc") })
 			}()
 			if node != nil {
 				// A successful request before the failed Serve result is processed
@@ -204,10 +438,13 @@ func TestTransportServeShutdown(t *testing.T) {
 			}
 			wantOrder := "failure rpc"
 			if tc == "interrupt" || tc == "node failure" {
-				wantOrder = "orderly stop:managed rpc"
+				wantOrder = "orderly inspect:managed stop:managed rpc"
 			}
-			if trace.order != wantOrder {
-				t.Errorf("shutdown order: %q, want %q", trace.order, wantOrder)
+			mu.Lock()
+			gotOrder := strings.Join(order, " ")
+			mu.Unlock()
+			if gotOrder != wantOrder {
+				t.Errorf("shutdown order: %q, want %q", gotOrder, wantOrder)
 			}
 			if panel.closes != 1 {
 				t.Errorf("panel listener closed %d times", panel.closes)

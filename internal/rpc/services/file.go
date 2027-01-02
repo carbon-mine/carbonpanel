@@ -149,8 +149,8 @@ type FileService struct {
 	streamMu sync.Mutex
 	streams  *controllerStreamState
 
-	// reaperDone is closed when the OSS-387 stream reaper goroutine exits.
-	// It lets shutdown tests observe clean termination rather than infer it.
+	// reaperDone lets Stop join cleanup of expired sessions that the
+	// reaper has already removed from the registry.
 	reaperDone chan struct{}
 
 	// cleanupStop terminates the background cleanupExtractions ticker. It was
@@ -220,16 +220,16 @@ func (s *FileService) beginDetached() (context.Context, func()) {
 	return s.jobCtx, s.jobWait.Done
 }
 
-// Stop terminates the cleanup goroutine and cancels all detached operations
-// owned by this service, then waits for their accessor cleanup. Safe to call
-// more than once.
+// Stop signals the cleanup goroutines and cancels service-owned work.
+// It waits for the stream reaper and detached operations to finish cleanup.
+// Safe to call more than once.
 func (s *FileService) Stop() {
 	s.stopOnce.Do(func() {
 		close(s.cleanupStop)
 		s.jobCancel()
-		// OSS-387: release every controller-owned stream session's bounded
-		// context and storage handle. Idempotent under the stopOnce guard.
+
 		s.StopStreams()
+		<-s.reaperDone
 	})
 	s.jobWaitDone.Do(func() { s.jobWait.Wait() })
 }

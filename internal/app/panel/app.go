@@ -126,7 +126,7 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	startReconciliation(producerCtx, &producers, boot, rt, engine)
 	startSessionCleanup(producerCtx, &producers, boot)
 	startBootServers(producerCtx, &producers, boot, rt, rpcServer)
-	return listeners.serve(ctx, log, boot.store, boot.dockerClient, func(requested bool) {
+	return listeners.serve(ctx, log, boot.store, rt.clientPool, func(requested bool) {
 		orderly = requested
 		beginShutdown()
 	}, shutdownRPC)

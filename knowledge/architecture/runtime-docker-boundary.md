@@ -16,6 +16,12 @@ Never assume it is local. Node-to-daemon resolution, lifecycle claims,
 idle-power sweeps, proxy `PlanFor` and worldstore are the five seams in
 [runtime seams](runtime-seams.md). See [node resolution](node-resolution.md).
 
+A closed pool cannot fall back to a local client or executor. A missing
+remote Docker endpoint is not permission to use the controller socket.
+Orderly shutdown checks a managed running or starting server on its own
+node by recorded container ID and ownership labels. It skips detached
+servers and does not provision a network to stop a container.
+
 Label keys starting with `carbon-panel.` belong to the panel. Server create
 refuses them in Docker overrides, as does an update that changes the overrides,
 and configuration loading refuses them in `docker.labels`. Container creation
