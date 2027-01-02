@@ -74,14 +74,14 @@ DEFAULT_REPOSITORY = "athNdev/carbonpanel"
 ARTIFACT_KINDS = ("qcow2", "lxc-rootfs", "installer")
 BUILD_SCRIPTS = {
     "qcow2": "scripts/build-runtime-qcow2.sh",
-    "lxc-rootfs": "scripts/build-runtime-lxc.sh",
+    "lxc-rootfs": "deploy/node/lxc/build-runtime-lxc.sh",
     "installer": "deploy/node/installer/build-runtime-installer.sh",
 }
 # The real, checked-in entry points on main that each wrapper delegates to.
 # ADR 0035/0036 and knowledge/architecture/node-installer.md own these lanes.
 BUILD_DELEGATES = {
     "qcow2": "scripts/node_vm_build.py",
-    "lxc-rootfs": "packaging/node-lxc/build-rootfs.sh",
+    "lxc-rootfs": "deploy/node/lxc/build-rootfs.sh",
     "installer": "deploy/node/installer/qualify-node-installer-systemd.sh",
 }
 # Documented but UNSUPPORTED until real clean import/boot evidence exists.

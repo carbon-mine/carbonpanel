@@ -4,7 +4,7 @@ This directory builds and qualifies the **rootfs template artifact** for a
 Carbon Panel managed node running inside an **unprivileged LXC** container on
 Proxmox VE. It is a sibling of the host-native, dedicated-VM and portable
 installer lanes and shares the common enrollment/control contract of
-[ADR 0019](../../docs/adr/0019-node-control-contract.md). **Nothing here forks,
+[ADR 0019](../../../docs/adr/0019-node-control-contract.md). **Nothing here forks,
 redefines or re-implements that contract.**
 
 > **Qualification scope.** The upstream pins in `config/provenance.json` are
@@ -21,15 +21,16 @@ An unprivileged LXC guest shares the host kernel with every other container
 and needs nested user namespaces, cgroup-v2 delegation and `/dev` nesting for a
 rootless captive Docker daemon. That is a materially different isolation and
 host-prerequisite story from the dedicated VM lane, so the mode is documented
-separately in [docs/deployment/node-lxc-mode.md](../../docs/deployment/node-lxc-mode.md). The
+separately in [docs/deployment/node-lxc-mode.md](../../../docs/deployment/node-lxc-mode.md). The
 decision is recorded in
-[ADR 0036](../../docs/adr/0036-node-lxc-template.md).
+[ADR 0036](../../../docs/adr/0036-node-lxc-template.md).
 
 ## Contents
 
 | Path | Purpose |
 | --- | --- |
 | `node_lxc_artifact.py` | Cross-platform CLI implementing build, verify, signed-archive end-to-end verification, fail-closed boot/import qualification, capability gate, first-boot identity, volume import/backup/restore and staged upgrade/rollback |
+| `build-runtime-lxc.sh` | Offline runtime wrapper behind the stable [`scripts/build-runtime-lxc.sh`](../../../scripts/build-runtime-lxc.sh) command |
 | `build-rootfs.sh`, `verify-artifact.sh`, `validate-provenance.sh` | Reproducible build, fail-closed verification and provenance-profile validation entry points |
 | `qualification/RETRIEVAL-EVIDENCE.md` | Exact dated upstream URLs, digests, GPG signature evidence and retrieval method |
 | `qualification/SIGNED-ARCHIVE-EVIDENCE.md` | End-to-end download, byte rehash, GPG verification and canonical layout/metadata results for both architectures |
@@ -63,12 +64,12 @@ mkdir -p "$node_bin_dir"
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=true \
   -o "$node_bin_dir/" ./cmd/carbon-node ./cmd/carbon-node-installer
 
-python3 packaging/node-lxc/node_lxc_artifact.py build-proxmox-template \
+python3 deploy/node/lxc/node_lxc_artifact.py build-proxmox-template \
   --signed-archive-dir "$signed_source_dir" --node-bin-dir "$node_bin_dir" \
   --out-dir "$new_template_dir" --version "$version" \
   --sign-key "$operator_signing_key" --public-key "$trusted_public_key"
 
-python3 packaging/node-lxc/node_lxc_artifact.py verify-proxmox-template \
+python3 deploy/node/lxc/node_lxc_artifact.py verify-proxmox-template \
   --artifact-dir "$new_template_dir" --expect-version "$version" \
   --public-key "$trusted_public_key"
 ```
@@ -88,7 +89,7 @@ Operators qualify runtime prerequisites, set up the private daemon and enroll
 using the existing managed node workflow after boot. The archive adds no
 enrollment credential, enabled service or nested Docker installation.
 ARM64 native templates and publication are outside this artifact path.
-[Managed node installer](../../docs/deployment/node-installer.md)
+[Managed node installer](../../../docs/deployment/node-installer.md)
 
 ## Verification gates
 
@@ -149,8 +150,10 @@ ARM64 native templates and publication are outside this artifact path.
 
 ## Run
 
+From the repository root, with Python 3, OpenSSL and GPG on `PATH`:
+
 ```sh
-sh run-fixtures.sh
+bash deploy/node/lxc/run-fixtures.sh
 ```
 
 The suite checks signed upstream evidence and fail-closed Proxmox readiness.

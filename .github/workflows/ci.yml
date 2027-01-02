@@ -69,6 +69,8 @@ jobs:
       - run: python3 -m unittest scripts.test_node_vm_boot_qual scripts.test_node_vm_gpt
       # Offline fixtures with synthetic keys: no VM, network or downloaded image.
       - run: python3 -m unittest scripts.test_node_vm_build scripts.test_node_vm_enroll scripts.test_node_vm_integrity scripts.test_node_vm_upgrade scripts.test_node_vm_verify_image scripts.node.test_node_vm_arm64_acceptance
+      - name: Qualify LXC artifacts offline with synthetic archives and keys
+        run: bash deploy/node/lxc/run-fixtures.sh
 
   proxmox-installer:
     name: Proxmox installer fixtures

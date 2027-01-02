@@ -10,7 +10,10 @@
   disposable path, rehashed against the GPG-signed `SHA256SUMS` and the pins,
   and inspected for canonical layout/`os-release`/`metadata.yaml` version and
   architecture. See [SIGNED-ARCHIVE-EVIDENCE.md](SIGNED-ARCHIVE-EVIDENCE.md).
-  This is byte-level artifact evidence, not boot evidence.
+  This is byte-level artifact evidence, not boot evidence. Its original
+  commands and relative links describe the checkout used for verification.
+  Use `deploy/node/lxc/` and the [current mode guide](../../../../docs/deployment/node-lxc-mode.md)
+  for this checkout.
 - **Offline artifact behavior.** The disposable fixture suite covers signed
   build/verify, checksum/signature/SBOM/secret refusals, the nested-runtime
   capability gate, first-boot identity with digest-only enrollment, volume
@@ -30,7 +33,7 @@ Run the read-only readiness check from the repository root with a new,
 caller-owned work directory:
 
 ```sh
-python3 packaging/node-lxc/node_lxc_artifact.py boot-qualify \
+python3 deploy/node/lxc/node_lxc_artifact.py boot-qualify \
   --arch amd64 --work-dir "$work_dir" --fetch
 ```
 
@@ -48,4 +51,4 @@ the fixture before native unprivileged import. Record the guest configuration,
 UID/GID mapping, cgroup limits and effective confinement, then verify both
 packaged executables and persistence across two boots. Record enrollment and a
 workload on the private nested daemon as separate observations after checking
-the runtime prerequisites. [Mode documentation](../../../docs/deployment/node-lxc-mode.md#disposable-proxmox-qualification)
+the runtime prerequisites. [Mode documentation](../../../../docs/deployment/node-lxc-mode.md#disposable-proxmox-qualification)

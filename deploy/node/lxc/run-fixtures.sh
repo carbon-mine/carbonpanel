@@ -3,4 +3,5 @@
 set -eu
 DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PYTHON=$(command -v python3 || command -v python)
-exec "$PYTHON" -m unittest discover -s "$DIR/tests" -p 'test_*.py' -v
+cd "$DIR/../../.."
+exec "$PYTHON" -m unittest -v deploy.node.lxc.tests.test_node_lxc

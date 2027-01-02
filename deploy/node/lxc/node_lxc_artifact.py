@@ -892,8 +892,17 @@ def managed_binary_revision(path: Path, tool: str) -> str:
     return revision
 
 
+def _proxmox_template():
+    # Keep the file-loaded v1 runtime inspector independent of the v2 builder.
+    if __package__:
+        from . import proxmox_template
+    else:  # Direct file CLI used by the shell entry points.
+        import proxmox_template
+    return proxmox_template
+
+
 def verify_proxmox_template(root: Path, key: Path, source: dict[str, str], version: str) -> dict[str, Any]:
-    import proxmox_template as pve
+    pve = _proxmox_template()
 
     manifest_path = root / "manifest.json"
     if not openssl_verify(key, manifest_path, root / "manifest.sig"):
@@ -918,9 +927,7 @@ def verify_proxmox_template(root: Path, key: Path, source: dict[str, str], versi
 
 
 def cmd_build_proxmox_template(args: argparse.Namespace) -> int:
-    # The runtime artifact gate loads the v1 inspector by file path, without
-    # loading sibling modules. Native archive assembly is a separate command.
-    import proxmox_template as pve
+    pve = _proxmox_template()
 
     if not VERSION_RE.fullmatch(args.version):
         return refuse("INVALID_VERSION", "version must be runtime-vMAJOR.MINOR.PATCH")
@@ -1011,7 +1018,7 @@ def cmd_build_proxmox_template(args: argparse.Namespace) -> int:
 
 
 def cmd_verify_proxmox_template(args: argparse.Namespace) -> int:
-    import proxmox_template as pve
+    pve = _proxmox_template()
 
     try:
         pin = proxmox_source(read_json(Path(args.provenance)))

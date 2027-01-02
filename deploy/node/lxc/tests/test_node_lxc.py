@@ -20,9 +20,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from deploy.node.lxc import node_lxc_artifact as tool
+from deploy.node.lxc import proxmox_template as pve
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT))
 TOOL = ROOT / "node_lxc_artifact.py"
 FIXTURES = ROOT / "fixtures"
 ARTIFACT_PROVENANCE = ROOT / "config" / "provenance.json"
@@ -130,12 +132,11 @@ class NodeLxCFixtureTests(unittest.TestCase):
                 "--public-key", str(self.other_pub))
 
     def test_05_secret_material_refused(self) -> None:
-        from node_lxc_artifact import scan_secrets
         secrets_dir = self.work / "scan-secrets"
         secrets_dir.mkdir(exist_ok=True)
         (secrets_dir / "key.pem").write_text("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----\n")
         (secrets_dir / "meta.json").write_text('{"token": "abc"}')
-        findings = scan_secrets(secrets_dir)
+        findings = tool.scan_secrets(secrets_dir)
         self.assertTrue(any("key.pem" in f for f in findings))
         self.assertTrue(any("meta.json" in f for f in findings))
 
@@ -144,7 +145,6 @@ class NodeLxCFixtureTests(unittest.TestCase):
             shutil.rmtree(seeded)
         shutil.copytree(FIXTURES / "rootfs-minimal", seeded)
         (seeded / "leak.json").write_text('{"password": "hunter2"}\n')
-        import node_lxc_artifact as tool
         digest = tool.fixture_source_digest(tool.canonical_files(seeded))
         prov = json.loads(PROVENANCE.read_text())
         prov["fixture"]["manifest_sha256"] = digest
@@ -172,7 +172,6 @@ class NodeLxCFixtureTests(unittest.TestCase):
 
     def test_06b_line_ending_independent_digest(self) -> None:
         """A CRLF checkout must produce the same pinned digest as an LF source."""
-        from node_lxc_artifact import canonical_file_digest, canonical_files, fixture_source_digest
         lf = self.work / "digest-lf"
         crlf = self.work / "digest-crlf"
         for root in (lf, crlf):
@@ -188,8 +187,9 @@ class NodeLxCFixtureTests(unittest.TestCase):
                     p.write_bytes(data)
         sample = crlf / "etc" / "os-release"
         sample.write_bytes(sample.read_bytes().replace(b"\n", b"\r\n"))
-        self.assertEqual(canonical_file_digest(sample), canonical_file_digest(lf / "etc" / "os-release"))
-        self.assertEqual(fixture_source_digest(canonical_files(crlf)), fixture_source_digest(canonical_files(lf)))
+        self.assertEqual(tool.canonical_file_digest(sample), tool.canonical_file_digest(lf / "etc" / "os-release"))
+        self.assertEqual(tool.fixture_source_digest(tool.canonical_files(crlf)),
+                         tool.fixture_source_digest(tool.canonical_files(lf)))
         # The CRLF tree still builds against the same pin.
         ok("build", "--source-dir", str(crlf),
            "--out-dir", str(self.work / "artifact-crlf"), "--provenance", str(PROVENANCE),
@@ -197,8 +197,6 @@ class NodeLxCFixtureTests(unittest.TestCase):
         ok("verify", "--artifact-dir", str(self.work / "artifact-crlf"), "--public-key", str(self.pub))
 
     def test_06h_fixture_source_pin_ignores_checkout_mode_only(self) -> None:
-        import node_lxc_artifact as tool
-
         files = tool.canonical_files(FIXTURES / "rootfs-minimal")
         checkout_modes = {
             path: dict(info, mode="0666" if info["mode"] == "0644" else "0644")
@@ -425,7 +423,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
         import hashlib as _hashlib
         import io
         import tarfile
-        import node_lxc_artifact as tool
 
         base = self.work / tag
         base.mkdir()
@@ -441,8 +438,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
         lxd_name = f"ubuntu-24.04-server-cloudimg-{arch}-lxd.tar.xz"
         root_tar = base / root_name
         if proxmox:
-            from proxmox_template import DEVICES
-
             (src / "usr/bin").mkdir()
             (src / "usr/local/bin").mkdir(parents=True)
             with tarfile.open(root_tar, "w:xz") as tf:
@@ -466,7 +461,7 @@ class SignedArchiveFixtureTests(unittest.TestCase):
                 hardlink.linkname = "usr/bin/bash"
                 tf.addfile(hardlink)
                 tf.addfile(tarfile.TarInfo(r"usr/lib/system-systemd\x2dcryptsetup.slice"))
-                for name, (major, minor) in DEVICES.items():
+                for name, (major, minor) in pve.DEVICES.items():
                     device = tarfile.TarInfo(name)
                     device.type = tarfile.CHRTYPE
                     device.devmajor, device.devminor = major, minor
@@ -563,8 +558,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
         import gzip
         import lzma
         import tarfile
-        import node_lxc_artifact as tool
-        import proxmox_template as pve
 
         work, prov = self._make_archive("proxmox-template", proxmox=True)
         binary_dir = work / "node-binaries"
@@ -625,7 +618,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
 
     def test_proxmox_archive_refuses_links_that_redirect_member_writes(self) -> None:
         import tarfile
-        import proxmox_template as pve
 
         for target, expected in (("../../outside", "leaves the guest root"),
                                  ("/usr/bin", "beneath a non-directory")):
@@ -667,7 +659,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
                 "--provenance", str(prov), "--arch", "amd64", "--work-dir", str(work))
 
     def test_13_signed_archive_tampered_checksums_refused(self) -> None:
-        import node_lxc_artifact as tool
         work, prov = self._make_archive("signed-sums")
         sums = work / "SHA256SUMS"
         sums.write_text(sums.read_text() + "deadbeef  extra\n")
@@ -679,7 +670,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
                 "--arch", "amd64", "--work-dir", str(work))
 
     def test_14_signed_archive_wrong_key_refused(self) -> None:
-        import node_lxc_artifact as tool
         work, prov = self._make_archive("signed-key")
         shutil.copyfile(self.other_key, work / "signing-key.asc")
         # Keep the control-file digest consistent so verification reaches the
@@ -732,7 +722,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
         sequence has a raw SHA-256 different from its CRLF-normalized digest.
         Both commands must accept the raw-pinned bytes and reject a byte flip.
         """
-        import node_lxc_artifact as tool
         work, prov = self._make_archive("signed-crlf", crlf=True)
         root = next(work.glob("*-root.tar.xz"))
         raw = root.read_bytes()
@@ -821,8 +810,6 @@ class SignedArchiveFixtureTests(unittest.TestCase):
 
 
     def test_22_boot_readiness_does_not_treat_tools_as_authorization(self) -> None:
-        import node_lxc_artifact as tool
-
         work = self.work / "proxmox-readiness"
         args = argparse.Namespace(
             provenance=ARTIFACT_PROVENANCE,

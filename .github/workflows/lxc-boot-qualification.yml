@@ -52,9 +52,23 @@ jobs:
           set -euo pipefail
           WORK="$RUNNER_TEMP/lxc-boot-qualification"
           mkdir -p "$WORK"
+          # A manually selected historical ref must supply its own tool and pins.
+          lane=deploy/node/lxc
+          legacy=packaging/node-lxc
+          if [[ -e "$legacy" ]]; then
+            if [[ -e "$lane" ]]; then
+              echo "Ambiguous LXC checkout: both layouts present" >&2
+              exit 1
+            fi
+            lane=$legacy
+          fi
+          if [[ ! -f "$lane/node_lxc_artifact.py" || ! -f "$lane/config/provenance.json" ]]; then
+            echo "Incomplete LXC checkout: $lane" >&2
+            exit 1
+          fi
           set +e
-          python3 packaging/node-lxc/node_lxc_artifact.py boot-qualify \
-            --provenance packaging/node-lxc/config/provenance.json \
+          python3 "$lane/node_lxc_artifact.py" boot-qualify \
+            --provenance "$lane/config/provenance.json" \
             --arch "$ARCH" \
             --work-dir "$WORK" \
             --fetch \

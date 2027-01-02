@@ -11,7 +11,7 @@ Reused verifiers (no new format parser is invented here):
 * **qcow2** — the real QCOW2 header magic/version plus ``qemu-img info
   --output=json`` format/tool inspection. Digest and content length are bound
   by calling ``scripts.node_vm_verify_image.verify_image_bytes``.
-* **lxc-rootfs** — ``packaging/node-lxc/node_lxc_artifact.py``'s
+* **lxc-rootfs** — ``deploy/node/lxc/node_lxc_artifact.py``'s
   ``_inspect_root_tarball`` / ``_inspect_lxd_metadata`` and
   ``ARCHIVE_ROOT_REQUIRED_DIRS`` perform the real xz tar / Ubuntu 24.04 layout /
   LXD metadata validation.
@@ -69,7 +69,7 @@ def _which(runner, name):
 
 def _load_lxc_tool(root=None):
     base = Path(root) if root else ROOT
-    tool = base / "packaging" / "node-lxc" / "node_lxc_artifact.py"
+    tool = base / "deploy" / "node" / "lxc" / "node_lxc_artifact.py"
     if not tool.is_file():
         return None, "node-lxc inspector is unavailable: %s" % tool
     try:
