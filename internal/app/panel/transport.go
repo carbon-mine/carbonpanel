@@ -187,9 +187,9 @@ func (b *boundServer) drain(ctx context.Context) error {
 	return nil
 }
 
-func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storage.Store, pool *docker.ClientPool, beginShutdown func(orderly bool), shutdownRPC func()) error {
+func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storage.Store, pool *docker.ClientPool, beginShutdown func(orderly bool), shutdownRPC, joinWorkers func()) error {
 	if t.panel.server.Handler == nil || (t.node != nil && t.node.server.Handler == nil) ||
-		log == nil || store == nil || pool == nil || beginShutdown == nil || shutdownRPC == nil {
+		log == nil || store == nil || pool == nil || beginShutdown == nil || shutdownRPC == nil || joinWorkers == nil {
 		return errors.New("incomplete panel transport dependencies")
 	}
 	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
@@ -241,10 +241,6 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		err = errors.Join(err, t.node.drain(ncCtx))
 		ncCancel()
 	}
-	// Losing a listener is not an operator request to stop running worlds.
-	if orderly {
-		stopManagedContainers(shutdownCtx, log, store, pool)
-	}
 	// Shutdown does not wait for hijacked WebSocket connections.
 	shutdownRPC()
 	err = errors.Join(err, t.panel.drain(shutdownCtx))
@@ -255,6 +251,14 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		logNodeExit(<-nodeDone)
 	}
 	log.Info("Server stopped")
+	joinWorkers()
+	// A listener failure is not an operator request to stop running worlds.
+	// Give the final scan its own budget, independent of handler drainage.
+	if orderly {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		stopManagedContainers(stopCtx, log, store, pool)
+	}
 	return err
 }
 

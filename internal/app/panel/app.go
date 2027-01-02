@@ -82,7 +82,6 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		return err
 	}
 
-	startRuntime(ctx, life, boot, rt)
 	// Module.Stop stops actual workloads, not just process-owned workers.
 	// A bind/start/serve failure must never trigger that policy.
 	var orderly bool
@@ -93,10 +92,15 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 			}
 		}
 	})
+	// Keep runtime producers separate from the pool and store: on a signal
+	// drain admitted handlers and join producers before the last server scan.
+	var workers lifecycle
+	life.deferClose(workers.close)
+	startRuntime(ctx, &workers, boot, rt)
 	if err := taskScheduler.Start(); err != nil {
 		return fmt.Errorf("start task scheduler: %w", err)
 	}
-	life.deferClose(func() {
+	workers.deferClose(func() {
 		if err := taskScheduler.Stop(); err != nil {
 			log.Error("Failed to stop task scheduler: %v", err)
 		}
@@ -105,7 +109,7 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	if err := metricsCollector.Start(); err != nil {
 		return fmt.Errorf("start metrics collector: %w", err)
 	}
-	life.deferClose(func() { metricsCollector.Stop() })
+	workers.deferClose(func() { metricsCollector.Stop() })
 
 	// Stop producers and join reconciliation before deliberate container
 	// stops. An early return uses the same teardown without stopping worlds.
@@ -129,5 +133,5 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	return listeners.serve(ctx, log, boot.store, rt.clientPool, func(requested bool) {
 		orderly = requested
 		beginShutdown()
-	}, shutdownRPC)
+	}, shutdownRPC, workers.close)
 }

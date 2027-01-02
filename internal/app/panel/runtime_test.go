@@ -63,10 +63,15 @@ func runtimeFixture(t *testing.T, onStart http.HandlerFunc) (*bootstrap, *lifecy
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
+	boot := &bootstrap{cfg: cfg, store: store, dockerClient: client, log: log}
 	life := &lifecycle{}
+	life.deferClose(func() {
+		if !boot.poolOwnsClient {
+			_ = client.Close()
+		}
+	})
 	t.Cleanup(life.close)
-	return &bootstrap{cfg: cfg, store: store, dockerClient: client, log: log}, life
+	return boot, life
 }
 
 func TestBuildRuntimeRequiresAdmissionBeforeRecovery(t *testing.T) {

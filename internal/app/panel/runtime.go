@@ -88,9 +88,9 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 	rt.taskScheduler = scheduler.NewScheduler(store, dockerClient, rt.sender, cfg, rt.metricsCollector, log, scheduler.Config{
 		CheckInterval:   time.Duration(cfg.Docker.SyncInterval) * time.Second,
 		Admission:       admission,
+		ClientPool:      rt.clientPool,
 		StorageResolver: rt.storageResolver,
 	})
-	rt.taskScheduler.SetClientPool(rt.clientPool)
 	rt.wireIdleManagers(ctx, boot, locator, admission)
 
 	// Subscribe the module consumer before RPC construction. The scheduler

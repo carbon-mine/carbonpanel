@@ -198,6 +198,9 @@ type Scheduler struct {
 type Config struct {
 	CheckInterval time.Duration // How often to check for due tasks
 
+	// ClientPool is shared with snapshot rollback. The caller owns its lifetime.
+	ClientPool *docker.ClientPool
+
 	// Admission is shared with snapshot rollback. Omit only for standalone use.
 	Admission *serverruntime.AdmissionCoordinator
 	// StorageResolver is the instance-owned node storage resolver shared with
@@ -228,7 +231,7 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 
 	var snapEngine *snapshot.Engine
 	if appCfg != nil {
-		snapEngine = snapshot.NewEngine(store, docker, sender, log, snapshot.Config{
+		snapEngine = snapshot.NewEngineWithPool(store, docker, cfg.ClientPool, sender, log, snapshot.Config{
 			BackupDir:       appCfg.Storage.BackupDir,
 			MaxSnapshots:    appCfg.Storage.MaxSnapshots,
 			RetentionDays:   appCfg.Storage.SnapshotRetentionDays,
@@ -254,6 +257,7 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 		cronParser:           cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow),
 		now:                  time.Now,
 		snapshotEngine:       snapEngine,
+		clientPool:           cfg.ClientPool,
 		admission:            admission,
 		storageResolver:      cfg.StorageResolver,
 		recoverPublications:  staging.RecoverInterruptedPublications,

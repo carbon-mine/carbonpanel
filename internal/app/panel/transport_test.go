@@ -188,7 +188,7 @@ func TestTransportStopsAcceptedBootAfterCancellation(t *testing.T) {
 		stop()
 		producers.close()
 		joined.Store(orderly)
-	}, func() {})
+	}, func() {}, func() {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,18 +313,19 @@ func TestTransportServeShutdown(t *testing.T) {
 				NodeControl: config.NodeControlConfig{Enabled: tc == "node failure", ListenAddr: "127.0.0.1:0"},
 			}
 			cfg.Database.Path = filepath.Join(t.TempDir(), "panel.db")
+			cfg.Database.AutoMigrate = true
 			store, err := storage.NewSQLiteStore(cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = store.Close() }()
-			if err := store.DB().AutoMigrate(&storage.Server{}); err != nil {
-				t.Fatal(err)
-			}
 			servers := []storage.Server{
 				{ID: "running", ContainerID: "managed", Status: storage.StatusRunning},
 				{ID: "detached", ContainerID: "detached", Detached: true, Status: storage.StatusRunning},
 				{ID: "stopped", ContainerID: "stopped", Status: storage.StatusStopped},
+			}
+			if tc == "interrupt" {
+				servers[0].Status = storage.StatusStopped
 			}
 			if tc == "cancel" || tc == "panel failure" {
 				servers = append(servers, storage.Server{ID: "starting", ContainerID: "starting", Status: storage.StatusStarting})
@@ -337,9 +338,23 @@ func TestTransportServeShutdown(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer life.close()
+			rpcClosing := make(chan struct{})
 			panel := &transportTestListener{Listener: listeners.panel.listener}
 			listeners.panel.listener = panel
-			listeners.panel.server.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			listeners.panel.server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc == "interrupt" {
+					// An admitted start settles after the listener fence. The final scan
+					// must observe this write, not the old stopped row.
+					listeners.quit <- os.Interrupt
+					select {
+					case <-rpcClosing:
+					case <-r.Context().Done():
+						return
+					}
+					if err := store.UpdateServerFields(r.Context(), "running", map[string]any{"status": storage.StatusStarting}); err != nil {
+						t.Error(err)
+					}
+				}
 				w.WriteHeader(http.StatusNoContent)
 			})
 			log := logger.New()
@@ -405,7 +420,7 @@ func TestTransportServeShutdown(t *testing.T) {
 					} else {
 						trace("failure")
 					}
-				}, func() { trace("rpc") })
+				}, func() { trace("rpc"); close(rpcClosing) }, func() { trace("joined") })
 			}()
 			if node != nil {
 				// A successful request before the failed Serve result is processed
@@ -429,7 +444,7 @@ func TestTransportServeShutdown(t *testing.T) {
 				}
 				if tc == "cancel" {
 					cancel()
-				} else {
+				} else if tc != "interrupt" {
 					listeners.quit <- os.Interrupt
 				}
 			}
@@ -438,9 +453,9 @@ func TestTransportServeShutdown(t *testing.T) {
 			if !errors.Is(err, wantErr) || ctx.Err() == context.DeadlineExceeded {
 				t.Fatalf("serve returned %v (context %v), want %v", err, ctx.Err(), wantErr)
 			}
-			wantOrder := "failure rpc"
+			wantOrder := "failure rpc joined"
 			if tc == "interrupt" || tc == "node failure" {
-				wantOrder = "orderly inspect:managed stop:managed rpc"
+				wantOrder = "orderly rpc joined inspect:managed stop:managed"
 			}
 			mu.Lock()
 			gotOrder := strings.Join(order, " ")
