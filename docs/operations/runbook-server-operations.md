@@ -37,6 +37,12 @@ before accepting requests. A failed database scan prevents startup. Check the
 database path, permissions and availability, then restart one panel instance.
 Do not run a second recovery process or clear the journal to bypass the check.
 
+If the panel cannot record a completed world removal, the delete lock stays
+in place for review. Verify the node and the files at the recorded path.
+Releasing a delete lock does not authorize a second removal. An unresolved
+full deletion needs a fresh, explicit choice; preserve replacement data
+rather than relying on the previous deletion request.
+
 An interrupted restore may require review even if the panel starts. Check the
 server's operation and backup history before retrying. If a world binding
 cannot be confirmed, preserve both the live and retained files and verify

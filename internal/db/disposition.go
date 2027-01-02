@@ -20,6 +20,7 @@ const (
 	DispositionDetach   = "detach"
 
 	DispositionPending     = "pending"
+	DispositionNeedsChoice = "needs_choice"
 	DispositionDataSettled = "data_settled"
 	DispositionSettled     = "settled"
 )
@@ -50,9 +51,10 @@ type ServerDisposition struct {
 
 // BeginServerDisposition inserts the disposition, or returns the unfinished
 // row for this server so a retry continues the same record. A pending row
-// takes the mode of the retry. Once the world outcome is recorded, a retry
-// can only make the row keep more: delete can become keep_data or detach, and
-// keep_data can become detach, never the other way.
+// takes the mode of the retry. After manual lock release, only an explicit
+// choice may return a fenced row to pending. Once the world outcome is
+// recorded, a retry can only make the row keep more: delete can become
+// keep_data or detach, and keep_data can become detach, never the other way.
 func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDisposition) (*ServerDisposition, error) {
 	if row == nil || row.ServerID == "" || row.Mode == "" {
 		return nil, errors.New("disposition requires a server and a mode")
@@ -68,6 +70,9 @@ func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDispositi
 		existing.ContainerID = row.ContainerID
 		existing.DataPath = row.DataPath
 		existing.Port = row.Port
+		if existing.Phase == DispositionNeedsChoice {
+			existing.Phase = DispositionPending
+		}
 		if existing.Phase != DispositionDataSettled || dispositionKeeps[row.Mode] > dispositionKeeps[existing.Mode] {
 			existing.Mode = row.Mode
 		}

@@ -21,6 +21,7 @@ import (
 	"carbonmine.dev/panel/internal/platform/logger"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func refuseDispositionOutcome(t *testing.T, svc *ServerService) {
@@ -48,6 +49,40 @@ func TestDeleteServerOutcomeWriteFailureWithoutRemovalStaysRetryable(t *testing.
 			requireDisposition(t, f.svc, f.serverID, mode, db.DispositionSettled, f.dataPath)
 		})
 	}
+}
+
+func TestResumeUnsettledDispositionsCancelsNodeLookup(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	store, err := db.NewSQLiteStore(&config.Config{Database: config.DatabaseConfig{Path: filepath.Join(t.TempDir(), "panel.db"), AutoMigrate: true}})
+	require.NoError(t, err)
+	defer func() { require.NoError(t, store.Close()) }()
+	svc := &ServerService{store: store, log: logger.New()}
+	server := &db.Server{ID: "remote-delete", Name: "Remote", NodeID: "remote", ContainerID: "managed", DataPath: t.TempDir()}
+	require.NoError(t, store.CreateNode(ctx, &db.Node{ID: "remote", Name: "Remote", Enabled: true, Host: "tcp://127.0.0.1:1"}))
+	require.NoError(t, store.CreateServer(ctx, server))
+	_, err = store.BeginServerDisposition(ctx, &db.ServerDisposition{ServerID: server.ID, NodeID: server.NodeID, ContainerID: server.ContainerID, DataPath: server.DataPath, Mode: db.DispositionKeepData})
+	require.NoError(t, err)
+	var claimed, lookup bool
+	require.NoError(t, store.DB().Callback().Update().After("gorm:update").Register("test:claimed", func(tx *gorm.DB) {
+		if tx.Statement.Table == "server_dispositions" {
+			claimed = true
+		}
+	}))
+	require.NoError(t, store.DB().Callback().Query().Before("gorm:query").Register("test:cancel-node", func(tx *gorm.DB) {
+		if claimed && tx.Statement.Table == "nodes" && !lookup {
+			lookup = true
+			cancel()
+			if tx.Statement.Context.Err() == nil {
+				t.Error("node lookup ignored interrupted recovery")
+			}
+		}
+	}))
+	finished, err := svc.ResumeUnsettledDispositions(ctx)
+	require.True(t, lookup)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Zero(t, finished)
+	requireDisposition(t, svc, server.ID, db.DispositionKeepData, db.DispositionPending, server.DataPath)
 }
 
 func TestResumeUnsettledDispositionsAfterWorldRemoval(t *testing.T) {
@@ -93,6 +128,10 @@ func TestResumeUnsettledDispositionsAfterWorldRemoval(t *testing.T) {
 		}
 		finished, err := svc.ResumeUnsettledDispositions(ctx)
 		require.ErrorIs(t, err, context.Canceled)
+		if fault != "cancel" {
+			require.ErrorContains(t, err, "outcome refused")
+			require.ErrorContains(t, err, serverID)
+		}
 		require.Zero(t, finished)
 		require.NoDirExists(t, world)
 		return
@@ -144,10 +183,169 @@ func TestResumeUnsettledDispositionsAfterWorldRemoval(t *testing.T) {
 			}
 			require.Equal(t, 1, summary.NeedsReview)
 			require.Zero(t, finished)
+			operator := NewOperationService(svc.store, svc.log)
+			t.Run("diagnostics", func(t *testing.T) {
+				held, err := svc.store.GetServerOperation(ctx, active[0].ID)
+				require.NoError(t, err)
+				require.Equal(t, db.ServerOperationExecuting, held.Phase)
+				require.NotNil(t, held.ActiveServer)
+				require.Equal(t, serverID, *held.ActiveServer)
+				if fault == "outcome" {
+					require.Equal(t, active[0].LastError, held.LastError)
+					require.Equal(t, active[0].UpdatedAt, held.UpdatedAt)
+				}
+				got, err := operator.GetOperation(ctx, connect.NewRequest(&v1.GetOperationRequest{
+					ServerId: serverID, OperationId: held.ID,
+				}))
+				require.NoError(t, err)
+				view := got.Msg.Operation
+				require.True(t, view.HoldsLock)
+				require.Equal(t, string(operation.OutcomeUnknown), view.Outcome)
+				require.Equal(t, string(operation.ActionResolve), view.NextAction)
+				require.Equal(t, string(operation.ReasonUncertainEffect), view.ReasonCode)
+				require.Contains(t, view.Reason, operation.UncertainOutcomeMarker)
+				if fault == "outcome" {
+					require.Contains(t, view.Reason, "outcome refused")
+				}
+			})
 			_, err = svc.DeleteServer(ctx, connect.NewRequest(&v1.DeleteServerRequest{Id: serverID}))
 			require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
 			requireDisposition(t, svc, serverID, db.DispositionDelete, db.DispositionPending, world)
 			require.FileExists(t, marker)
+
+			resolved, err := operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+				ServerId: serverID, OperationId: active[0].ID, Note: "checked the replacement world",
+			}))
+			require.NoError(t, err)
+			require.False(t, resolved.Msg.Operation.HoldsLock)
+			require.Equal(t, string(operation.OutcomeUnknown), resolved.Msg.Operation.Outcome)
+			finished, err = svc.ResumeUnsettledDispositions(ctx)
+			require.NoError(t, err)
+			require.FileExists(t, marker, "resolving the lock authorized another world removal")
+			requireSnapshotsKept(t, svc, serverID, archive)
+			require.Zero(t, finished)
+			requireDisposition(t, svc, serverID, db.DispositionDelete, db.DispositionNeedsChoice, world)
+
+			// Only a new, explicit choice may resume deletion.
+			keep := fault == "outcome-and-note"
+			_, err = svc.DeleteServer(ctx, connect.NewRequest(&v1.DeleteServerRequest{Id: serverID, KeepData: keep}))
+			require.NoError(t, err)
+			if keep {
+				require.FileExists(t, marker)
+				requireDisposition(t, svc, serverID, db.DispositionKeepData, db.DispositionSettled, world)
+			} else {
+				require.NoFileExists(t, marker)
+				requireDisposition(t, svc, serverID, db.DispositionDelete, db.DispositionSettled, world)
+			}
 		})
 	}
+}
+
+func TestResolveOperationFencesPendingDeleteAtomically(t *testing.T) {
+	ctx := t.Context()
+	f := newDeletionFixture(t, "resolve-failure", db.DispositionPending, true)
+	store := f.svc.store
+	op := beginInterrupted(t, store, f.serverID, "delete")
+	operator := NewOperationService(store, f.svc.log)
+	req := connect.NewRequest(&v1.ResolveOperationRequest{ServerId: f.serverID, OperationId: op.ID})
+	require.NoError(t, store.DB().Exec(`CREATE TRIGGER refuse_fence BEFORE UPDATE ON server_dispositions
+		BEGIN SELECT RAISE(ABORT, 'fence refused'); END`).Error)
+	_, err := operator.ResolveOperation(ctx, req)
+	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+	require.ErrorIs(t, store.AssertNoServerOperation(ctx, f.serverID), db.ErrServerOperationActive)
+	f.requirePhase(t, db.DispositionPending)
+	require.NoError(t, store.DB().Exec("DROP TRIGGER refuse_fence").Error)
+	_, err = operator.ResolveOperation(ctx, req)
+	require.NoError(t, err)
+	require.NoError(t, store.AssertNoServerOperation(ctx, f.serverID))
+	f.requirePhase(t, db.DispositionNeedsChoice)
+
+	// A failed, explicit keep-data attempt leaves the new choice retryable.
+	refuseDispositionOutcome(t, f.svc)
+	_, err = f.svc.DeleteServer(ctx, connect.NewRequest(&v1.DeleteServerRequest{Id: f.serverID, KeepData: true}))
+	require.ErrorContains(t, err, "outcome refused")
+	requireDisposition(t, f.svc, f.serverID, db.DispositionKeepData, db.DispositionPending, f.dataPath)
+}
+
+func TestResumeUnsettledDispositionsRejectsScanBeforeResolution(t *testing.T) {
+	ctx := t.Context()
+	f := newDeletionFixture(t, "stale", db.DispositionPending, true)
+	marker := writeServerMarker(t, f.dataPath)
+	store := f.svc.store
+	op := beginInterrupted(t, store, f.serverID, "delete")
+	operator := NewOperationService(store, f.svc.log)
+	resolved := false
+	require.NoError(t, store.DB().Callback().Query().After("gorm:query").Register("test:resolve-after-scan", func(tx *gorm.DB) {
+		if tx.Statement.Table == "server_dispositions" && !resolved {
+			resolved = true
+			_, err := operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+				ServerId: f.serverID, OperationId: op.ID,
+			}))
+			require.NoError(t, err)
+		}
+	}))
+	finished, err := f.svc.ResumeUnsettledDispositions(ctx)
+	require.NoError(t, err)
+	require.True(t, resolved)
+	require.Zero(t, finished)
+	require.FileExists(t, marker)
+	require.True(t, f.serverStored(t))
+	f.requirePhase(t, db.DispositionNeedsChoice)
+	require.NoError(t, store.AssertNoServerOperation(ctx, f.serverID))
+}
+
+func TestResolveOperationPreservesSafeDeletionRetries(t *testing.T) {
+	for _, tc := range []struct{ mode, phase string }{
+		{db.DispositionKeepData, db.DispositionPending},
+		{db.DispositionDetach, db.DispositionPending},
+		{db.DispositionDelete, db.DispositionDataSettled},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			ctx := t.Context()
+			f := newDeletionFixture(t, "safe", tc.phase, true)
+			marker := writeServerMarker(t, f.dataPath)
+			store := f.svc.store
+			require.NoError(t, store.DB().Model(&db.ServerDisposition{}).Where("server_id = ?", f.serverID).Update("mode", tc.mode).Error)
+			op := beginInterrupted(t, store, f.serverID, "delete")
+			operator := NewOperationService(store, f.svc.log)
+			_, err := operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+				ServerId: f.serverID, OperationId: op.ID,
+			}))
+			require.NoError(t, err)
+			finished, err := f.svc.ResumeUnsettledDispositions(ctx)
+			require.NoError(t, err)
+			require.Equal(t, 1, finished)
+			require.FileExists(t, marker)
+			requireDisposition(t, f.svc, f.serverID, tc.mode, db.DispositionSettled, f.dataPath)
+		})
+	}
+}
+
+func TestDeleteServerRefusesResolutionBeforeDispositionClaim(t *testing.T) {
+	ctx := t.Context()
+	f := newDeletionFixture(t, "lost-owner", db.DispositionPending, true)
+	marker := writeServerMarker(t, f.dataPath)
+	store := f.svc.store
+	operator := NewOperationService(store, f.svc.log)
+	resolved := false
+	// Resolve the new operation immediately after it enters executing, before
+	// its callback can replace the choice that Resolve just fenced.
+	require.NoError(t, store.DB().Callback().Update().After("gorm:commit_or_rollback_transaction").Register("test:resolve-before-claim", func(tx *gorm.DB) {
+		changes, _ := tx.Statement.Dest.(map[string]any)
+		if tx.Statement.Table == "server_operations" && changes["phase"] == db.ServerOperationExecuting {
+			active, err := store.ListActiveServerOperations(ctx)
+			require.NoError(t, err)
+			require.Len(t, active, 1)
+			_, err = operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+				ServerId: f.serverID, OperationId: active[0].ID,
+			}))
+			require.NoError(t, err)
+			resolved = true
+		}
+	}))
+	err := f.delete(ctx)
+	require.True(t, resolved)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	f.requirePhase(t, db.DispositionNeedsChoice)
+	require.FileExists(t, marker)
 }

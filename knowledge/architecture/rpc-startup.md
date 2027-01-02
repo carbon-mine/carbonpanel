@@ -20,7 +20,9 @@ scan, worker launch or planner installation in a route factory.
 
 `Server.Start` checks database readiness and runs the following once:
 
-1. Resume unfinished server dispositions using their recorded data policy.
+1. Resume unambiguous server dispositions using their recorded data policy.
+   Record removal even after cancellation; a failed write retains the lock.
+   Resolving a pending full delete requires a fresh choice before any replay.
 2. Reconcile interrupted restores without clearing active world locks.
 3. Check retained world bindings on the owning endpoint. Ambiguous state
    requires operator review, not an automatic repeat of the mutation.

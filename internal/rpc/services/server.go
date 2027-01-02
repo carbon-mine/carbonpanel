@@ -2953,6 +2953,10 @@ func runtimeStageErrorCode(err error) connect.Code {
 
 // DeleteServer deletes a server
 func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v1.DeleteServerRequest]) (*connect.Response[v1.DeleteServerResponse], error) {
+	return s.deleteServer(ctx, req, nil)
+}
+
+func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v1.DeleteServerRequest], scanned *storage.ServerDisposition) (*connect.Response[v1.DeleteServerResponse], error) {
 	requestID, reqErr := lifecycleRequestID(req.Msg.GetRequestId())
 	if reqErr != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, reqErr)
@@ -2997,11 +3001,14 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 	if _, err := operation.RunJournaledOutcome(ctx, s.store, s.log, server, "delete", requestID, "", func(ctx context.Context) (bool, error) {
 		// Startup resumes these records, so only the admitted operation can
 		// create or update one. Persist its choice before touching any resource.
-		disposition, err := s.store.BeginServerDisposition(ctx, &storage.ServerDisposition{
+		disposition, err := operation.ClaimDeleteDisposition(ctx, s.store, &storage.ServerDisposition{
 			ServerID: server.ID, Name: server.Name, NodeID: server.NodeID,
 			ContainerID: server.ContainerID, DataPath: server.DataPath, Port: server.Port,
 			Mode: mode,
-		})
+		}, scanned)
+		if errors.Is(err, operation.ErrDeleteClaimChanged) {
+			return false, connect.NewError(connect.CodeAborted, err)
+		}
 		if err != nil {
 			return false, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to record deletion disposition: %w", err))
 		}
@@ -3016,7 +3023,7 @@ func (s *ServerService) DeleteServer(ctx context.Context, req *connect.Request[v
 			var dockerCli *docker.Client
 			if server.ContainerID != "" && !detach {
 				var cliErr error
-				dockerCli, cliErr = s.getDockerClientStrict(server.NodeID)
+				dockerCli, cliErr = docker.NewLocator(s.pool, s.docker, s.store).For(ctx, server.NodeID)
 				if cliErr != nil {
 					return false, connect.NewError(connect.CodeUnavailable, fmt.Errorf("docker node %q unavailable during deletion: %w", server.NodeID, cliErr))
 				}
@@ -3198,6 +3205,12 @@ func (s *ServerService) ResumeUnsettledDispositions(ctx context.Context) (int, e
 		if err := ctx.Err(); err != nil {
 			return finished, err
 		}
+		if row.Phase == storage.DispositionNeedsChoice {
+			if s.log != nil {
+				s.log.Warn("Deletion of server %q requires a new explicit choice after lock resolution", row.ServerID)
+			}
+			continue
+		}
 		// An unrecognized mode would otherwise default to a full delete.
 		detach := row.Mode == storage.DispositionDetach
 		keepData := detach || row.Mode == storage.DispositionKeepData
@@ -3215,9 +3228,9 @@ func (s *ServerService) ResumeUnsettledDispositions(ctx context.Context) (int, e
 			KeepData: keepData,
 			Detach:   detach,
 		})
-		if _, err := s.DeleteServer(ctx, req); err != nil {
+		if _, err := s.deleteServer(ctx, req, &row); err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return finished, ctxErr
+				return finished, fmt.Errorf("resume deletion for server %s: %w", row.ServerID, errors.Join(ctxErr, err))
 			}
 			if s.log != nil {
 				s.log.Error("Failed to resume deletion for server %s: %v", row.ServerID, err)

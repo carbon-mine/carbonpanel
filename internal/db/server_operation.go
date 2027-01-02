@@ -321,8 +321,8 @@ func (s *Store) ListRecentServerOperations(ctx context.Context, serverID string,
 }
 
 // ResolveServerOperation releases an active lifecycle lock without touching Docker.
-// For an interrupted restore, settling its server's restoring backups is
-// part of the same transaction. An already-released operation is left unchanged.
+// Settling interrupted restores and fencing unfinished full deletes happen
+// in the same transaction. An already-released operation is left unchanged.
 func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) error {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -346,8 +346,15 @@ func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) err
 		if err := advanceServerOperation(tx, op.ID, op.Phase, ServerOperationRecovered, note); err != nil {
 			return err
 		}
-		if op.Kind == "restore" {
+		switch op.Kind {
+		case "restore":
 			return settleResolvedRestores(tx, op.ServerID, op.ID)
+		case "delete":
+			// Releasing a lock neither confirms world removal nor authorizes
+			// another attempt. Even the uncertainty note may have failed.
+			return tx.Model(&ServerDisposition{}).
+				Where("server_id = ? AND mode = ? AND phase = ?", op.ServerID, DispositionDelete, DispositionPending).
+				Update("phase", DispositionNeedsChoice).Error
 		}
 		return nil
 	})
