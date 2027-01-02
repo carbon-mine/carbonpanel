@@ -8,7 +8,6 @@ opt-in split commands and timing snapshot.
 """
 
 import argparse
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from decimal import Decimal
@@ -280,18 +279,17 @@ def observe(command, report, packages, *, cwd=None, selected=()):
     if report.get("summary_only"):
         # Drain even malformed streams. Only the child process determines
         # success; explicit timing captures below still require exact evidence.
-        diagnostics = deque(maxlen=2000)
         with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
             for line in process.stdout:
                 try:
                     event = json.loads(line)
                     if event.get("Action") in ("output", "build-output"):
-                        diagnostics.append(str(event.get("Output", "")))
+                        # Keep diagnostics in the step log, even on cancellation.
+                        print(event.get("Output", ""), end="", flush=True)
                     record_event(results, event)
                 except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
                     report["incomplete"] = True
             if process.wait():
-                print("".join(diagnostics), end="")
                 raise subprocess.CalledProcessError(process.returncode, command)
         for result in results.values():
             tests = result["tests"]
