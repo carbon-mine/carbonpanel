@@ -476,20 +476,35 @@ class RaceTimingTests(unittest.TestCase):
         self.assertIn("TestFail", text)
         self.assertNotIn("race diagnostic", text)
 
-    def test_pr_summary_missing_terminals_reports_cancelled_without_masking_validation(self):
+    def test_pr_summary_bad_evidence_does_not_change_command_status(self):
         summary = self.path.with_name("summary.md")
-        service = "panel/internal/rpc/services"
+        for code in (0, 7):
+            self.process.stdout = io.BytesIO(b"not-json\n{}\n")
+            self.process.wait.return_value = self.process.returncode = code
+            with patch.object(subprocess, "check_output", side_effect=["a\ns\n", "s\n"]), \
+                 patch.dict("os.environ", CI_RACE_SUMMARY="1", GITHUB_EVENT_NAME="pull_request",
+                            GITHUB_STEP_SUMMARY=str(summary)):
+                if not code:
+                    race_ci.run("packages")
+                    self.assertIn("incomplete evidence", summary.read_text(encoding="utf-8"))
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError) as failure:
+                        race_ci.run("packages")
+                    self.assertEqual(failure.exception.returncode, code)
+
+    def test_pr_summary_missing_terminals_do_not_fail_successful_child(self):
+        summary = self.path.with_name("summary.md")
+        service = "internal/rpc/services"
         self.events({"Action": "pass", "Package": service, "Elapsed": 2})
         env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
                "GITHUB_STEP_SUMMARY": str(summary)}
         with patch.object(subprocess, "run") as compile_cmd, \
-             patch.object(subprocess, "check_output", side_effect=["TestA\nTestB\n", service + "\n"]), \
-             patch.dict("os.environ", env), patch.object(race_ci.time, "monotonic", side_effect=[1, 2, 3, 4]), \
-             self.assertRaisesRegex(ValueError, "missing terminal"):
+             patch.object(subprocess, "check_output", side_effect=["TestA\nTestB\n"]), \
+             patch.dict("os.environ", env), patch.object(race_ci.time, "monotonic", side_effect=[1, 2, 3, 4]):
             race_ci.run("services-1")
         compile_cmd.assert_called_once()
         text = summary.read_text(encoding="utf-8")
-        self.assertIn("| Status | fail |", text)
+        self.assertIn("| Status | incomplete evidence |", text)
         self.assertIn("| Packages | 1 (1 pass, 0 skip, 0 fail, 0 missing/cancelled) |", text)
         self.assertIn("| Top-level tests | 1 (0 pass, 0 skip, 0 fail, 1 missing/cancelled) |", text)
 

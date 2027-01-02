@@ -8,6 +8,7 @@ opt-in split commands and timing snapshot.
 """
 
 import argparse
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from decimal import Decimal
@@ -276,6 +277,29 @@ def observe(command, report, packages, *, cwd=None, selected=()):
         package: {**pending(), "tests": {name: pending() for name in selected}}
         for package in packages
     }
+    if report.get("summary_only"):
+        # Drain even malformed streams. Only the child process determines
+        # success; explicit timing captures below still require exact evidence.
+        diagnostics = deque(maxlen=2000)
+        with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE) as process:
+            for line in process.stdout:
+                try:
+                    event = json.loads(line)
+                    if event.get("Action") in ("output", "build-output"):
+                        diagnostics.append(str(event.get("Output", "")))
+                    record_event(results, event)
+                except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+                    report["incomplete"] = True
+            if process.wait():
+                print("".join(diagnostics), end="")
+                raise subprocess.CalledProcessError(process.returncode, command)
+        for result in results.values():
+            tests = result["tests"]
+            if (result["status"] not in ("pass", "skip")
+                    or any(t["status"] not in ("pass", "skip") for t in tests.values())
+                    or (selected and tests.keys() != set(selected))):
+                report["incomplete"] = True
+        return
     # JSON mode implies verbose output. Replay diagnostics on failure, like
     # ordinary go test, without retaining raw logs in the timing artifact.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as diagnostics, \
@@ -309,6 +333,8 @@ def run(lane, timings=None, **options):
     if timings is None and summary is None:
         return run_lane(lane, None, **options)
     report = new_report(lane)
+    if summary is not None:
+        report["summary_only"] = True
     output = None
     try:
         # Reserve a fresh destination before running a potentially long suite.
@@ -317,7 +343,7 @@ def run(lane, timings=None, **options):
         started = time.monotonic()
         try:
             run_lane(lane, report, **options)
-            report["status"] = "pass"
+            report["status"] = "incomplete evidence" if report.get("incomplete") else "pass"
         finally:
             report["lane_seconds"] = time.monotonic() - started
             if output is not None:
@@ -411,6 +437,9 @@ def run_binary(lane, report, target, index, count=None, package=None):
         if count is None and report is None:
             subprocess.run(command, cwd=directory, check=True)
             return
+        if package is None and details.get("summary_only"):
+            # The ordinary services command never needs an extra go list.
+            package = directory.removeprefix("./")
         if package is None:
             package, = list_packages(directory)
         observe(test_events(package, command), details, [package], cwd=directory, selected=details["selected"])
