@@ -64,6 +64,27 @@ func bindServer(ctx context.Context, life *lifecycle, server *http.Server) (*bou
 	return bound, nil
 }
 
+// watchStartup gives recovery the same signal source as the HTTP loop.
+// At handoff either recovery was cancelled, or the buffered signal belongs
+// to serve. Keep the context alive for callbacks installed by buildRuntime.
+func (t *transport) watchStartup(parent context.Context, life *lifecycle) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(parent)
+	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
+	handoff, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-t.quit:
+			cancel()
+		case <-ctx.Done():
+		case <-handoff:
+		}
+	}()
+	finish := sync.OnceFunc(func() { close(handoff); <-done })
+	life.deferClose(func() { signal.Stop(t.quit); cancel(); finish() })
+	return ctx, finish
+}
+
 // Reserve both addresses before constructing any workers. Only prepare can
 // attach the dedicated NodeControl handler and its TLS configuration.
 func bindTransport(ctx context.Context, life *lifecycle, cfg *config.Config) (*transport, error) {
@@ -193,8 +214,6 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		log == nil || store == nil || pool == nil || beginShutdown == nil || shutdownRPC == nil || joinWorkers == nil {
 		return errors.New("incomplete panel transport dependencies")
 	}
-	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(t.quit)
 	panelDone := make(chan error, 1)
 	log.Info("Starting Carbon Panel on %s", t.panel.listener.Addr())
 	t.panel.start(panelDone)
@@ -233,9 +252,9 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		t.node.stopAdmission()
 	}
 	log.Info("Shutting down server...")
-	beginShutdown(orderly)
 	shutdownCtx, finish := context.WithTimeout(context.Background(), 30*time.Second)
 	defer finish()
+	beginShutdown(orderly)
 	// Give node control a clean shutdown window before slow container stops.
 	if t.node != nil {
 		ncCtx, ncCancel := context.WithTimeout(shutdownCtx, 5*time.Second)

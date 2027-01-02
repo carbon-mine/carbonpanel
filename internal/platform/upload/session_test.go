@@ -9,9 +9,11 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"carbonmine.dev/panel/internal/platform/logger"
@@ -247,7 +249,7 @@ func TestCleanupSession_MoveSemantics(t *testing.T) {
 }
 
 func TestStop_ClearsSessionsAndFiles(t *testing.T) {
-	m := NewManager(t.TempDir(), time.Hour, 0, logger.New())
+	m := NewManager(filepath.Join(t.TempDir(), "sessions"), time.Hour, 0, logger.New())
 
 	sess, err := m.InitSession("stop.bin", 4, 4)
 	if err != nil {
@@ -290,4 +292,97 @@ func TestCleanupExpired_SweepsStale(t *testing.T) {
 	}
 	// Unknown IDs are safe no-ops.
 	m.cleanupSession("missing")
+}
+
+func TestManagerCleanupLifecycle(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		log := logger.New()
+		m := NewUnstartedManager(dir, 6*time.Minute, 0, log)
+		defer m.Stop()
+		keep := filepath.Join(dir, "keep.bin")
+		if err := os.WriteFile(keep, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stale, err := m.InitSession("stale.bin", 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Let two cleanup intervals elapse on the fake clock before Start.
+		time.Sleep(10 * time.Minute)
+		synctest.Wait()
+		if _, err := os.Stat(stale.TempPath); err != nil {
+			t.Fatalf("session swept before Start: %v", err)
+		}
+		m.Start()
+		m.Start()
+		fresh, err := m.InitSession("fresh.bin", 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Hold the real cleanup loop in its final log write after the first sweep.
+		reader, writer := io.Pipe()
+		release := func() { _ = reader.Close() }
+		defer release()
+		log.SetOutput(writer)
+		time.Sleep(5 * time.Minute)
+		synctest.Wait()
+		if _, err := os.Stat(stale.TempPath); !os.IsNotExist(err) {
+			t.Fatalf("expired file after cleanup tick: %v", err)
+		}
+		stopped := make(chan struct{})
+		go func() {
+			m.Stop()
+			close(stopped)
+		}()
+		<-m.stopCh
+		synctest.Wait()
+		select {
+		case <-stopped:
+			t.Error("Stop returned with the cleanup loop still running")
+		default:
+		}
+		if _, err := os.Stat(fresh.TempPath); err != nil {
+			t.Errorf("fresh file removed before join: %v", err)
+		}
+		release()
+		<-stopped
+		if _, err := os.Stat(fresh.TempPath); !os.IsNotExist(err) {
+			t.Errorf("session file after Stop: %v", err)
+		}
+		if got, err := os.ReadFile(keep); err != nil || string(got) != "keep" {
+			t.Errorf("retained file after Stop: %q, %v", got, err)
+		}
+	})
+}
+
+func TestManagerStopBeforeStart(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "sessions")
+	m := NewUnstartedManager(dir, time.Minute, 0, logger.New())
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("temp directory before Start: %v", err)
+	}
+	m.Stop()
+	m.Start()
+	m.Stop()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("temp directory after stopped manager started: %v", err)
+	}
+}
+
+func TestManagerConcurrentStartStop(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "sessions")
+	m := NewUnstartedManager(dir, time.Minute, 0, logger.New())
+	var calls sync.WaitGroup
+	for range 8 {
+		calls.Go(m.Start)
+		calls.Go(m.Stop)
+	}
+	calls.Wait()
+	select {
+	case <-m.doneCh:
+	default:
+		t.Fatal("cleanup still running after concurrent Stop")
+	}
 }

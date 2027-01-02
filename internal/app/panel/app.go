@@ -43,11 +43,13 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	if err != nil {
 		return err
 	}
-	if err := listeners.prepareNodeTLS(ctx, boot.store); err != nil {
+	startupCtx, finishStartup := listeners.watchStartup(ctx, life)
+	defer finishStartup()
+	if err := listeners.prepareNodeTLS(startupCtx, boot.store); err != nil {
 		return err
 	}
 	admission := serverruntime.NewAdmissionCoordinator()
-	rt, err := buildRuntime(ctx, life, boot, admission)
+	rt, err := buildRuntime(startupCtx, life, boot, admission)
 	if err != nil {
 		return err
 	}
@@ -79,6 +81,15 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		announceExistingRecoveryKey(os.Stderr, keyPath)
 	}
 	if err := listeners.prepare(rpcServer); err != nil {
+		return err
+	}
+
+	if err := rpcServer.Start(startupCtx); err != nil {
+		return fmt.Errorf("start RPC services: %w", err)
+	}
+
+	finishStartup()
+	if err := startupCtx.Err(); err != nil {
 		return err
 	}
 

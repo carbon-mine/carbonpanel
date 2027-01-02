@@ -305,6 +305,38 @@ func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
 	}
 }
 
+func TestTransportHandsInterruptFromRecoveryToServing(t *testing.T) {
+	for _, duringRecovery := range []bool{true, false} {
+		var life lifecycle
+		tr := &transport{quit: make(chan os.Signal, 1)}
+		ctx, finish := tr.watchStartup(t.Context(), &life)
+		if duringRecovery {
+			tr.quit <- os.Interrupt
+			select {
+			case <-ctx.Done():
+			case <-time.After(3 * time.Second):
+				t.Fatal("recovery ignored interrupt")
+			}
+			finish()
+		} else {
+			finish()
+			tr.quit <- os.Interrupt
+			select {
+			case <-tr.quit:
+			default:
+				t.Fatal("startup stole serving signal")
+			}
+			if ctx.Err() != nil {
+				t.Fatal("callback context cancelled at handoff")
+			}
+		}
+		life.close()
+		if ctx.Err() == nil {
+			t.Fatal("startup context outlived dependencies")
+		}
+	}
+}
+
 func TestTransportServeShutdown(t *testing.T) {
 	for _, tc := range []string{"interrupt", "cancel", "panel failure", "node failure"} {
 		t.Run(tc, func(t *testing.T) {

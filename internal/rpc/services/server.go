@@ -3147,20 +3147,54 @@ func createContainerError(err error) *connect.Error {
 // delete the world a second time. It removes the panel record and then, if
 // it records that a full delete removed the world and nothing is at the
 // world's path, the server's pre-update snapshots. If the panel record is
-// already gone it only settles, and removes no files.
+// already gone it only settles, and removes no files. Scan failure and
+// cancellation stop the pass; individual refusals leave the row for review.
 func (s *ServerService) ResumeUnsettledDispositions(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if s == nil || s.store == nil || s.store.DB() == nil {
+		return 0, errors.New("deletion recovery requires an initialized database")
+	}
 	rows, err := s.store.ListUnsettledDispositions(ctx)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("list unsettled server dispositions: %w", errors.Join(err, ctx.Err()))
+	}
+	// DeleteServer selects the latest unfinished row by server, not by
+	// disposition ID. Never apply one row's choice to a different row.
+	choices := make(map[string]int, len(rows))
+	for _, row := range rows {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		choices[row.ServerID]++
 	}
 	finished := 0
 	for _, row := range rows {
+		if err := ctx.Err(); err != nil {
+			return finished, err
+		}
+		// An unrecognized mode would otherwise default to a full delete.
+		detach := row.Mode == storage.DispositionDetach
+		keepData := detach || row.Mode == storage.DispositionKeepData
+		validMode := keepData || row.Mode == storage.DispositionDelete
+		validPhase := row.Phase == storage.DispositionDataSettled || (row.Phase == storage.DispositionPending && !row.WorldRemoved)
+		if strings.TrimSpace(row.ID) == "" || strings.TrimSpace(row.ServerID) == "" ||
+			choices[row.ServerID] != 1 || !validMode || !validPhase {
+			if s.log != nil {
+				s.log.Error("Ambiguous deletion disposition %q for server %q requires operator review", row.ID, row.ServerID)
+			}
+			continue
+		}
 		req := connect.NewRequest(&v1.DeleteServerRequest{
 			Id:       row.ServerID,
-			KeepData: row.Mode == storage.DispositionKeepData || row.Mode == storage.DispositionDetach,
-			Detach:   row.Mode == storage.DispositionDetach,
+			KeepData: keepData,
+			Detach:   detach,
 		})
 		if _, err := s.DeleteServer(ctx, req); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return finished, ctxErr
+			}
 			if s.log != nil {
 				s.log.Error("Failed to resume deletion for server %s: %v", row.ServerID, err)
 			}
@@ -3168,7 +3202,7 @@ func (s *ServerService) ResumeUnsettledDispositions(ctx context.Context) (int, e
 		}
 		finished++
 	}
-	return finished, nil
+	return finished, ctx.Err()
 }
 
 // settleFinishedDisposition completes a delete whose panel row is already

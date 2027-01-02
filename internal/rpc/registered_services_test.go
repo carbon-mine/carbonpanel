@@ -55,6 +55,7 @@ func TestRegisteredConnectServicesMatchesMountedHandlers(t *testing.T) {
 		log:    logger.New(),
 	}
 	mux := &recordingMux{inner: http.NewServeMux()}
+	s.assembleServices()
 	s.registerServices(mux, nil)
 	t.Cleanup(s.Close)
 

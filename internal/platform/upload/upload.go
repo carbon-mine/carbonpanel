@@ -63,29 +63,41 @@ type Manager struct {
 	sessionTTL    time.Duration
 	maxUploadSize int64
 	log           *logger.Logger
-	stopCh        chan struct{}
+
+	startOnce sync.Once
+	stopOnce  sync.Once
+	stopCh    chan struct{}
+	doneCh    chan struct{}
 }
 
-// NewManager creates a new upload manager
+// NewManager creates and starts an upload manager.
 func NewManager(tempDir string, sessionTTL time.Duration, maxUploadSize int64, log *logger.Logger) *Manager {
-	m := &Manager{
+	m := NewUnstartedManager(tempDir, sessionTTL, maxUploadSize, log)
+	m.Start()
+	return m
+}
+
+// NewUnstartedManager defers directory creation and cleanup until Start.
+func NewUnstartedManager(tempDir string, sessionTTL time.Duration, maxUploadSize int64, log *logger.Logger) *Manager {
+	return &Manager{
 		sessions:      make(map[string]*Session),
 		tempDir:       tempDir,
 		sessionTTL:    sessionTTL,
 		maxUploadSize: maxUploadSize,
 		log:           log,
 		stopCh:        make(chan struct{}),
+		doneCh:        make(chan struct{}),
 	}
+}
 
-	// Ensure temp directory exists
-	if err := os.MkdirAll(tempDir, 0755); err != nil {
-		log.Error("Failed to create upload temp directory: %v", err)
-	}
-
-	// Start cleanup goroutine
-	go m.cleanupLoop()
-
-	return m
+// Start prepares the temp directory and starts cleanup once, unless already stopped.
+func (m *Manager) Start() {
+	m.startOnce.Do(func() {
+		if err := os.MkdirAll(m.tempDir, 0755); err != nil {
+			m.log.Error("Failed to create upload temp directory: %v", err)
+		}
+		go m.cleanupLoop()
+	})
 }
 
 // InitSession creates a new unowned upload session. Callers with a real user
@@ -522,10 +534,18 @@ func (m *Manager) CleanupSessionFor(sessionID, ownerUserID string) error {
 	return m.CleanupSession(sessionID)
 }
 
-// Stop stops the manager and cleans up all sessions
+// Stop joins cleanup and releases the remaining sessions once.
 func (m *Manager) Stop() {
-	close(m.stopCh)
+	m.stopOnce.Do(func() {
+		// If Stop wins startup, no loop will signal completion or start later.
+		m.startOnce.Do(func() { close(m.doneCh) })
+		close(m.stopCh)
+		<-m.doneCh
+		m.releaseSessions()
+	})
+}
 
+func (m *Manager) releaseSessions() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -544,6 +564,7 @@ func (m *Manager) Stop() {
 
 // cleanupLoop periodically cleans up expired sessions
 func (m *Manager) cleanupLoop() {
+	defer close(m.doneCh)
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 

@@ -231,7 +231,8 @@ func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, seco
 // metrics collector start and the scheduler run loop.
 func TestStartupInstallsModUpdatePlannerBeforeEventProducers(t *testing.T) {
 	positions := assemblyCallPositions(t)
-	requireCallBefore(t, positions, "rpc.NewServer", "taskScheduler.Start")
+	requireCallBefore(t, positions, "rpc.NewServer", "rpcServer.Start")
+	requireCallBefore(t, positions, "rpcServer.Start", "taskScheduler.Start")
 	requireCallBefore(t, positions, "taskScheduler.Start", "subscribe-task-scheduler")
 	requireCallBefore(t, positions, "taskScheduler.Start", "metricsCollector.Start")
 	requireCallBefore(t, positions, "rpc.NewServer", "subscribe-task-scheduler")

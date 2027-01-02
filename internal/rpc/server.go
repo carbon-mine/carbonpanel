@@ -94,7 +94,7 @@ type Server struct {
 	lastObservation func() time.Time
 
 	// operationService backs SetReconcilerNudge. It is created in
-	// registerServices, so it may be nil on a server that never registered.
+	// assembleServices, so it may be nil on a minimal test server.
 	operationService *services.OperationService
 
 	// playerService owns the skin cache janitor and any management-protocol
@@ -107,14 +107,16 @@ type Server struct {
 	fileService *services.FileService
 
 	// worldViewProxy is the authenticated same-origin renderer proxy. It is
-	// created in registerServices and mounted before the frontend catch-all
+	// created in assembleServices and mounted before the frontend catch-all
 	// in setupHandler.
 	worldViewProxy http.Handler
 
 	// serverService receives the optional freeze and deep-sleep managers.
-	serverService *services.ServerService
-	shutdownOnce  sync.Once
-	closeOnce     sync.Once
+	serverService    *services.ServerService
+	registerServices func(connectHandlerMux, []connect.HandlerOption)
+	startup          serverStartup
+	shutdownOnce     sync.Once
+	closeOnce        sync.Once
 }
 
 // NewServer borrows its dependencies from the controller. A disabled proxy
@@ -211,10 +213,10 @@ func NewServer(
 	if maxUploadSize <= 0 {
 		maxUploadSize = cfg.Storage.MaxUploadSize
 	}
-	uploadManager := upload.NewManager(cfg.Storage.TempDir, uploadTTL, maxUploadSize, log)
+	uploadManager := upload.NewUnstartedManager(cfg.Storage.TempDir, uploadTTL, maxUploadSize, log)
 
 	// Initialize download manager
-	downloadManager := download.NewManager(cfg.Storage.TempDir, uploadTTL, log)
+	downloadManager := download.NewUnstartedManager(cfg.Storage.TempDir, uploadTTL, log)
 
 	// Initialize WebSocket hub
 	wsHub := ws.NewHub(logStreamer, authManager, enforcer, store, dockerCli, sender, log)
@@ -259,8 +261,8 @@ func NewServer(
 	s.packwizOps.SetStorageResolver(s.storageResolver)
 	s.packwizOps.SetEnforcer(s.enforcer)
 
+	s.assembleServices()
 	s.setupHandler()
-	s.wsLoop.Go(wsHub.Run)
 	return s, nil
 }
 
@@ -368,13 +370,9 @@ func (s *Server) setupHandler() {
 	s.handler = securityHeaders(mux, s.config != nil && s.config.Server.TrustProxy)
 }
 
-// Registers all Connect RPC service handlers.
-//
-// The mux is the narrow interface registerServices actually needs, so a test
-// can record every mounted path and verify it against RegisteredConnectServices
-// (OSS-403) without depending on http.ServeMux internals.
-func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerOption) {
-	// Create service instances
+// assembleServices creates one set of implementations. Each fresh router
+// captures those same instances; mounting never runs recovery or starts jobs.
+func (s *Server) assembleServices() {
 	authService := services.NewAuthService(s.store, s.authManager, s.enforcer, s.oidcHandler, s.log)
 	authService.SetTrustProxy(s.config != nil && s.config.Server.TrustProxy)
 	configService := services.NewConfigService(s.store, s.config, s.docker, s.clientPool, s.log, s.admission)
@@ -407,11 +405,7 @@ func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerO
 	serverService.SetStorageResolver(s.storageResolver)
 	serverService.SetServerArchiveDownloads(s.downloadManager)
 	serverService.SetServerArchiveUploads(s.uploadManager)
-	if finished, err := serverService.ResumeUnsettledDispositions(context.Background()); err != nil {
-		s.log.Error("Failed to list unfinished deletions: %v", err)
-	} else if finished > 0 {
-		s.log.Warn("Resumed %d unfinished deletion(s)", finished)
-	}
+
 	supportService := services.NewSupportService(s.store, s.docker, s.config, s.log)
 	supportService.SetMetricsCollector(s.metricsCollector)
 	taskService := services.NewTaskService(s.store, s.scheduler, s.log)
@@ -439,18 +433,7 @@ func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerO
 	// this the handlers would fail closed for every caller.
 	backupService.SetEnforcer(s.enforcer)
 	backupService.SetScheduler(s.scheduler)
-	// A restore marks its backup row "restoring" before touching server data.
-	// If the process died before the journaled operation settled, startup
-	// recovery keeps the world lock but the row would stay wedged forever.
-	// Reconcile only after the database is reachable; active restore
-	// operations are left untouched by the reconciler.
-	if err := s.dbReady(); err != nil {
-		s.log.Warn("Skipping interrupted-restore reconciliation: database is not ready: %v", err)
-	} else if n, err := backupService.ReconcileInterruptedRestores(context.Background()); err != nil {
-		s.log.Error("Interrupted-restore reconciliation failed: %v", err)
-	} else if n > 0 {
-		s.log.Warn("Reconciled %d interrupted backup restore(s); operator review is required", n)
-	}
+
 	userService := services.NewUserService(s.store, s.authManager, s.log)
 	userService.SetOIDCHandler(s.oidcHandler)
 	userService.SetEnforcer(s.enforcer)
@@ -512,110 +495,123 @@ func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerO
 	worldBinder := services.NewWorldBinder(s.store, s.config, s.log, s.storageResolver, s.sender, serverService, s.enforcer)
 	worldService.SetBinder(worldBinder)
 	worldService.ConfigureProviders()
-	services.RecoverWorldBindings(context.Background(), s.store, worldBinder, s.log)
+	s.startup.recovery = recoverySteps{
+		deletions: serverService.ResumeUnsettledDispositions,
+		restores:  backupService.ReconcileInterruptedRestores,
+		bindings: func(ctx context.Context) error {
+			return services.RecoverWorldBindings(ctx, s.store, worldBinder, s.log)
+		},
+	}
 
-	// Register service handlers
-	authPath, authHandler := carbonpanelv1connect.NewAuthServiceHandler(authService, opts...)
-	mux.Handle(authPath, authHandler)
+	s.registerServices = func(mux connectHandlerMux, opts []connect.HandlerOption) {
+		authPath, authHandler := carbonpanelv1connect.NewAuthServiceHandler(authService, opts...)
+		mux.Handle(authPath, authHandler)
 
-	configPath, configHandler := carbonpanelv1connect.NewConfigServiceHandler(configService, opts...)
-	mux.Handle(configPath, configHandler)
+		configPath, configHandler := carbonpanelv1connect.NewConfigServiceHandler(configService, opts...)
+		mux.Handle(configPath, configHandler)
 
-	filePath, fileHandler := carbonpanelv1connect.NewFileServiceHandler(fileService, opts...)
-	mux.Handle(filePath, fileHandler)
+		filePath, fileHandler := carbonpanelv1connect.NewFileServiceHandler(fileService, opts...)
+		mux.Handle(filePath, fileHandler)
 
-	minecraftPath, minecraftHandler := carbonpanelv1connect.NewMinecraftServiceHandler(minecraftService, opts...)
-	mux.Handle(minecraftPath, minecraftHandler)
+		minecraftPath, minecraftHandler := carbonpanelv1connect.NewMinecraftServiceHandler(minecraftService, opts...)
+		mux.Handle(minecraftPath, minecraftHandler)
 
-	modPath, modHandler := carbonpanelv1connect.NewModServiceHandler(modService, opts...)
-	mux.Handle(modPath, modHandler)
+		modPath, modHandler := carbonpanelv1connect.NewModServiceHandler(modService, opts...)
+		mux.Handle(modPath, modHandler)
 
-	modBrowsePath, modBrowseHandler := carbonpanelv1connect.NewModBrowseServiceHandler(modBrowseService, opts...)
-	mux.Handle(modBrowsePath, modBrowseHandler)
+		modBrowsePath, modBrowseHandler := carbonpanelv1connect.NewModBrowseServiceHandler(modBrowseService, opts...)
+		mux.Handle(modBrowsePath, modBrowseHandler)
 
-	stagedConfigPath, stagedConfigHandler := carbonpanelv1connect.NewStagedConfigServiceHandler(stagedConfigService, opts...)
-	mux.Handle(stagedConfigPath, stagedConfigHandler)
+		stagedConfigPath, stagedConfigHandler := carbonpanelv1connect.NewStagedConfigServiceHandler(stagedConfigService, opts...)
+		mux.Handle(stagedConfigPath, stagedConfigHandler)
 
-	packwizPath, packwizHandler := carbonpanelv1connect.NewPackwizServiceHandler(packwizService, opts...)
-	mux.Handle(packwizPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case carbonpanelv1connect.PackwizServiceUploadContentProcedure,
-			carbonpanelv1connect.PackwizServiceDeployPackProcedure:
-			r = handlers.WithPackwizRequestOriginFromHTTP(r)
-		}
-		packwizHandler.ServeHTTP(w, r)
-	}))
+		packwizPath, packwizHandler := carbonpanelv1connect.NewPackwizServiceHandler(packwizService, opts...)
+		mux.Handle(packwizPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case carbonpanelv1connect.PackwizServiceUploadContentProcedure,
+				carbonpanelv1connect.PackwizServiceDeployPackProcedure:
+				r = handlers.WithPackwizRequestOriginFromHTTP(r)
+			}
+			packwizHandler.ServeHTTP(w, r)
+		}))
 
-	modpackPath, modpackHandler := carbonpanelv1connect.NewModpackServiceHandler(modpackService, opts...)
-	mux.Handle(modpackPath, modpackHandler)
+		modpackPath, modpackHandler := carbonpanelv1connect.NewModpackServiceHandler(modpackService, opts...)
+		mux.Handle(modpackPath, modpackHandler)
 
-	datapackPath, datapackHandler := carbonpanelv1connect.NewDatapackServiceHandler(datapackService, opts...)
-	mux.Handle(datapackPath, datapackHandler)
+		datapackPath, datapackHandler := carbonpanelv1connect.NewDatapackServiceHandler(datapackService, opts...)
+		mux.Handle(datapackPath, datapackHandler)
 
-	proxyPath, proxyHandler := carbonpanelv1connect.NewProxyServiceHandler(proxyService, opts...)
-	mux.Handle(proxyPath, proxyHandler)
+		proxyPath, proxyHandler := carbonpanelv1connect.NewProxyServiceHandler(proxyService, opts...)
+		mux.Handle(proxyPath, proxyHandler)
 
-	serverPath, serverHandler := carbonpanelv1connect.NewServerServiceHandler(serverService, opts...)
-	mux.Handle(serverPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case carbonpanelv1connect.ServerServiceCreateServerProcedure,
-			carbonpanelv1connect.ServerServiceExportServerArchiveProcedure,
-			carbonpanelv1connect.ServerServicePreviewServerArchiveProcedure:
-			extend := http.NewResponseController(w).SetWriteDeadline
-			r = r.WithContext(services.WithArchiveResponseDeadline(r.Context(), extend))
-		}
-		serverHandler.ServeHTTP(w, r)
-	}))
+		serverPath, serverHandler := carbonpanelv1connect.NewServerServiceHandler(serverService, opts...)
+		mux.Handle(serverPath, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case carbonpanelv1connect.ServerServiceCreateServerProcedure,
+				carbonpanelv1connect.ServerServiceExportServerArchiveProcedure,
+				carbonpanelv1connect.ServerServicePreviewServerArchiveProcedure:
+				extend := http.NewResponseController(w).SetWriteDeadline
+				r = r.WithContext(services.WithArchiveResponseDeadline(r.Context(), extend))
+			}
+			serverHandler.ServeHTTP(w, r)
+		}))
 
-	nodePath, nodeHandler := carbonpanelv1connect.NewNodeServiceHandler(nodeService, opts...)
-	mux.Handle(nodePath, nodeHandler)
+		nodePath, nodeHandler := carbonpanelv1connect.NewNodeServiceHandler(nodeService, opts...)
+		mux.Handle(nodePath, nodeHandler)
 
-	supportPath, supportHandler := carbonpanelv1connect.NewSupportServiceHandler(supportService, opts...)
-	mux.Handle(supportPath, supportHandler)
+		supportPath, supportHandler := carbonpanelv1connect.NewSupportServiceHandler(supportService, opts...)
+		mux.Handle(supportPath, supportHandler)
 
-	taskPath, taskHandler := carbonpanelv1connect.NewTaskServiceHandler(taskService, opts...)
-	mux.Handle(taskPath, taskHandler)
+		taskPath, taskHandler := carbonpanelv1connect.NewTaskServiceHandler(taskService, opts...)
+		mux.Handle(taskPath, taskHandler)
 
-	activityPath, activityHandler := carbonpanelv1connect.NewActivityServiceHandler(activityService, opts...)
-	mux.Handle(activityPath, activityHandler)
+		activityPath, activityHandler := carbonpanelv1connect.NewActivityServiceHandler(activityService, opts...)
+		mux.Handle(activityPath, activityHandler)
 
-	operationPath, operationHandler := carbonpanelv1connect.NewOperationServiceHandler(operationService, opts...)
-	mux.Handle(operationPath, operationHandler)
+		operationPath, operationHandler := carbonpanelv1connect.NewOperationServiceHandler(operationService, opts...)
+		mux.Handle(operationPath, operationHandler)
 
-	subuserPath, subuserHandler := carbonpanelv1connect.NewSubuserServiceHandler(subuserService, opts...)
-	mux.Handle(subuserPath, subuserHandler)
+		subuserPath, subuserHandler := carbonpanelv1connect.NewSubuserServiceHandler(subuserService, opts...)
+		mux.Handle(subuserPath, subuserHandler)
 
-	blueprintPath, blueprintHandler := carbonpanelv1connect.NewBlueprintServiceHandler(blueprintService, opts...)
-	mux.Handle(blueprintPath, blueprintHandler)
+		blueprintPath, blueprintHandler := carbonpanelv1connect.NewBlueprintServiceHandler(blueprintService, opts...)
+		mux.Handle(blueprintPath, blueprintHandler)
 
-	backupPath, backupHandler := services.NewBackupHandler(backupService, opts...)
-	mux.Handle(backupPath, backupHandler)
+		backupPath, backupHandler := services.NewBackupHandler(backupService, opts...)
+		mux.Handle(backupPath, backupHandler)
 
-	userPath, userHandler := carbonpanelv1connect.NewUserServiceHandler(userService, opts...)
-	mux.Handle(userPath, userHandler)
+		userPath, userHandler := carbonpanelv1connect.NewUserServiceHandler(userService, opts...)
+		mux.Handle(userPath, userHandler)
 
-	rolePath, roleHandler := carbonpanelv1connect.NewRoleServiceHandler(roleService, opts...)
-	mux.Handle(rolePath, roleHandler)
+		rolePath, roleHandler := carbonpanelv1connect.NewRoleServiceHandler(roleService, opts...)
+		mux.Handle(rolePath, roleHandler)
 
-	modulePath, moduleHandler := carbonpanelv1connect.NewModuleServiceHandler(moduleService, opts...)
-	mux.Handle(modulePath, moduleHandler)
+		modulePath, moduleHandler := carbonpanelv1connect.NewModuleServiceHandler(moduleService, opts...)
+		mux.Handle(modulePath, moduleHandler)
 
-	uploadPath, uploadHandler := carbonpanelv1connect.NewUploadServiceHandler(uploadService, opts...)
-	mux.Handle(uploadPath, uploadHandler)
+		uploadPath, uploadHandler := carbonpanelv1connect.NewUploadServiceHandler(uploadService, opts...)
+		mux.Handle(uploadPath, uploadHandler)
 
-	playerPath, playerHandler := carbonpanelv1connect.NewPlayerServiceHandler(playerService, opts...)
-	mux.Handle(playerPath, playerHandler)
+		playerPath, playerHandler := carbonpanelv1connect.NewPlayerServiceHandler(playerService, opts...)
+		mux.Handle(playerPath, playerHandler)
 
-	worldViewPath, worldViewHandler := carbonpanelv1connect.NewWorldViewServiceHandler(worldViewService, opts...)
-	mux.Handle(worldViewPath, worldViewHandler)
+		worldViewPath, worldViewHandler := carbonpanelv1connect.NewWorldViewServiceHandler(worldViewService, opts...)
+		mux.Handle(worldViewPath, worldViewHandler)
 
-	worldPath, worldHandler := carbonpanelv1connect.NewWorldServiceHandler(worldService, opts...)
-	mux.Handle(worldPath, worldHandler)
+		worldPath, worldHandler := carbonpanelv1connect.NewWorldServiceHandler(worldService, opts...)
+		mux.Handle(worldPath, worldHandler)
+	}
 }
 
 // The HTTP handler for the server
 func (s *Server) Handler() http.Handler {
-	return s.handler
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.startup.ready.Load() {
+			http.Error(w, "panel unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		s.handler.ServeHTTP(w, r)
+	})
 }
 
 // Creates a Connect interceptor for logging
@@ -646,6 +642,7 @@ func (s *Server) authInterceptor() connect.UnaryInterceptorFunc {
 // consoles are closed deliberately instead of being torn down at exit.
 func (s *Server) Shutdown() {
 	s.shutdownOnce.Do(func() {
+		s.startup.stop()
 		if s.wsHub != nil {
 			s.wsHub.Stop()
 			s.wsLoop.Wait()
@@ -863,7 +860,9 @@ func (s *Server) RecoveryKeyCreated() bool {
 }
 
 // dbReady reports whether the database is reachable. It backs /readyz.
-func (s *Server) dbReady() error {
+func (s *Server) dbReady() error { return s.pingDatabase(context.Background()) }
+
+func (s *Server) pingDatabase(parent context.Context) error {
 	if s.store == nil {
 		return errors.New("storage is not initialized")
 	}
@@ -871,7 +870,7 @@ func (s *Server) dbReady() error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
 	return sqlDB.PingContext(ctx)
 }

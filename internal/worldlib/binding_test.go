@@ -659,6 +659,44 @@ func TestTwoWritersRefusedAtStore(t *testing.T) {
 	}
 }
 
+type cancelRecoveryOnStat struct {
+	nodestorage.Accessor
+	cancel context.CancelFunc
+}
+
+func (a *cancelRecoveryOnStat) Stat(rel string) (os.FileInfo, error) {
+	info, err := a.Accessor.Stat(rel)
+	if rel == ".world-library/old-test/world" && err == nil {
+		a.cancel()
+	}
+	return info, err
+}
+
+func TestRecoverCancellationBeforeRename(t *testing.T) {
+	store := newWorldTestStore(t)
+	root := t.TempDir()
+	held := filepath.Join(root, ".world-library", "old-test", "world")
+	if err := os.MkdirAll(held, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	binder := NewBinder(store, nil, nil, nil, nil, t.TempDir())
+	binder.SetAccessorDecorator(func(acc nodestorage.Accessor) nodestorage.Accessor {
+		return &cancelRecoveryOnStat{Accessor: acc, cancel: cancel}
+	})
+	_, err := binder.Recover(ctx, "srv", root, "local", 1)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("recovery after cancellation: %v", err)
+	}
+	if _, err := os.Stat(held); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "world")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("live world after cancellation: %v", err)
+	}
+}
+
 func TestRecoverRestoresRetainedFamilyAndRefusesAmbiguity(t *testing.T) {
 	ctx := context.Background()
 	store := newWorldTestStore(t)

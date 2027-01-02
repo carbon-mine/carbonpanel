@@ -551,8 +551,12 @@ func (b *Binder) replayBind(ctx context.Context, server *storage.Server, req Bin
 // World binding only uses direct local storage for the controller's own daemon.
 // Legacy aliases keep generation 1 when no usable node row exists.
 func (b *Binder) resolveNode(ctx context.Context, nodeID string) (nodestorage.NodeInfo, int64, error) {
-	info := nodestorage.NodeInfo{ID: nodeID, Name: nodeID, IsLocal: nodestorage.IsLegacyLocalNodeID(nodeID)}
 	node, err := b.store.GetNode(ctx, nodeID)
+	return bindingNode(nodeID, node, err)
+}
+
+func bindingNode(nodeID string, node *storage.Node, err error) (nodestorage.NodeInfo, int64, error) {
+	info := nodestorage.NodeInfo{ID: nodeID, Name: nodeID, IsLocal: nodestorage.IsLegacyLocalNodeID(nodeID)}
 	if err == nil && node.EndpointGeneration > 0 {
 		if node.IsLocal {
 			info = node.StorageInfo()
@@ -930,6 +934,23 @@ func (b *Binder) Unbind(ctx context.Context, serverID, level, requestID string) 
 	return removed, nil
 }
 
+// ErrRecoveryStore distinguishes a failed prerequisite read from a server
+// whose recovery trees must be left for operator review.
+var ErrRecoveryStore = errors.New("world recovery store read failed")
+
+// RecoveryNode resolves both the startup observation and the pre-storage
+// recheck. Only a confirmed absent legacy node may default to generation one.
+func RecoveryNode(ctx context.Context, store *storage.Store, nodeID string) (nodestorage.NodeInfo, int64, error) {
+	node, err := store.GetNode(ctx, nodeID)
+	if err != nil && !errors.Is(err, storage.ErrNodeNotFound) {
+		return nodestorage.NodeInfo{}, 0, fmt.Errorf("%w: read node: %w", ErrRecoveryStore, err)
+	}
+	if err == nil && node.EndpointGeneration <= 0 {
+		return nodestorage.NodeInfo{}, 0, fmt.Errorf("%w: node %q has no endpoint generation", ErrStaleGeneration, nodeID)
+	}
+	return bindingNode(nodeID, node, err)
+}
+
 // Recover observes real node state after an interrupted bind. It restores a
 // retained old level family only when the live family is missing, preserves
 // staged and quarantined new bytes for operator inspection, and refuses
@@ -942,7 +963,7 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 	if generation <= 0 {
 		return "", fmt.Errorf("%w: node generation is unknown", ErrStaleGeneration)
 	}
-	node, currentGeneration, err := b.resolveNode(ctx, nodeID)
+	node, currentGeneration, err := RecoveryNode(ctx, b.store, nodeID)
 	if err != nil {
 		return "", err
 	}
@@ -956,6 +977,9 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", ErrRemoteUnavailable, err)
 	}
+	if b.accessorDecorator != nil {
+		acc = b.accessorDecorator(acc)
+	}
 	defer func() { _ = acc.Close() }()
 
 	entries, err := acc.ReadDir(".world-library")
@@ -967,6 +991,9 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 	}
 	if len(entries) > 0 {
 		if err := b.store.AssertNoServerOperation(ctx, serverID); err != nil {
+			if !errors.Is(err, storage.ErrServerOperationActive) {
+				return "", fmt.Errorf("%w: read operation journal: %w", ErrRecoveryStore, err)
+			}
 			return "", fmt.Errorf("%w: %v; preserve world recovery trees until the operation is resolved", ErrUncertainOutcome, err)
 		}
 	}
@@ -974,6 +1001,9 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 	preserved := 0
 	ambiguous := []string{}
 	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		name := entry.Name()
 		switch {
 		case strings.HasPrefix(name, "old-"):
@@ -984,6 +1014,9 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 				continue
 			}
 			for _, family := range families {
+				if err := ctx.Err(); err != nil {
+					return "", err
+				}
 				if !family.IsDir() {
 					continue
 				}
@@ -992,6 +1025,9 @@ func (b *Binder) Recover(ctx context.Context, serverID, dataRoot, nodeID string,
 				_, oldErr := acc.Stat(path.Join(oldRoot, familyName))
 				switch {
 				case errors.Is(liveErr, os.ErrNotExist) && oldErr == nil:
+					if err := ctx.Err(); err != nil {
+						return "", err
+					}
 					if renameErr := acc.Rename(path.Join(oldRoot, familyName), familyName); renameErr != nil {
 						return "", fmt.Errorf("restore %s from %s: %w", familyName, name, renameErr)
 					}
