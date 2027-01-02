@@ -147,23 +147,25 @@ def rehearse(work, base, candidate):
         for path, content in markers.items():
             require(path.read_bytes() == content, f"persistent bytes changed: {path.name}")
 
-    boot(work, base, "seeded base")
-    check_files()
-    check_database(live)
+    def restart(image, phase, *, interrupt=False):
+        # A healthy panel using another database could leave the old backup intact.
+        pre_migrate = data / "carbon-panel.db.pre-migrate.bak"
+        if pre_migrate.exists():
+            pre_migrate.rename(work / f"before-{phase}.bak")
+        boot(work, image, phase, interrupt=interrupt)
+        check_files()
+        require(pre_migrate.is_file(), f"{phase}: missing fresh pre-migration backup")
+        check_database(pre_migrate)
+        if not interrupt:  # Leave crash recovery to the next panel.
+            check_database(live)
+
+    restart(base, "seeded base")
     subprocess.run(["bash", HERE / "snapshot-panel-db.sh", "--data-dir", data], check=True, timeout=30)
     snapshot, = work.glob("carbon-panel-db-*.sqlite")
     check_database(snapshot)
 
-    # A *new* pre-migration backup proves the candidate opened this database,
-    # not an empty one somewhere else. Leave crash recovery to the next panel.
-    pre_migrate = data / "carbon-panel.db.pre-migrate.bak"
-    pre_migrate.rename(work / "base.bak")
-    boot(work, candidate, "interrupt candidate", interrupt=True)
-    check_files()
-    check_database(pre_migrate)
-    boot(work, candidate, "recover candidate")
-    check_files()
-    check_database(live)
+    restart(candidate, "interrupt candidate", interrupt=True)
+    restart(candidate, "recover candidate")
 
     # Make a no-op restore observable. Only the stopped fixture's DB is copied back.
     with closing(sqlite3.connect(live)) as db, db:
@@ -176,9 +178,7 @@ def rehearse(work, base, candidate):
     check_files()
     subprocess.run([*rollback, snapshot], check=True, timeout=30)
     require(live.read_bytes() == snapshot.read_bytes(), "copy-back mismatch")
-    boot(work, base, "rollback base")
-    check_database(live)
-    check_files()
+    restart(base, "rollback base")
     print("PASS seeded SQLite inventory, identity, world and backup survived recreation, recovery and rollback")
 
 

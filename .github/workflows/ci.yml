@@ -81,6 +81,8 @@ jobs:
         run: bash deploy/panel/proxmox/test-install-carbon-panel.sh
       - name: Check standalone Compose bundles and staged product layouts
         run: bash deploy/panel/compose/test-qualify-compose.sh
+      - name: Check panel image recovery evidence offline
+        run: python3 -m unittest deploy.panel.compose.test_rehearse_panel_image
 
   test-backend:
     name: Backend Test Suite
