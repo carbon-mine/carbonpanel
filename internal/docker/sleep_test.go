@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 	"github.com/moby/moby/api/types/container"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

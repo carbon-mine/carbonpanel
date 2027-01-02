@@ -8,8 +8,8 @@ package ws
 import (
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 func TestRevokeSocketIdentityClearsPrivilegedState(t *testing.T) {

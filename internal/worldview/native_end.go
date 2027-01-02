@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/internal/worldlib"
-	"github.com/athNdev/carbon-panel/internal/worldterrain"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/worldterrain"
 )
 
 // nativeEndUnavailable describes an optional End failure after the active

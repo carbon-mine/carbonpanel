@@ -161,6 +161,12 @@ test('development binds are loopback unless LAN was explicitly selected; package
 	);
 });
 
+test('Air watches the backend and generated Go bindings', { skip: !process.versions.bun }, () => {
+	const config = readFileSync(join(import.meta.dirname, '..', '.air.toml'), 'utf8');
+	const { build } = Bun.TOML.parse(config) as { build: { include_dir: string[] } };
+	assert.deepEqual(build.include_dir.toSorted(), ['cmd', 'gen/go', 'internal']);
+});
+
 test('Air on PATH wins over GOBIN and GOPATH fallback', () => {
 	const root = temp();
 	const name = process.platform === 'win32' ? 'air.exe' : 'air';

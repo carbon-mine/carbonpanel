@@ -9,7 +9,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/module"
+	"carbonmine.dev/panel/internal/module"
 	"github.com/stretchr/testify/require"
 )
 

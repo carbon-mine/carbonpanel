@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/indexers/fuego"
+	"carbonmine.dev/panel/internal/indexers/fuego"
 )
 
 // DependencyRef describes a single mod dependency discovered during resolution.

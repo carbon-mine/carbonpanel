@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Named egress classes — Choice + Alternatives"
-description: "pkg/utils exposes three immutable EgressPolicy values, one per outbound"
+description: "Provider, webhook and archive requests each have a distinct egress policy."
 status: stable
 owners: [oss-runtime]
 sources:
@@ -10,7 +10,7 @@ sources:
 ---
 # Choice
 
-`pkg/utils` exposes three immutable `EgressPolicy` values, one per outbound
+`internal/platform/egress` exposes three immutable `EgressPolicy` values, one per outbound
 family. Provider egress carries a fixed host allowlist (known provider hosts
 plus the trusted indexer origin) and a private-target decision derived from the
 indexer's own policy; a public indexer still forces public-only and a private

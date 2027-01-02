@@ -200,7 +200,7 @@ proto:
 
 proto-clean:
 	@echo "Cleaning generated proto files..."
-	rm -rf pkg/proto
+	rm -rf gen/go
 	rm -rf web/src/lib/proto
 	@echo "Proto files cleaned!"
 
@@ -218,7 +218,9 @@ proto-format:
 
 proto-breaking:
 	@echo "Checking for breaking changes (using Docker)..."
-	$(BUF_RUN) breaking --against '.git#branch=main'
+	# Pull a missing image before the gate starts checking Buf diagnostics.
+	$(BUF_RUN) --version
+	python3 scripts/ci/proto_breaking.py --base refs/heads/main -- $(BUF_RUN)
 	@echo "Breaking change check complete!"
 
 # proto-install:

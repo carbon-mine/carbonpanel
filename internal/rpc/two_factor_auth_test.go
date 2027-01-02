@@ -10,8 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 )
 
 var twoFactorSelfServiceProcedures = []string{

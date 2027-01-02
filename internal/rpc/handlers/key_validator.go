@@ -10,10 +10,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // ValidateKeyRequest represents incoming request payload

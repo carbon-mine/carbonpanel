@@ -12,12 +12,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/metrics"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/metrics"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // DockerPoolStatsProvider supplies Docker client pool metrics (PERF-5).

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 	"github.com/go-gormigrate/gormigrate/v2"
 )
 

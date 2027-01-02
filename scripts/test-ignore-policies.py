@@ -72,7 +72,7 @@ INCLUDED = SOURCES + OIDC_CONFIG + (
     ".envrc", ".mcp.json", ".env.example", "config.example.yaml",
     "internal/backupcrypt/encrypt.go", "cmd/carbon-panel/main.go",
     "cmd/carbon-storage/main.go", "proto/carbonpanel/v1/backup.proto",
-    "pkg/proto/carbonpanel/v1/backup.pb.go", "web/package.json",
+    "gen/go/carbonpanel/v1/backup.pb.go", "web/package.json",
     "web/build/.gitkeep", "web/src/routes/servers/+page.svelte",
     # OSS-381: the /worlds source route must ship in packaged builds.
     "web/src/routes/worlds/+page.svelte",
@@ -143,7 +143,7 @@ def check_docker_context(directory):
         "cmd/status/templates/index.tmpl", "cmd/carbonpanel-mcp/main.go",
         "scripts/mcp/mcp_mock_controller.py", "internal/backupcrypt/encrypt.go", "cmd/carbon-storage/main.go",
         "cmd/carbon-panel/main.go", "proto/carbonpanel/v1/backup.proto",
-        "pkg/proto/carbonpanel/v1/backup.pb.go", "config.example.yaml",
+        "gen/go/carbonpanel/v1/backup.pb.go", "config.example.yaml",
         "web/package.json", "scripts/web-build.sh", ".env.example",
         "web/src/routes/servers/+page.svelte",
         "web/src/routes/worlds/+page.svelte",

@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs:
   - internal/ws/hub.go
   - internal/ws/console_node_test.go
-  - pkg/logger/log_resync_test.go
+  - internal/platform/logger/log_resync_test.go
   - scripts/manual-review/e2e/websocket-browser/socket.test.ts
   - web/src/lib/stores/websocket.svelte.ts
   - web/src/lib/stores/websocket.test.ts

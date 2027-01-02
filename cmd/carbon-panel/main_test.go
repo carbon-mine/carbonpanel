@@ -12,7 +12,7 @@ import (
 	"go/token"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // TestShouldAutoStartOnBoot_SkipsDeepSleeping is the MINE-172 regression guard.

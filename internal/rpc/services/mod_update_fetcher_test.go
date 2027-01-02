@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
 	"github.com/stretchr/testify/require"
 )
 

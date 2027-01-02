@@ -13,10 +13,10 @@ import (
 	"net/http"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/rpc/handlers"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
-	"github.com/athNdev/carbon-panel/internal/rpc/handlers"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // PackwizService exposes the generated contract for pack control. It delegates

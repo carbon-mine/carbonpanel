@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/staging"
+	"carbonmine.dev/panel/internal/storageworker"
 	"connectrpc.com/connect"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/staging"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
 	"github.com/google/uuid"
 )
 

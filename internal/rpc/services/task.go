@@ -14,18 +14,18 @@ import (
 	"errors"
 	"fmt"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/scheduler"
+	"carbonmine.dev/panel/internal/webhook"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/scheduler"
-	"github.com/athNdev/carbon-panel/internal/webhook"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -913,7 +913,7 @@ func validateWebhookConfig(cfg string) error {
 	}
 	// Reject loopback / link-local / metadata targets at configuration time so
 	// the operator gets a clear error instead of a silent delivery failure.
-	if _, err := utils.ValidateURLStatic(wcfg.URL, true); err != nil {
+	if _, err := egress.ValidateURLStatic(wcfg.URL, true); err != nil {
 		return fmt.Errorf("invalid webhook URL: %w", err)
 	}
 	if wcfg.PayloadTemplate != "" {

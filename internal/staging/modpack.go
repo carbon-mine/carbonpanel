@@ -14,9 +14,9 @@ import (
 	"sort"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/nodestorage"
 	"github.com/google/uuid"
 )
 

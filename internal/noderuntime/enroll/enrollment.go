@@ -26,7 +26,7 @@ import (
 	"sync"
 	"time"
 
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

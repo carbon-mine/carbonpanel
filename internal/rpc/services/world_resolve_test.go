@@ -12,10 +12,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/activity"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
 )
 
 // TestResolveWorldOperationRefusesAnActiveStagedDiscard proves the world

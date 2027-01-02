@@ -5,7 +5,7 @@ description: Upload sessions bind to their authenticated owner, the panel listen
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - pkg/upload
+  - internal/platform/upload
   - internal/rpc/services/upload.go
   - internal/rpc/handlers/upload.go
   - internal/command

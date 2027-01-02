@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 func newBlueMapTileStreamFixture(t *testing.T, upstream http.Handler, seeded bool, ttl time.Duration) (*proxyFixture, string) {

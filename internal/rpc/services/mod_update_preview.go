@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
 )
 
 // providerLookupPrefix marks a failed provider lookup so the preview can

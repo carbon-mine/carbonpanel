@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
 
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 )
 
 // FamilyServerClients owns the typed generated Connect clients used by the

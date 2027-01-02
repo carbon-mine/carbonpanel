@@ -32,9 +32,12 @@
 - [Explicit phase-result gate for every publication write](publication-phase-gate.md) — Every release side-effect phase checks direct results and verification outputs, and a terminal job fails an explicit publish when a required phase was skipped.
 - [Floating bar content clearance](floating-bar-content-clearance.md) — Form scrollports reserve the floating save/undo bar's published height so focused fields and in-header refusal reasons stay above it.
 - [Floating bar toast clearance](floating-bar-toast-clearance.md) — The toast viewport lifts above the floating save/undo bar at every width while the bar is mounted.
+- [Former public Docker log demultiplexer](public-log-demux.md) — Docker log decoding stays independent of RPC types but is now private to Panel.
+- [Former public runtime profile contract](public-runtime-profile.md) — Docker runtime and storage checks share one private implementation and a test-only contract suite.
 - [Frontend accessibility coverage](frontend-a11y-coverage.md) — Component and real application-route accessibility are tested in a real DOM and a real Chromium journey, not by matching source text.
 - [Frontend server inventory ownership](server-inventory.md) — Server reads, lifecycle requests and status presentation share generation guards and account-scoped state.
 - [Geyser safe bind default](geyser-safe-bind.md) — A standalone Geyser entrypoint defaults to a loopback Bedrock bind; an explicit BEDROCK_ADDRESS is the opt-in to wider exposure.
+- [Go module and generated client boundary](go-module-boundary.md) — External Go consumers import protobuf and Connect clients from carbonmine.dev/panel, not Panel implementation packages.
 - [Homepage entry paths and channel-neutral metadata](homepage-entry-paths.md) — Keep Install and the hosted live demo as the hero's two ways in, with samples subordinate and no version claim.
 - [Homepage UI fragments](homepage-fragments.md) — Render real panel feature components as isolated, browser-local homepage examples.
 - [Homepage UI fragments — Decision](homepage-fragments-decision.md) — The homepage reuses feature components consumed by the installed panel. It
@@ -66,7 +69,7 @@
 - [Module sidecar confinement parity](module-confinement-parity.md) — Module sidecars inherit the game-container HostConfig baseline; one named, permission-gated profile is the only relaxation.
 - [Multi-section schedule stage identity](multi-section-schedule-stage-identity.md) — Overview and Configuration stages in one run continue on the batch id and revision the previous successful staging mutation acknowledged, never on a later read.
 - [Named egress classes](egress-class-policy.md) — Provider, webhook and archive outbound requests use class-specific policy objects; loopback is a test-only opt-in and remote saves are staged.
-- [Named egress classes — Choice + Alternatives](egress-class-policy-choice.md) — pkg/utils exposes three immutable EgressPolicy values, one per outbound
+- [Named egress classes — Choice + Alternatives](egress-class-policy-choice.md) — Provider, webhook and archive requests each have a distinct egress policy.
 - [Named egress classes — Consequence](egress-class-policy-consequence.md) — New outbound families must construct a named policy rather than pass a bare
 - [Native AMD64 Proxmox managed template format](proxmox-managed-template-format.md) — A signed archive preserves Canonical rootfs records and stages the two managed node tools for native unprivileged Proxmox import.
 - [Native map assets use scoped World View sessions](native-worldview-transport.md) — Native terrain uses the existing authenticated World View session with a server-validated world binding.
@@ -90,9 +93,7 @@
 - [Public demo runtime boundary](public-demo-runtime-boundary.md) — Demo runtime isolates sign-in, browser state, and preview interactions.
 - [Public demo runtime seams](public-demo-runtime-seams.md) — Non-RPC guard policies, canonical fixture IDs and typed refusals keep the public demo navigable but unable to reach a real origin.
 - [Public demo Studio REST](public-demo-studio-rest.md) — Studio serves deterministic local packwiz records and refuses unsupported provider actions instead of faking success.
-- [Public Docker log demultiplexer](public-log-demux.md) — Downstream consumers can decode Docker log frames independently of the Panel RPC package.
 - [Public roadmap aggregate boundary](public-roadmap.md) — Serve a reviewed static roadmap and refresh candidate totals and epic progress independently of site publication.
-- [Public runtime profile contract](public-runtime-profile.md) — Effective Docker runtime and storage checks are a public package so callers share one implementation.
 - [Publication gates run from the trusted dispatch revision](publication-gate-provenance.md) — Privileged release gates use trusted code with explicit candidate paths, and registry platform evidence has one strict validator.
 - [Pull request CI scope and publication queues](ci-scope-and-publication-queues.md) — Use exact merge-tree evidence to scope platform fixtures and reserve the shared deployment queue for eligible writers.
 - [Read-only public demo artifact](public-demo-artifact.md) — Exact-main, host-neutral demo packaging with an immutable manifest, live Nightly recheck and retained last-good rollback.

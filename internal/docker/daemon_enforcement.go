@@ -8,7 +8,7 @@ package docker
 import (
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/runtimeprofile"
+	"carbonmine.dev/panel/internal/integration/runtimeprofile"
 	"github.com/moby/moby/api/types/system"
 )
 

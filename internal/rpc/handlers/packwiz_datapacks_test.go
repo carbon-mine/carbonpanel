@@ -16,11 +16,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/upload"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
 	"github.com/stretchr/testify/require"
 )
 

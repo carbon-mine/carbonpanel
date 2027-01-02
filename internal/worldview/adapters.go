@@ -18,7 +18,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 )
 
 // HTTPDoer is the narrow seam used by adapters and the proxy. *http.Client

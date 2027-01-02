@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 // TestSecretConfigAliasesAreRedacted guards the fix for the alias-endpoint

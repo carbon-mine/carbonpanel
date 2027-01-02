@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -306,7 +306,7 @@ func (i *LocalImporter) acquire(ctx context.Context, req ImportRequest, job *db.
 	i.updateJob(job, jobDownloaded, "")
 	client := i.client
 	if client == nil {
-		client = indexers.ProtectCredentialsOnRedirect(utils.NewSafeHTTPClient(importHTTPTimeout, false))
+		client = indexers.ProtectCredentialsOnRedirect(egress.NewSafeHTTPClient(importHTTPTimeout, false))
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, req.URL, nil)
 	if err != nil {
@@ -454,7 +454,7 @@ func validateRequest(req ImportRequest) error {
 		if strings.TrimSpace(req.URL) == "" {
 			return fmt.Errorf("%w: url is required for url source", ErrInvalidImportRequest)
 		}
-		if _, err := utils.ValidateURLStatic(req.URL, false); err != nil {
+		if _, err := egress.ValidateURLStatic(req.URL, false); err != nil {
 			return fmt.Errorf("%w: invalid source url: %w", ErrInvalidImportRequest, err)
 		}
 		return nil

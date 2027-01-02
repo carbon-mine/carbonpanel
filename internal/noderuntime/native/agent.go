@@ -9,8 +9,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/noderuntime/enroll"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/noderuntime/enroll"
 )
 
 // Plan is the complete, disposable output of one host-native preflight. It is

@@ -18,9 +18,9 @@ import (
 	"strings"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // fixtureWorld writes a realistic, non-trivial server data root. The world and

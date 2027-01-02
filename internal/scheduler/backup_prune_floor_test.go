@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // The rules the backup guide gives for the retention options

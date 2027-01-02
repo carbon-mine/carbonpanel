@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )

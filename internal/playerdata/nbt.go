@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	db "github.com/athNdev/carbon-panel/internal/db"
+	db "carbonmine.dev/panel/internal/db"
 )
 
 // Minimal Named Binary Tag reader. It is deliberately read-only, bounded and

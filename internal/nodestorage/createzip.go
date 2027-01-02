@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 // CreateZip walks source paths through acc and writes a zip to destRel through

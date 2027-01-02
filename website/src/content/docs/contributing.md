@@ -27,12 +27,17 @@ documentation fixes are welcome.
 
 | Path | Contents |
 | --- | --- |
-| `cmd/`, `internal/`, `pkg/` | Go backend: RPC services, Docker runtime, storage, scheduler, proxy. |
-| `proto/` | Protobuf definitions. The Go and TypeScript code is generated from them. |
+| `cmd/`, `internal/` | Go backend: RPC services, Docker runtime, storage, scheduler, proxy. |
+| `proto/` | Protobuf definitions for the Go and TypeScript bindings. |
+| `gen/go/` | Generated Go messages and Connect clients. |
 | `web/` | SvelteKit console (Svelte 5, Bun, Carbon design tokens) and Go embed package. |
 | `website/`, `docs/` | Website and documentation sources. |
 | `knowledge/` | Agent-facing context base. |
 | `scripts/` | Build, review and verification tooling. |
+
+For existing Go integrations, read the
+[Go module migration notice](https://github.com/carbon-mine/carbonpanel/blob/main/docs/development/go-module-migration.md)
+before changing imports. The TypeScript bindings stay in `web/src/lib/proto/`.
 
 ## Build and verify
 

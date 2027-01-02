@@ -5,11 +5,11 @@ description: The panel and the game container share a bind mount but not a uid, 
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - pkg/files/ownership.go
+  - internal/platform/files/ownership.go
   - internal/rpc/services/file.go
   - internal/hostmount
   - internal/docker/runtime_profile.go
-  - pkg/runtimeprofile
+  - internal/integration/runtimeprofile
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md

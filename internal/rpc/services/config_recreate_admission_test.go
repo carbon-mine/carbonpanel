@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestConfigRecreateIsGated proves a config-driven container recreation

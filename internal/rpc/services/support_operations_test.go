@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/health"
+	"carbonmine.dev/panel/internal/metrics"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/health"
-	"github.com/athNdev/carbon-panel/internal/metrics"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // TestAddOperationsToBundleRecordsAnUncertainOutcome is the regression for the

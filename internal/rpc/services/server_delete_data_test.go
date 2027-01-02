@@ -13,11 +13,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage/testmount"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage/testmount"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 func TestDeleteServerRemovesLocalDataBeforeTheRow(t *testing.T) {

@@ -1429,7 +1429,9 @@ def package(args):
         # Git tag, displayed SemVer and archive filename are separate fields.
         info.update({"git_tag": product["git_tag"], "semver": product["semver"]})
     environment = {**os.environ, "CGO_ENABLED": "0", "GOOS": args.goos, "GOARCH": args.goarch}
-    flags = f"-s -w -X github.com/athNdev/carbon-panel/internal/buildinfo.Version={display} -X github.com/athNdev/carbon-panel/internal/buildinfo.Commit={commit} -X github.com/athNdev/carbon-panel/internal/buildinfo.Date={date}"
+    flags = (f"-s -w -X carbonmine.dev/panel/internal/buildinfo.Version={display} "
+             f"-X carbonmine.dev/panel/internal/buildinfo.Commit={commit} "
+             f"-X carbonmine.dev/panel/internal/buildinfo.Date={date}")
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     members = []
@@ -1442,7 +1444,8 @@ def package(args):
             # Each release target runs on a matching native runner. This checks
             # the actual shipped CLI without configuration, Docker or data I/O.
             reported = run(str(binary), "--version", cwd=temporary)
-            if not reported.startswith(f"{program} {display} ") or commit not in reported:
+            expected = f"{program} {display} (commit {commit}; built {date}; {args.goos}/{args.goarch})"
+            if reported != expected:
                 raise ValueError(f"Incorrect embedded version: {reported}")
             print(reported, flush=True)
             members.append((name, binary.read_bytes(), 0o755))

@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/hostmount"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/nodestorage/testmount"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/hostmount"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage/testmount"
 )
 
 // TestCreateContainerWorldQuotaMeasuresControllerVisibleWorld pins that a set

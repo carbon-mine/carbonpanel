@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 func TestStopWindow(t *testing.T) {

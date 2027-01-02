@@ -1,4 +1,4 @@
-module github.com/athNdev/carbon-panel
+module carbonmine.dev/panel
 
 go 1.26.12
 

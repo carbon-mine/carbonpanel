@@ -18,8 +18,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 // Platform keys used by Hangar for platformDependencies and downloads maps.

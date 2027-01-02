@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )

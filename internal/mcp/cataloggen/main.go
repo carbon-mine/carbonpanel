@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	_ "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	_ "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/rbac"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )

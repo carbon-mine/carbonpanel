@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/stretchr/testify/require"
 )
 

@@ -13,9 +13,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // maxListedIncompatible bounds the per-file list in the version-change

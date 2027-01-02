@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	db "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	db "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestPlanReconcile exercises the pure adopt/orphan/quarantine/foreign/skip decision in

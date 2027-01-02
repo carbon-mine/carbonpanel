@@ -426,9 +426,9 @@ def build_candidate(workspace, version, commit, local_binary=None, go_binary="go
         env = {**os.environ, "CGO_ENABLED": "0"}
         ldflags = (
             "-s -w "
-            "-X github.com/athNdev/carbon-panel/internal/buildinfo.Version=%s "
-            "-X github.com/athNdev/carbon-panel/internal/buildinfo.Commit=%s "
-            "-X github.com/athNdev/carbon-panel/internal/buildinfo.Date=disposable-rehearsal"
+            "-X carbonmine.dev/panel/internal/buildinfo.Version=%s "
+            "-X carbonmine.dev/panel/internal/buildinfo.Commit=%s "
+            "-X carbonmine.dev/panel/internal/buildinfo.Date=disposable-rehearsal"
         ) % (version, commit)
         subprocess.run([go_binary, "build", "-trimpath", "-buildvcs=false",
                         "-ldflags", ldflags, "-o", str(binary), "./cmd/carbon-panel"],
@@ -436,8 +436,11 @@ def build_candidate(workspace, version, commit, local_binary=None, go_binary="go
     if not binary.is_file():
         raise RehearsalError("candidate binary missing: %s" % binary)
     reported = binary_version(binary)
-    if version not in reported or commit not in reported:
-        raise RehearsalError("candidate --version does not carry version/commit: %s" % reported)
+    expected = f"carbon-panel {version} (commit {commit}; built "
+    if not local_binary:
+        expected += "disposable-rehearsal; "
+    if not reported.startswith(expected):
+        raise RehearsalError("candidate --version does not match build metadata: %s" % reported)
     return binary, {
         "version": version,
         "commit": commit,

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/noderuntime/native"
+	"carbonmine.dev/panel/internal/noderuntime/native"
 )
 
 func rootlessDaemonSpec() DaemonSpec {

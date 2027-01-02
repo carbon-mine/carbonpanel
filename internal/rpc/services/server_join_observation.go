@@ -8,9 +8,9 @@ package services
 import (
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/health"
-	"github.com/athNdev/carbon-panel/internal/metrics"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/health"
+	"carbonmine.dev/panel/internal/metrics"
 )
 
 // joinProbeFromMetrics copies already-collected SLP or RCON freshness. It

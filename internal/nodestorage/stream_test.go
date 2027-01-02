@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 func TestStreamTransactionsPreserveTarget(t *testing.T) {

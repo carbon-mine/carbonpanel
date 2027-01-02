@@ -29,12 +29,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/bluemapsetup"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/hostmount"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/worldview"
+	"carbonmine.dev/panel/internal/bluemapsetup"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/hostmount"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/worldview"
 )
 
 const (

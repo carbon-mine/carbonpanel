@@ -18,12 +18,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/indexers/fuego"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers/fuego"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -15,14 +15,14 @@ import (
 	"strings"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/activity"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/nodescan"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/nodescan"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -588,7 +588,7 @@ func isNumericAddressPart(part string) bool {
 
 // validateNodeIP allows loopback (a locally exposed Docker daemon) and RFC1918
 // (homelab nodes) while refusing link-local/metadata, unspecified and multicast
-// addresses. utils.ValidateIP is stricter than Docker nodes need (it always
+// addresses. egress.ValidateIP is stricter than Docker nodes need (it always
 // refuses loopback), so the policy lives here.
 func validateNodeIP(ip net.IP) error {
 	if ip == nil {

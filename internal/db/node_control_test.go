@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 func TestNodeControlGetNodeByEnrollmentID(t *testing.T) {

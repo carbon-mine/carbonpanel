@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
 )
 
 type faultingStateStore struct {

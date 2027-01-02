@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"carbonmine.dev/panel/internal/docker"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/docker"
 )
 
 // The compatibility rules themselves are covered at the resolved-config seam

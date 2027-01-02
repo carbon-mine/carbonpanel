@@ -26,20 +26,20 @@ import (
 	"strings"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/indexers"
+	_ "carbonmine.dev/panel/internal/indexers/fuego"
+	_ "carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	_ "github.com/athNdev/carbon-panel/internal/indexers/fuego"
-	_ "github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
-	"github.com/athNdev/carbon-panel/pkg/upload"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -789,9 +789,9 @@ func (s *ModpackService) ImportRemoteModpack(ctx context.Context, req *connect.R
 	// exposed through MCP) can no longer unlock private targets on its own.
 	// Loopback and link-local stay blocked for every class in production;
 	// Go test fixtures opt in explicitly with DISCO_ALLOW_LOOPBACK_TEST=1.
-	redactedURL := utils.RedactURL(rawURL)
-	archivePolicy := utils.ArchiveEgressPolicy(false, "")
-	parsedURL, err := utils.ValidateURLForEgress(rawURL, archivePolicy)
+	redactedURL := egress.RedactURL(rawURL)
+	archivePolicy := egress.ArchiveEgressPolicy(false, "")
+	parsedURL, err := egress.ValidateURLForEgress(rawURL, archivePolicy)
 	if err != nil {
 		s.log.Warn("archive egress policy blocked remote modpack URL %s: %v", redactedURL, err)
 		return nil, connect.NewError(connect.CodeInvalidArgument,
@@ -801,7 +801,7 @@ func (s *ModpackService) ImportRemoteModpack(ctx context.Context, req *connect.R
 	s.log.Info("Starting remote modpack download from URL: %s", redactedURL)
 
 	// One policy object guards the initial request, dial time and redirects.
-	client := utils.NewSafeHTTPClientForEgress(10*time.Minute, archivePolicy)
+	client := egress.NewSafeHTTPClientForEgress(10*time.Minute, archivePolicy)
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
 	if err != nil {

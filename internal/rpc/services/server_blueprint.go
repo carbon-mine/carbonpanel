@@ -8,8 +8,8 @@ package services
 import (
 	"fmt"
 
-	"github.com/athNdev/carbon-panel/internal/blueprint"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/blueprint"
 )
 
 // applyResolvedBlueprint copies a qualified catalog seed onto a create

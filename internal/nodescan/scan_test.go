@@ -2,10 +2,10 @@
 package nodescan
 
 import (
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 	"context"
 	"errors"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
 	"testing"
 	"time"
 )

@@ -57,15 +57,15 @@ gofmt_changes() {
 }
 
 # Part of main is not gofmt-clean, so report only what this branch adds.
-# pkg/proto is generated and is excluded here as it is in .golangci.yml.
+# gen/go is generated and is excluded here as it is in .golangci.yml.
 go_format() {
 	local gofmt change old file status=0
 	local -x LC_ALL=C # BSD tr rejects some source bytes in a UTF-8 locale
 	gofmt="$(go env GOROOT)" || return
 	gofmt="$gofmt/bin/gofmt"
 	# NUL-separated: a status, then the path. A rename has the old path first.
-	git diff --name-status -z --find-renames --diff-filter=d "$base" -- '*.go' ':!pkg/proto' >"$tmp/changes" || return
-	git ls-files -z --others --exclude-standard -- '*.go' ':!pkg/proto' >"$tmp/untracked" || return
+	git diff --name-status -z --find-renames --diff-filter=d "$base" -- '*.go' ':!gen/go' >"$tmp/changes" || return
+	git ls-files -z --others --exclude-standard -- '*.go' ':!gen/go' >"$tmp/untracked" || return
 	while IFS= read -r -d '' file; do
 		printf 'A\0%s\0' "$file"
 	done <"$tmp/untracked" >>"$tmp/changes"

@@ -13,8 +13,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/containerd/errdefs"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // changedStopOnlyFields reports which restart-bound runtime values an immediate

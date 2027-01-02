@@ -600,7 +600,28 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /persist-credentials: false/);
   assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
 
-  assert.match(byId.get('proto-breaking'), /BASE_SHA: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n        run: buf breaking --against "\.git#ref=\$BASE_SHA"/);
+  assert.match(byId.get('test-windows-files'), /^        run: go test -count=1 \.\/internal\/platform\/files \.\/internal\/config \.\/internal\/proxy \.\/internal\/module$/m);
+});
+
+test('Buf compares PRs to refreshed main and merge groups only to their queued base', () => {
+  const job = jobSection(read('ci.yml'), 'proto-breaking');
+  assert.doesNotMatch(job, /^    if:|^ +continue-on-error:/m);
+  assert.match(job, /^          fetch-depth: 0$/m);
+  const commands = job.split(/\n(?=      - )/).filter(step => /^(?:      - |        )run:/m.test(step));
+  assert.deepEqual(commands.map(step => step.trim()), [
+    `- name: Fetch base branch for Buf
+        if: github.event_name != 'merge_group'
+        run: git fetch origin +refs/heads/main:refs/remotes/origin/main`,
+    '- run: python3 -m unittest scripts.ci.test_proto_breaking',
+    `- name: buf breaking
+        if: github.event_name != 'merge_group'
+        run: python3 scripts/ci/proto_breaking.py --base refs/remotes/origin/main`,
+    `- name: buf breaking against queued base
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: \${{ github.event.merge_group.base_sha }}
+        run: python3 scripts/ci/proto_breaking.py --base-sha "$BASE_SHA"`,
+  ]);
 });
 
 test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', () => {

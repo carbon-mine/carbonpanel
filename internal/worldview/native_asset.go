@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/worldterrain"
+	"carbonmine.dev/panel/internal/worldterrain"
 )
 
 const nativeManifestPath = "native/manifest.json"

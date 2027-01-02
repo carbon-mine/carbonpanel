@@ -17,8 +17,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 // BaseURL is a var (not const) so tests can point the client at an httptest server.

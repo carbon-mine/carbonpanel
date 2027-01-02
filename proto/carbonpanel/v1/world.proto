@@ -10,7 +10,7 @@ package carbonpanel.v1;
 import "carbonpanel/v1/common.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1";
+option go_package = "carbonmine.dev/panel/gen/go/carbonpanel/v1;carbonpanelv1";
 
 // World Library control plane. Library revisions are immutable; a bound server
 // always receives a private writable clone. Empty server_id scopes are not

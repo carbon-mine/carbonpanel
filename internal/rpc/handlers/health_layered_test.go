@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/health"
+	"carbonmine.dev/panel/internal/health"
 )
 
 func layeredSnapshot(db, runtime, routes health.State) health.Snapshot {

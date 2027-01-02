@@ -12,7 +12,7 @@ import (
 	"reflect"
 	"strings"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // Typed locator failures. Callers can distinguish an unknown node from a node

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 func newSnapshotTestEngine(t *testing.T, maxSnapshots int) (*Engine, *storage.Store) {

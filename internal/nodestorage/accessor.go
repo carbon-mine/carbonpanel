@@ -20,7 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 // ErrUnavailable reports that the owning node's storage adapter is not

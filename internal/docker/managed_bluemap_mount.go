@@ -15,9 +15,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/alias"
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/hostmount"
+	"carbonmine.dev/panel/internal/alias"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/hostmount"
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"

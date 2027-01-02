@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/health"
-	"github.com/athNdev/carbon-panel/internal/metrics"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/health"
+	"carbonmine.dev/panel/internal/metrics"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/stretchr/testify/require"
 )
 

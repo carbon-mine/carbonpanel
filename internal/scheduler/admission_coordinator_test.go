@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/serverruntime"
-	"github.com/athNdev/carbon-panel/internal/staging"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
+	"carbonmine.dev/panel/internal/staging"
 )
 
 // scheduledStartGate blocks one Docker start so a scheduled task can hold the

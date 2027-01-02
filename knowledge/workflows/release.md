@@ -51,6 +51,9 @@ and served docs using the repository that owns the publication workflow.
 
 Make and the module workflow name only Geyser and Status, never other
 products or fixtures. Historical builds use their own checkout's recipes.
+Stamp Panel and storage using that revision's `internal/buildinfo` import path.
+Check version, commit and date in both binaries. Verify [Go module availability](../decisions/go-module-boundary.md)
+separately from product tags.
 PR checks compare the verified base parent to the build's merge tree. Shared
 controls or ambiguity rehearse both modules. Both launcher OS checks run unless
 the verified diff touches only Geyser or Status source, recipes or their ignore

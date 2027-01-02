@@ -4,14 +4,14 @@ title: "Container privileges — Review (part 2)"
 description: "Re-verified 2026-11-17 by agent:cursor: the same preflight still runs after"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, pkg/runtimeprofile, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
-verified: { by: agent:opencode, at: 2026-11-19 }
+code_refs: [internal/docker, internal/integration/runtimeprofile, internal/testkit/runtimecontract, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
+verified: { by: agent:codex, at: 2027-01-02 }
 sources:
   - title: Parent concept
     resource: container-privileges.md
 ---
 Re-verified `2026-11-17` by `agent:cursor`: the same preflight still runs after
-overrides. The rule implementation moved to `pkg/runtimeprofile`, and
+overrides. The rule implementation moved to the then-public `runtimeprofile`, and
 `internal/docker` calls it. Default hardening still uses that package's
 bootstrap capability list.
 

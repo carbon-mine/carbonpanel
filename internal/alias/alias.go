@@ -17,8 +17,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	models "github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/config"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 var (

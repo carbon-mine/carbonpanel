@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 func TestEnablesWorldSaves(t *testing.T) {

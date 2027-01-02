@@ -13,15 +13,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/command"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/metrics"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/playeradapters"
-	"github.com/athNdev/carbon-panel/internal/playerdata"
-	"github.com/athNdev/carbon-panel/internal/playerskin"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/command"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/metrics"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/playeradapters"
+	"carbonmine.dev/panel/internal/playerdata"
+	"carbonmine.dev/panel/internal/playerskin"
 )
 
 // This file owns the seam between PlayerService's small local ports and the

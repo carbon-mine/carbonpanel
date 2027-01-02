@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/platform/egress"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 )
@@ -653,7 +653,7 @@ func validateConfig(cfg *Config) error {
 	// silently falling back to direct egress; the diagnostic never includes the
 	// value, which may carry proxy credentials.
 	if proxyURL := strings.TrimSpace(cfg.ProviderEgressProxyURL); proxyURL != "" {
-		if err := utils.ValidateProxyURL(proxyURL); err != nil {
+		if err := egress.ValidateProxyURL(proxyURL); err != nil {
 			return fmt.Errorf("provider_egress_proxy_url is invalid: %w", err)
 		}
 	}

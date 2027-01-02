@@ -17,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/bluemapdiscovery"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/worldview"
+	"carbonmine.dev/panel/internal/bluemapdiscovery"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/worldview"
 )
 
 // TestOSS388LiveDiscoveredRendererThroughRealProxy is a packaged, opt-in

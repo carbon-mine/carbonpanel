@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // This file implements the read-only compatibility detect/infer/unknown

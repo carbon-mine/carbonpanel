@@ -8,9 +8,9 @@ package docker
 import (
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/hostmount"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/hostmount"
 	"github.com/moby/moby/api/types/container"
 )
 

@@ -41,8 +41,9 @@ sources:
   Run the remaining race packages in parallel. Main retains the original unsharded
   race command for exact-commit publication qualification.
 - Keep the module selector's old and current paths and package initializers in
-  both build-input filters and the shared controls. Changes to those inputs
-  require both module images and the launcher.
+  both build-input filters and shared controls; they require both images and the launcher.
+- Select Status for generated Go changes on either side of the move. Only
+  `gen/go` is a current binding input to its Docker build.
 - Mirror followers that cannot write use no shared publication queue. A
   read-only `gate` job verifies `workflow_dispatch` on `main` or a successful
   publication-verification step inside the triggering attempt of an allowlisted
@@ -53,7 +54,6 @@ sources:
   `gate` closed without locking the queue.
 
 # Read next
-
 - [Release workflow](../workflows/release.md)
 - [Channel promotion recovery](channel-promotion-recovery.md)
 - [Code scanning and contributor review coverage](code-scanning-and-review-coverage.md)

@@ -9,11 +9,11 @@ package handlers
 import (
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/download"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/download"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 func newDownloadTestEnforcer(t *testing.T, perms []rbac.Permission) *rbac.Enforcer {

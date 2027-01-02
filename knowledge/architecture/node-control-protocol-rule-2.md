@@ -4,7 +4,7 @@ title: "Node control protocol — Rule (part 2)"
 description: Node control stays separate from the panel RPC surface and uses explicit enrollment domains.
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1/node_control.proto, pkg/proto/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/rpc/node_control_contract_test.go]
+code_refs: [proto/carbonpanel/v1/node_control.proto, gen/go/carbonpanel/v1/carbonpanelv1connect/node_control.connect.go, internal/db/models.go, internal/db/migrations.go, internal/rpc/node_control_contract_test.go]
 sources:
   - title: Parent concept
     resource: node-control-protocol.md

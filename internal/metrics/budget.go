@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // Budget is a measured resource budget or an explicit unknown state. Value is

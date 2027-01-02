@@ -25,8 +25,8 @@ import (
 	"text/template"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/egress"
 	"github.com/google/uuid"
 )
 
@@ -155,7 +155,7 @@ func Deliver(ctx context.Context, cfg Config, payload *Payload) Result {
 
 	// The receiver is the operator-configured webhook URL, which is also the
 	// explicit grant. Bind it once so every attempt uses the same policy.
-	receiverPolicy := utils.WebhookEgressPolicy(cfg.URL)
+	receiverPolicy := egress.WebhookEgressPolicy(cfg.URL)
 
 	var last Result
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -188,7 +188,7 @@ func Deliver(ctx context.Context, cfg Config, payload *Payload) Result {
 	return last
 }
 
-func deliverOnce(ctx context.Context, cfg Config, payload *Payload, receiverPolicy utils.EgressPolicy) Result {
+func deliverOnce(ctx context.Context, cfg Config, payload *Payload, receiverPolicy egress.EgressPolicy) Result {
 	start := time.Now()
 	result := Result{}
 
@@ -205,9 +205,9 @@ func deliverOnce(ctx context.Context, cfg Config, payload *Payload, receiverPoli
 	}
 	// Reject a receiver outside the explicit grant before building a request.
 	// The failure is counted as a normal attempt, preserving retry semantics.
-	if _, err := utils.ValidateURLForEgress(cfg.URL, receiverPolicy); err != nil {
+	if _, err := egress.ValidateURLForEgress(cfg.URL, receiverPolicy); err != nil {
 		result.ErrorMessage = fmt.Sprintf("webhook egress policy blocked receiver %s: %v",
-			utils.RedactURL(cfg.URL), err)
+			egress.RedactURL(cfg.URL), err)
 		result.DurationMs = time.Since(start).Milliseconds()
 		return result
 	}
@@ -240,7 +240,7 @@ func deliverOnce(ctx context.Context, cfg Config, payload *Payload, receiverPoli
 	// for homelab devices like Home Assistant. The class policy also pins every
 	// redirect to the same origin, so a receiver cannot bounce the request into
 	// panel-internal or metadata endpoints.
-	client := utils.NewSafeHTTPClientForEgress(timeout, receiverPolicy)
+	client := egress.NewSafeHTTPClientForEgress(timeout, receiverPolicy)
 	resp, err := client.Do(req)
 	result.DurationMs = time.Since(start).Milliseconds()
 	if err != nil {

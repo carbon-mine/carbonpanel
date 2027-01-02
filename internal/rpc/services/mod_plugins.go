@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 // PluginDirectory resolves the directory where the server's loader stores
