@@ -254,7 +254,8 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 	log.Info("Server stopped")
 	joinWorkers()
 	// A listener failure is not an operator request to stop running worlds.
-	// Give the final scan its own budget, independent of handler drainage.
+	// Bound admission separately from handler drainage. An admitted stop
+	// can outlive this scan deadline to give the JVM time to save.
 	if orderly {
 		stopCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -273,6 +274,10 @@ func stopManagedContainers(ctx context.Context, log *logger.Logger, store *stora
 	for _, server := range servers {
 		if !shutdownCandidate(server) {
 			continue
+		}
+		if err := ctx.Err(); err != nil {
+			log.Error("Managed container shutdown scan ended before all servers were checked: %v", err)
+			return
 		}
 		if err := stopManagedContainer(ctx, log, store, pool, server); err != nil {
 			log.Error("Failed to stop server %s on node %s: %v", server.ID, server.NodeID, err)
@@ -335,12 +340,15 @@ func stopManagedContainer(ctx context.Context, log *logger.Logger, store *storag
 	}
 	// Inspection leaves time for another operation to claim the server.
 	// Only the journal owner may issue the stop commands.
-	return operation.RunJournaled(ctx, store, log, current, "stop", "", func() error {
+	_, err = operation.RunJournaledOutcome(ctx, store, log, current, "stop", "", "", func(ctx context.Context) (bool, error) {
 		if err := ctx.Err(); err != nil {
-			return err
+			return false, err
 		}
 		log.Info("Stopping managed container for server: %s", current.Name)
-		_, err := cli.StopContainer(ctx, actual.ID)
-		return err
+		// Even the game command can take effect without a reply. Keep the
+		// journal lock for recovery unless the stop is confirmed.
+		err := cli.StopContainerForShutdown(ctx, actual.ID)
+		return err != nil, err
 	})
+	return err
 }

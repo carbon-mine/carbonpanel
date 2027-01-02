@@ -12,6 +12,7 @@ import (
 
 	models "carbonmine.dev/panel/internal/db"
 	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
 
@@ -80,6 +81,39 @@ func clampStopWindow(d time.Duration) time.Duration {
 		return MaxStopWindow
 	}
 	return d
+}
+
+// StopContainerForShutdown finishes an admitted stop independently of the
+// scan deadline. Only Docker may escalate, after the full save window. An
+// error means the stop is unconfirmed, not that it is safe to retry.
+func (c *Client) StopContainerForShutdown(ctx context.Context, containerID string) error {
+	if c.logStreamer != nil {
+		c.logStreamer.StopStreaming(containerID)
+	}
+	ctx = context.WithoutCancel(ctx)
+	gameCtx, cancelGame := context.WithTimeout(ctx, 5*time.Second)
+	_ = (clientStopDriver{c: c}).RequestGameStop(gameCtx, containerID)
+	cancelGame()
+
+	// Leave time for the daemon's response in addition to the save window.
+	stopCtx, cancelStop := context.WithTimeout(ctx, DefaultStopWindow+defaultAPITimeout)
+	timeout := StopTimeoutSeconds(DefaultStopWindow)
+	_, err := c.docker.ContainerStop(stopCtx, containerID, client.ContainerStopOptions{Timeout: &timeout})
+	cancelStop()
+	if err == nil {
+		return nil
+	}
+
+	// A lost reply can race a save still in progress. Observe the same ID
+	// once, without unpausing, retrying the stop or sending a separate kill.
+	inspectCtx, cancelInspect := context.WithTimeout(ctx, defaultAPITimeout)
+	defer cancelInspect()
+	result, inspectErr := c.docker.ContainerInspect(inspectCtx, containerID, client.ContainerInspectOptions{})
+	state := result.Container.State
+	if inspectErr == nil && result.Container.ID == containerID && state != nil && state.Status == container.StateExited && !state.Running {
+		return nil
+	}
+	return errors.Join(err, inspectErr)
 }
 
 // stopDriver is the stop ladder: ask the game to save, then let Docker wait
