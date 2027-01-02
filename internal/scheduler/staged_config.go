@@ -13,11 +13,11 @@ import (
 	"net"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/serverruntime"
-	"github.com/athNdev/carbon-panel/internal/staging"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/serverruntime"
+	"carbonmine.dev/panel/internal/staging"
 )
 
 // applyDueStagedConfigs used to merge a due cron diff into the live

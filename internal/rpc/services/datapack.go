@@ -16,17 +16,17 @@ import (
 	"strings"
 	"sync"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/upload"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 )
 
 // DatapackService manages datapack discovery and installation. Datapacks are
@@ -311,7 +311,7 @@ func (s *DatapackService) InstallDatapack(ctx context.Context, req *connect.Requ
 		if errors.As(err, &urlErr) {
 			cause = urlErr.Err
 		}
-		s.log.Error("Failed to download datapack %s: %v", utils.RedactURL(file.DownloadURL), cause)
+		s.log.Error("Failed to download datapack %s: %v", egress.RedactURL(file.DownloadURL), cause)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("failed to download datapack"))
 	}
 

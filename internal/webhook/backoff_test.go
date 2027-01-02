@@ -72,7 +72,7 @@ func TestComputeBackoffDefaultsAndZeroBase(t *testing.T) {
 // TestDeliverClampsMaxRetries proves an absurd MaxRetries cannot turn into an
 // unbounded number of delivery attempts.
 //
-// No live HTTP target is used: the SSRF guard in utils.NewSafeHTTPClient
+// No live HTTP target is used: the SSRF guard in egress.NewSafeHTTPClientForEgress
 // refuses loopback, so each attempt fails immediately without a request. That
 // is exactly the shape needed to prove the loop converges - before the clamp
 // the loop body was a no-op iteration, so MaxInt32 retries would spin for a

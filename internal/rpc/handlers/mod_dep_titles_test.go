@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

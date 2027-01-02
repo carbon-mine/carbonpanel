@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/noderuntime/native"
+	"carbonmine.dev/panel/internal/noderuntime/native"
 )
 
 // INTEGRATION (OSS-376 / OSS-379)

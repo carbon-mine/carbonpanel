@@ -10,7 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
+	"carbonmine.dev/panel/internal/activity"
 )
 
 // AuditLogger is the narrow seam for the activity trail. Tests use a recorder;

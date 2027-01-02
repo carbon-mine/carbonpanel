@@ -24,6 +24,13 @@ site, follow [Build and verify](../../docs/deployment/website-publishing.md#buil
 make proto-lint
 ```
 
+With native Buf and the console dependencies installed, run
+`bun scripts/proto-generate.mjs --check` for the tracked Go and TypeScript
+outputs. For a [binding migration](../decisions/go-module-boundary.md), also
+regenerate twice, comparing `web/static/schemav1.yaml` and
+`website/public/schemav1.yaml` separately. Run `make proto-breaking` against a
+verified local `main`.
+
 # Knowledge
 
 ```sh

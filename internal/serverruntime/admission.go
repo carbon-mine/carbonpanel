@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 type AdmissionKind int

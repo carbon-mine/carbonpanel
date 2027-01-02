@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 	"gorm.io/gorm"
 )
 

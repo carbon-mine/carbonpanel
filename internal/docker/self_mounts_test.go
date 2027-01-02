@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/hostmount"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/hostmount"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // selfInspectServer answers the inspect call for this process's own hostname.

@@ -10,7 +10,7 @@ import (
 	"errors"
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 type locatorStore struct {

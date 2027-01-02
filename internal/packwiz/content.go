@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 // ContentPatch is a partial update for one metafile. Nil fields are left alone,

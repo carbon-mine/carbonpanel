@@ -11,9 +11,9 @@ import (
 	"net"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 func loopbackTestListeners() ListenerFactory {

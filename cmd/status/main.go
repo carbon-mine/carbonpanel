@@ -22,9 +22,9 @@ import (
 	"sync"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"connectrpc.com/connect"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 )
 
 // Template functions for arithmetic operations

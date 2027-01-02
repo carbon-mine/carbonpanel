@@ -4,7 +4,7 @@ title: "RPC contract — Rule"
 description: "Every frontend or CLI call goes through a service defined in"
 status: stable
 owners: [oss-runtime]
-code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, web/src/lib/proto, internal/nodescan]
+code_refs: [proto/carbonpanel/v1, internal/rpc, buf.gen.yaml, gen/go/carbonpanel/v1, web/src/lib/proto, internal/nodescan]
 sources:
   - title: Parent concept
     resource: rpc-contract.md

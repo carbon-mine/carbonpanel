@@ -2,13 +2,13 @@
 package handlers
 
 import (
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/rbac"
 	"context"
 	"encoding/json"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"net/http"
 	"net/http/httptest"

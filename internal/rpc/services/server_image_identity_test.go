@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/db"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 func TestUpdateServerImageFailureKeepsTheAppliedImage(t *testing.T) {

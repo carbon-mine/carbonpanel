@@ -29,7 +29,7 @@ class ModuleBuildScopeTests(unittest.TestCase):
         for path, modules, skip_launcher in (
             ("cmd/geyser/main.go", ("geyser",), True),
             ("cmd/status/templates/index.tmpl", ("status",), True),
-            ("pkg/proto/carbonpanel/v1/proxy.pb.go", ("status",), False),
+            ("gen/go/carbonpanel/v1/proxy.pb.go", ("status",), False),
             ("proto/carbonpanel/v1/proxy.proto", ("status",), False),
             ("deploy/geyser/Dockerfile.geyser.dockerignore", ("geyser",), True),
             ("deploy/status/Dockerfile.status", ("status",), True),
@@ -42,6 +42,30 @@ class ModuleBuildScopeTests(unittest.TestCase):
         self.assertEqual(scope.scope_for_paths([
             "cmd/geyser/main.go", "cmd/status/main.go",
         ]), (scope.MODULES, True))
+
+    def test_binding_move_selects_status_and_launcher_on_either_side(self):
+        triggers = workflow("build-inputs")["on"]
+        moved = []
+        for root in ("pkg/proto", "gen/go"):
+            for event in ("pull_request", "push"):
+                self.assertIn(f"{root}/**", triggers[event]["paths"])
+            path = f"{root}/carbonpanel/v1/backup.pb.go"
+            moved.append(path)
+            self.assertEqual(scope.scope_for_paths([path]), (("status",), False))
+        self.assertEqual(scope.scope_for_paths(moved), (("status",), False))
+        for path in ("gen/gopher/main.go", "pkg/protocol/main.go", "internal/platform/files/file.go"):
+            self.assertEqual(scope.scope_for_paths([path]), ((), False))
+
+    def test_module_artifact_and_status_copy_use_current_bindings(self):
+        self.assertEqual(scope.DOCKER_INPUTS["status"], ("go.mod", "go.sum", "cmd/status/", "gen/go/"))
+        jobs = workflow("modules")["jobs"]
+        for job, action in (("generate-proto", "upload"), ("build-modules", "download")):
+            artifact, = [step["with"] for step in jobs[job]["steps"]
+                         if step.get("uses", "").startswith(f"actions/{action}-artifact@")
+                         and step["with"]["name"] == "proto-go"]
+            self.assertEqual(artifact["path"], "gen/go")
+            if action == "upload":
+                self.assertEqual(artifact["if-no-files-found"], "error")
 
     def test_recipe_moves_preserve_module_selection_and_workflow_filters(self):
         triggers = workflow("build-inputs")["on"]

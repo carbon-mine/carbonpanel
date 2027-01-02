@@ -15,15 +15,15 @@ import (
 	"path/filepath"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc/services"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/rpc/services"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 	"github.com/stretchr/testify/require"
 )
 

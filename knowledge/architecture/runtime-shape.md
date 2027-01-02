@@ -4,7 +4,7 @@ title: "Runtime model — Shape + Listeners + Build boundary"
 description: "cmd/carbon-panel/main.go loads configuration, opens the SQLite database,"
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
+code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
 sources:
   - title: Parent concept
     resource: runtime.md

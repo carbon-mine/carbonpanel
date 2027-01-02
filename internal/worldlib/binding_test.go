@@ -17,12 +17,12 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/internal/staging"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/staging"
 )
 
 type fakeLifecycle struct {

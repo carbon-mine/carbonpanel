@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 type logLookupFunc func(context.Context, string) (*db.Server, error)

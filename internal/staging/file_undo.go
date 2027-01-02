@@ -16,9 +16,9 @@ import (
 	"path"
 	"strings"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
 	"github.com/google/uuid"
 )
 

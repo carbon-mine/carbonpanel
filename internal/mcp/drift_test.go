@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/rpc"
-	_ "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	_ "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 )

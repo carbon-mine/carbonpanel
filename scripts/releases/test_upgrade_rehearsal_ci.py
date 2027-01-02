@@ -183,6 +183,35 @@ class LegacyCaseRehearsalTests(unittest.TestCase):
 
 
 class RehearsalHelperTests(unittest.TestCase):
+    def test_build_candidate_checks_current_linker_metadata_not_a_stale_date(self):
+        version, commit = "2.0.0-verify.ci", "ab" * 20
+        prefix = f"carbon-panel {version} (commit {commit}; built "
+
+        def build(command, **kwargs):
+            self.assertEqual(command[:2], ["go", "build"])
+            self.assertEqual(command[-1], "./cmd/carbon-panel")
+            flags = command[command.index("-ldflags") + 1]
+            for field, value in (("Version", version), ("Commit", commit), ("Date", "disposable-rehearsal")):
+                self.assertIn(f"-X carbonmine.dev/panel/internal/buildinfo.{field}={value} ", flags + " ")
+            Path(command[command.index("-o") + 1]).write_bytes(b"fixture")
+
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.object(rehearsal.platform, "system", return_value="Linux"),
+              patch.object(rehearsal.subprocess, "run", side_effect=build),
+              patch.object(rehearsal, "binary_version") as report):
+            root = Path(directory)
+            report.return_value = prefix + "unknown; linux/amd64)"
+            with self.assertRaisesRegex(rehearsal.RehearsalError, "candidate --version"):
+                rehearsal.build_candidate(root, version, commit)
+            report.return_value = prefix + "disposable-rehearsal; linux/amd64)"
+            binary, metadata = rehearsal.build_candidate(root, version, commit)
+            self.assertEqual(metadata["binary_version"], report.return_value)
+            # An injected release has its own build date, not the rehearsal stamp.
+            report.return_value = prefix + "2024-01-01T00:00:00Z; linux/amd64)"
+            rehearsal.build_candidate(root, version, commit, local_binary=binary)
+            with self.assertRaisesRegex(rehearsal.RehearsalError, "candidate --version"):
+                rehearsal.build_candidate(root, version[:-1], commit, local_binary=binary)
+
     def test_sha256_file_is_stable_and_content_sensitive(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "artifact.bin"

@@ -165,21 +165,25 @@ carbon-panel/
 │   ├── config/           # YAML config loader and viper schema bindings
 │   ├── db/               # SQLite connection pool and schema migrations
 │   ├── docker/           # Docker client wrapper, container lifecycle & health
+│   ├── domain/           # JVM memory policy and loader matching
 │   ├── events/           # Asynchronous in-memory pub-sub event bus
 │   ├── indexers/         # CurseForge, Modrinth, and loader metadata scrapers
+│   ├── integration/      # Runtime profiles, Minecraft output and route storage
 │   ├── metrics/          # Telemetry aggregator, TPS calculators, CPU/RAM stats
 │   ├── minecraft/        # Protocol handshake decoders & server.properties parser
 │   ├── module/           # Extensible sidecar module manager
 │   ├── packwiz/          # Modpack compilation, loader migration & manifest sync
+│   ├── platform/         # Files, logging, transfer sessions and outbound HTTP
 │   ├── proxy/            # Multi-tenant Minecraft TCP reverse proxy
 │   ├── rbac/             # Role definitions and resource permission checks
 │   ├── rcon/             # TCP RCON client for interactive server console
 │   ├── rpc/              # Connect-RPC service implementation handlers
 │   ├── scheduler/        # Automated cron task scheduler
 │   ├── snapshot/         # Backup archive and restore manager
+│   ├── testkit/          # Shared runtime contract fixtures for tests
 │   ├── webhook/          # Discord and HTTP alert dispatchers
 │   └── ws/               # Real-time WebSocket terminal and event hub
-└── pkg/                  # Shared utility libraries (logger, files, download)
+└── gen/go/               # Generated protobuf and Connect bindings
 ```
 
 ### 4.1 Intelligent Minecraft TCP Reverse Proxy (`internal/proxy`)
@@ -268,8 +272,10 @@ The following are current entry points, not proposed package names:
   [TestUpdateServerConfigImmediateRefusesUnconfirmedStop](internal/rpc/services/config_schedule_only_test.go)
   for the case where stopping could not be confirmed.
 - **Generated contracts:** [buf.gen.yaml](buf.gen.yaml) maps protobuf inputs to
-  Go and Connect in `pkg/proto/`, TypeScript in `web/src/lib/proto/`
-  and `schemav1.yaml` in both `web/static/` and `website/public/`.
+  Go and Connect in `gen/go/carbonpanel/v1/`, TypeScript in `web/src/lib/proto/`
+  and `schemav1.yaml` in both `web/static/` and `website/public/`. See the
+  [Go module migration notice](docs/development/go-module-migration.md) for
+  import paths and compatibility limits.
 
 ## 5. API & Protocol Contracts
 

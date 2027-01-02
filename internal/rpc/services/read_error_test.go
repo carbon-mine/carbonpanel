@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestRowReadError covers the mapping without a handler, for a row other than

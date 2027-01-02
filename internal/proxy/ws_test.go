@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // startRawBackend runs a minimal TCP server that answers one HTTP upgrade

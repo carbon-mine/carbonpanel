@@ -22,12 +22,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/indexers/fuego"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/indexers/fuego"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/google/uuid"
 	toml "github.com/pelletier/go-toml/v2"
 )
@@ -270,7 +270,7 @@ func NewManager(baseDir string, log *logger.Logger, options ...ManagerOptions) *
 	}
 	client := option.HTTPClient
 	if client == nil {
-		client = utils.NewSafeHTTPClient(30*time.Second, false)
+		client = egress.NewSafeHTTPClient(30*time.Second, false)
 	}
 	return &Manager{
 		baseDir:           baseDir,

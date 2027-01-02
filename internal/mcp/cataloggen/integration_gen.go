@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/mcp"
+	"carbonmine.dev/panel/internal/mcp"
 )
 
 func specsFrom(source string, list []mcp.ToolSpec) []combinedSpec {

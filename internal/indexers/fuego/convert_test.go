@@ -88,3 +88,13 @@ func TestGetIndexerName(t *testing.T) {
 		t.Error("empty indexer name")
 	}
 }
+
+func TestDeduplicateStrings(t *testing.T) {
+	got := deduplicateStrings([]string{"b", "a", "b", "c", "a"})
+	if len(got) != 3 || got[0] != "b" || got[1] != "a" || got[2] != "c" {
+		t.Errorf("dedup = %v, want order-preserving unique", got)
+	}
+	if got := deduplicateStrings(nil); len(got) != 0 {
+		t.Errorf("dedup nil = %v", got)
+	}
+}

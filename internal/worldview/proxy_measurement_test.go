@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // measuredProxyFixture is a loopback renderer plus the real production proxy

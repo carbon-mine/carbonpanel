@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // BindingStore reads the server and node rows that record which daemon an

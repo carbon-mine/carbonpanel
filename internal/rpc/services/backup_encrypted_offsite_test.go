@@ -23,12 +23,12 @@ import (
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/stretchr/testify/require"
 
-	"github.com/athNdev/carbon-panel/internal/backupcrypt"
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/scheduler"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/backupcrypt"
+	appconfig "carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/scheduler"
 )
 
 // Set CARBON_TEST_MOTO_PYTHON to a Python interpreter with moto[server]==5.1.11.

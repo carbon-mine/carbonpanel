@@ -8,8 +8,8 @@ package reconciler
 import (
 	"context"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 // bootFailureLogTail bounds the one-shot log read crash detection performs

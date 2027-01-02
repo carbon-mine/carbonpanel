@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 // ModpackIndexer defines the interface for modpack indexing services

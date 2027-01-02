@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // MinecraftProxy handles Minecraft protocol proxying with handshake parsing for hostname-based routing

@@ -14,9 +14,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // All fixtures in this package use local httptest servers and in-memory fakes.

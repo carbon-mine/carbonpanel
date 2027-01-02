@@ -15,10 +15,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 func init() {
@@ -158,8 +157,8 @@ func (f *FuegoIndexer) convertModpack(fm Modpack) indexers.Modpack {
 	}
 
 	// Deduplicate
-	gameVersions = utils.DeduplicateStrings(gameVersions)
-	modLoaders = utils.DeduplicateStrings(modLoaders)
+	gameVersions = deduplicateStrings(gameVersions)
+	modLoaders = deduplicateStrings(modLoaders)
 
 	logoURL := ""
 	if fm.Logo.ThumbnailURL != "" {
@@ -222,4 +221,16 @@ func (f *FuegoIndexer) convertFile(file File, modpackID string) indexers.Modpack
 		ModLoader:        modLoader,
 		ServerPackFileID: &serverPackID,
 	}
+}
+
+func deduplicateStrings(strings []string) []string {
+	seen := make(map[string]bool)
+	result := []string{}
+	for _, s := range strings {
+		if !seen[s] {
+			seen[s] = true
+			result = append(result, s)
+		}
+	}
+	return result
 }

@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/routing"
+	"carbonmine.dev/panel/internal/integration/routing"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 const (

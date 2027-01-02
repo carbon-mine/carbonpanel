@@ -21,13 +21,13 @@ import (
 	"github.com/google/uuid"
 	toml "github.com/pelletier/go-toml/v2"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // extractArchiveBounded is the single import entry point into the shared
 // bounded extractor. The uploaded reader is spilled to a temp .zip so the same
-// pkg/files.ExtractArchiveWithLimits implementation used for generic archives
+// internal/platform/files.ExtractArchiveWithLimits implementation used for generic archives
 // governs imports: aggregate/per-file/entry caps, symlink and device refusal,
 // and symlink-evaluating traversal containment. A hostile archive is rejected
 // in a staging directory, before any pack directory is written.
@@ -152,12 +152,12 @@ func validateImportDownloadURLs(urls []string) error {
 		if raw == "" {
 			continue
 		}
-		parsed, err := utils.ValidateURLStatic(raw, false)
+		parsed, err := egress.ValidateURLStatic(raw, false)
 		if err != nil {
-			return fmt.Errorf("invalid mod downloads URL %s: %w", utils.RedactURL(raw), err)
+			return fmt.Errorf("invalid mod downloads URL %s: %w", egress.RedactURL(raw), err)
 		}
 		if parsed.User != nil {
-			return fmt.Errorf("mod downloads URL %s must not contain credentials", utils.RedactURL(raw))
+			return fmt.Errorf("mod downloads URL %s must not contain credentials", egress.RedactURL(raw))
 		}
 	}
 	return nil

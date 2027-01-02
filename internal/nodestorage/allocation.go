@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // AllocationRoot provides exclusive allocation immediately beneath the node's

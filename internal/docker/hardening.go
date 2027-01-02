@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/runtimeprofile"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/integration/runtimeprofile"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // ErrElevatedDockerPermissionRequired is returned by ValidateDockerOverrides
@@ -139,7 +139,7 @@ const writableRootfsEnv = "CARBON_WRITABLE_ROOTFS"
 
 // skipNsswitchConfEnv tells the itzg Minecraft image not to rewrite
 // /etc/nsswitch.conf, which is part of Carbon Panel's read-only rootfs.
-// The value is the public runtime-profile constant.
+// Use the same value as the shared runtime profile.
 const skipNsswitchConfEnv = runtimeprofile.SkipNsswitchConf
 
 func wantsWritableRootfs(overrides *v1.DockerOverrides) bool {

@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // worldReadIDs names the rows a world handler reads. A case that wants a

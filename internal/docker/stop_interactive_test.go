@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // TestInteractiveStopWindow guards the user-initiated stop default: short by

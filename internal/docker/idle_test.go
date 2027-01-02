@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func idleTestServer() *db.Server {

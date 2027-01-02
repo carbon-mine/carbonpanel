@@ -9,7 +9,7 @@ package minecraft
 import (
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 func TestGetConfigFiles_PerLoader(t *testing.T) {

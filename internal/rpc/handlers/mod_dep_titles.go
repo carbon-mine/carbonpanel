@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
 )
 
 // enrichModrinthDependencyTitles fills each dependency Title with the real

@@ -884,7 +884,8 @@ def managed_binary_revision(path: Path, tool: str) -> str:
     info = json.loads(proc.stdout)
     settings = {item["Key"]: item["Value"] for item in info["Settings"]}
     revision = settings.get("vcs.revision", "")
-    if (info["Path"] != f"github.com/athNdev/carbon-panel/cmd/{tool}"
+    module = "carbonmine.dev/panel"
+    if (info["Main"]["Path"] != module or info["Path"] != f"{module}/cmd/{tool}"
             or settings.get("GOOS") != "linux" or settings.get("GOARCH") != "amd64"
             or settings.get("CGO_ENABLED") != "0" or settings.get("vcs.modified") != "false"
             or not re.fullmatch(r"[0-9a-f]{40}", revision)):

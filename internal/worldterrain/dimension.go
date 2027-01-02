@@ -6,7 +6,7 @@ import (
 	"path"
 	"strconv"
 
-	"github.com/athNdev/carbon-panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/worldlib"
 )
 
 // Dimension names one saved vanilla dimension of a Java level. The ID is the

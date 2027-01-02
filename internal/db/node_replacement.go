@@ -10,7 +10,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 var ErrUnsafeReplacement = errors.New("replacement requires a disabled, unused legacy remote node and an unclaimed daemon")

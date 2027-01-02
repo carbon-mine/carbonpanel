@@ -10,10 +10,10 @@ import (
 	"io"
 	"os"
 
-	"github.com/athNdev/carbon-panel/internal/buildinfo"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/internal/worldstore"
+	"carbonmine.dev/panel/internal/buildinfo"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/worldstore"
 )
 
 type request struct {

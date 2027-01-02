@@ -20,20 +20,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/indexers/fuego"
-	"github.com/athNdev/carbon-panel/internal/indexers/hangar"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers/fuego"
+	"carbonmine.dev/panel/internal/indexers/hangar"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 type SearchModResult struct {
@@ -198,7 +198,7 @@ const providerHTTPTimeout = 20 * time.Second
 // below remains the only path that routes provider traffic through the
 // destination-validating proxy client.
 func providerBaseClient(timeout time.Duration) *http.Client {
-	return &http.Client{Timeout: timeout, Transport: utils.NewFamilyFallbackTransport()}
+	return &http.Client{Timeout: timeout, Transport: egress.NewFamilyFallbackTransport()}
 }
 
 // providerEgressPolicyFor builds the fixed provider allowlist used by the
@@ -206,7 +206,7 @@ func providerBaseClient(timeout time.Duration) *http.Client {
 // defaults, and every configured provider origin is appended so an alternate or
 // self-hosted endpoint keeps working. Private dials are permitted only when a
 // configured origin is itself private, mirroring minecraft.DownloadAllowsPrivate.
-func providerEgressPolicyFor(origins ...string) utils.EgressPolicy {
+func providerEgressPolicyFor(origins ...string) egress.EgressPolicy {
 	hosts := minecraft.ProviderDownloadHosts("")
 	seen := make(map[string]struct{}, len(hosts))
 	for _, host := range hosts {
@@ -229,14 +229,14 @@ func providerEgressPolicyFor(origins ...string) utils.EgressPolicy {
 			hosts = append(hosts, host)
 		}
 	}
-	return utils.ProviderEgressPolicy(allowPrivate, hosts...)
+	return egress.ProviderEgressPolicy(allowPrivate, hosts...)
 }
 
 // newProviderEgressClient builds the explicit-proxy variant of the provider
 // client. Every destination still passes the provider EgressPolicy before the
 // proxy endpoint is returned to the transport.
 func newProviderEgressClient(timeout time.Duration, proxyURL string, origins ...string) (*http.Client, error) {
-	return utils.NewSafeHTTPClientForEgressViaProxy(timeout, providerEgressPolicyFor(origins...), proxyURL)
+	return egress.NewSafeHTTPClientForEgressViaProxy(timeout, providerEgressPolicyFor(origins...), proxyURL)
 }
 
 // providerEgressErrorTransport fails every request with the construction error.
@@ -1275,7 +1275,7 @@ func (m *ModOnlineManager) Install(ctx context.Context, server *storage.Server, 
 		if len(via) >= 10 {
 			return errors.New("too many redirects")
 		}
-		if _, err := utils.ValidateURLForEgress(req.URL.String(), policy); err != nil {
+		if _, err := egress.ValidateURLForEgress(req.URL.String(), policy); err != nil {
 			return err
 		}
 		if _, _, ok := matchAllowedOrigin(req.URL); !ok {
@@ -1301,7 +1301,7 @@ func (m *ModOnlineManager) Install(ctx context.Context, server *storage.Server, 
 			continue
 		}
 
-		safeURL, err := utils.ValidateURLForEgress(item.DownloadURL, policy)
+		safeURL, err := egress.ValidateURLForEgress(item.DownloadURL, policy)
 		if err != nil {
 			resp.Errors = append(resp.Errors, fmt.Sprintf("skipped %s: %v", item.Name, err))
 			continue

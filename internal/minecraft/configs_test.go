@@ -12,7 +12,7 @@ import (
 	"reflect"
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 func TestLoadYAMLConfig_MissingFile(t *testing.T) {

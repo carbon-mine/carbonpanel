@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/rbac"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 func strPtr(value string) *string { return &value }

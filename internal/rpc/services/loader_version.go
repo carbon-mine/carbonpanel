@@ -6,7 +6,7 @@
 package services
 
 import (
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // loaderPinForUpdate resolves the pin an immediate write must store. A supplied

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )

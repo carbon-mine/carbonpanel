@@ -8,7 +8,7 @@ package minecraft
 import (
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // TestSupportedModpackSelectionMatrix locks the loader/version selection half

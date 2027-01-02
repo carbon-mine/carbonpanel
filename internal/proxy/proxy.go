@@ -13,7 +13,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // Proxier is the interface for all proxy types (TCP, UDP, Minecraft, HTTP)

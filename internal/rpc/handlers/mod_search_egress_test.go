@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // egressProxyRecorder captures what an httptest proxy actually received.
@@ -163,7 +163,7 @@ func TestProviderProxyRefusesLoopbackDestinationBeforeConnecting(t *testing.T) {
 // the historical timeout and HTTP_PROXY/HTTPS_PROXY support, while its direct
 // transport now resolves targets with address-family fallback so an
 // unreachable IPv6 address cannot hide a working IPv4 one. The environment
-// proxy behaviour itself is exercised in pkg/utils.
+// proxy behaviour itself is exercised in internal/platform/egress.
 func TestProviderClientWithoutOptInKeepsEnvironmentProxyAndFallback(t *testing.T) {
 	manager := NewModOnlineManager(nil, logger.New(), nil, nil, ModOnlineOptions{
 		ModrinthBaseURL: "https://api.modrinth.com/v2",
@@ -214,8 +214,8 @@ func TestInvalidProviderProxyFailsClosed(t *testing.T) {
 	}
 	if _, err := manager.httpClient.Do(req); err == nil {
 		t.Fatal("invalid proxy did not fail the provider request")
-	} else if !errors.Is(err, utils.ErrInvalidProxyURL) {
-		t.Fatalf("provider request error = %v, want %v", err, utils.ErrInvalidProxyURL)
+	} else if !errors.Is(err, egress.ErrInvalidProxyURL) {
+		t.Fatalf("provider request error = %v, want %v", err, egress.ErrInvalidProxyURL)
 	}
 	if got := directHits.Load(); got != 0 {
 		t.Fatalf("invalid proxy fell back to direct egress: %d destination hits", got)

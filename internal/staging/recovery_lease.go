@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/module"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/module"
 )
 
 // recoveryLeaseTimeout bounds the durable phase read that decides whether a

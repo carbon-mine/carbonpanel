@@ -94,3 +94,8 @@
 
 - query: Which review questions should I ask of my own diff before opening a pull request?
   expect: workflows/review-lenses
+
+- query: Which Go module imports provide the generated protobuf and Connect clients?
+  expect: decisions/go-module-boundary
+- query: Why does TypeScript proto generation stay in web/src/lib/proto?
+  expect: decisions/proto-generation

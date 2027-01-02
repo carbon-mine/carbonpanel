@@ -21,18 +21,18 @@ plugins:
 
   # Generate Go code with protoc-gen-go
   #
-  # Pinned to v1.36.12: the version that produced the committed pkg/proto tree.
+  # Pinned to v1.36.12: the version that produced the committed gen/go tree.
   # Leaving this remote unpinned makes every `make proto` reformat the entire
   # generated tree when the plugin is upgraded upstream, burying the real change
   # in thousands of lines of churn (MINE-172).
   - remote: buf.build/protocolbuffers/go:v1.36.12
-    out: pkg/proto
+    out: gen/go
     opt:
       - paths=source_relative
 
-  # Generate Connect-Go (pinned to match go.mod connectrpc.com/connect v1.19.1)
+  # Generate Connect-Go (pinned separately from the Connect runtime)
   - remote: buf.build/connectrpc/go:v1.19.1
-    out: pkg/proto
+    out: gen/go
     opt:
       - paths=source_relative
 

@@ -6,7 +6,7 @@
 package proxy
 
 import (
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // PlanAction is the route mutation a plan asks the manager to perform.

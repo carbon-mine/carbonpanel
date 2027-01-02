@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/domain/jvmmemory"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -1173,7 +1173,7 @@ func mirrorRuntimeConfigFields(tx *gorm.DB, server *Server, diff map[string]any)
 		updates["type"] = NormalizeModLoaderForType(server.ModLoader)
 	}
 	if _, ok := diff[RuntimeFieldMemory]; ok {
-		alloc := utils.CalculateMemoryAllocation(server.Memory)
+		alloc := jvmmemory.CalculateMemoryAllocation(server.Memory)
 		updates["max_memory"] = alloc.MaxMemoryStr
 		updates["init_memory"] = alloc.InitMemoryStr
 		var cfg ServerConfig
@@ -1218,7 +1218,7 @@ func restoreRuntimeConfigMemoryMirror(tx *gorm.DB, serverID string, diff map[str
 	if !ok {
 		return fmt.Errorf("%w: memory must be a positive integer number of megabytes", ErrInvalidRuntimePatch)
 	}
-	alloc := utils.CalculateMemoryAllocation(requested)
+	alloc := jvmmemory.CalculateMemoryAllocation(requested)
 	appliedMemory := (*string)(nil)
 	if snapshot.Memory != nil {
 		appliedMemory = &alloc.MaxMemoryStr

@@ -9,6 +9,7 @@ rehearsal uses. Docker-dependent orchestration remains a CI-only check.
 import json
 import base64
 import os
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -958,6 +959,39 @@ class HostedFixtureBindingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as elsewhere:
             with self.assertRaisesRegex(rehearsal.RehearsalError, "inside RUNNER_TEMP"):
                 rehearsal.validate_hosted_workspace(Path(elsewhere), self.runner_temp)
+
+
+class ArchiveBuildTests(unittest.TestCase):
+    def test_both_tools_are_stamped_and_checked_before_image_build(self):
+        source = (rehearsal.ROOT / "scripts/releases/qualify-server-archive-hosted.sh").read_text()
+        build = source[source.index("export CGO_ENABLED=0"):source.index("cp deploy/release/")]
+        fixture = r"""
+set -euo pipefail
+work=$PWD
+evidence=$work/evidence
+mkdir -p "$work/image/linux_amd64" "$evidence"
+CANDIDATE_VERSION=2.0.1-verify.ci
+STAGED_SHA=0123456789012345678901234567890123456789
+go() {
+  local tool=${8##*/} date=disposable-rehearsal
+  [[ $1 == build && $4 == -ldflags && $6 == -o && $7 == "$work/image/linux_amd64/$tool" ]]
+  [[ $5 == *"-X carbonmine.dev/panel/internal/buildinfo.Version=$CANDIDATE_VERSION "* ]]
+  [[ $5 == *"-X carbonmine.dev/panel/internal/buildinfo.Commit=$STAGED_SHA "* ]]
+  [[ $5 == *"-X carbonmine.dev/panel/internal/buildinfo.Date=$date" ]]
+  if [[ $tool == "$stale" ]]; then date=unknown; fi
+  printf '#!/bin/sh\ntest "$1" = --version || exit 1\necho "%s %s (commit %s; built %s; linux/amd64)"\n' \
+    "$tool" "$CANDIDATE_VERSION" "$STAGED_SHA" "$date" > "$7"
+  chmod +x "$7"
+}
+"""
+        for stale in ("carbon-panel", "carbon-storage", "none"):
+            with self.subTest(stale=stale), tempfile.TemporaryDirectory() as root:
+                result = subprocess.run([shutil.which("bash"), "-s"], input=f"stale={stale}\n" + fixture + build,
+                                        cwd=root, text=True, capture_output=True, timeout=15)
+                self.assertEqual(result.returncode == 0, stale == "none", result.stdout + result.stderr)
+                if stale != "none":
+                    self.assertIn(f"{stale} 2.0.1-verify.ci", result.stdout)
+                    self.assertIn("built unknown", result.stdout)
 
 
 @unittest.skipUnless(os.name == "posix", "hosted cleanup uses Bash on Linux")

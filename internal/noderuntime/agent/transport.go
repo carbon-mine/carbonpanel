@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/nodeinstall"
+	"carbonmine.dev/panel/internal/noderuntime/enroll"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/nodeinstall"
-	"github.com/athNdev/carbon-panel/internal/noderuntime/enroll"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 )
 
 const (

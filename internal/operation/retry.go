@@ -9,8 +9,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // ReviewStore is the journal subset used to retry locks that could not be

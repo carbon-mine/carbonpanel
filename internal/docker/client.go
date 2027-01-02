@@ -29,15 +29,16 @@ import (
 	"syscall"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/hostmount"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/runtimeprofile"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/domain/jvmmemory"
+	"carbonmine.dev/panel/internal/hostmount"
+	"carbonmine.dev/panel/internal/integration/runtimeprofile"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/containerd/errdefs"
 	stdcopy "github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
@@ -324,7 +325,7 @@ func fetchDockerImages() ([]DockerImageTag, error) {
 	// resolved but unreachable IPv6 address cannot block a working IPv4 route.
 	client := &http.Client{
 		Timeout:   10 * time.Second,
-		Transport: utils.NewFamilyFallbackTransport(),
+		Transport: egress.NewFamilyFallbackTransport(),
 	}
 
 	resp, err := client.Get(dockerImagesURL)
@@ -1164,11 +1165,11 @@ func (c *Client) CreateContainer(ctx context.Context, server *models.Server, ser
 	c.applyInstallationLabel(config.Labels)
 
 	// Apply dynamic memory headroom & OOM-kill (exit 137) guard (MINE-4)
-	alloc := utils.CalculateMemoryAllocation(server.Memory)
+	alloc := jvmmemory.CalculateMemoryAllocation(server.Memory)
 	containerLimitBytes := alloc.ContainerLimitBytes
 	if serverConfig.MaxMemory != nil && *serverConfig.MaxMemory != "" {
-		if customMaxMB, err := utils.ParseMemoryMB(*serverConfig.MaxMemory); err == nil && customMaxMB > 0 {
-			_, containerLimitBytes = utils.EnsureMemoryHeadroom(customMaxMB, alloc.ContainerLimitMB)
+		if customMaxMB, err := jvmmemory.ParseMemoryMB(*serverConfig.MaxMemory); err == nil && customMaxMB > 0 {
+			_, containerLimitBytes = jvmmemory.EnsureMemoryHeadroom(customMaxMB, alloc.ContainerLimitMB)
 		}
 	}
 

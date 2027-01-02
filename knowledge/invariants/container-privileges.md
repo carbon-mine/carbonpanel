@@ -4,11 +4,11 @@ title: Container privileges
 description: Container hardening must stay the baseline; privileges are broadened only through a documented, tested operator override.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker, pkg/runtimeprofile, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
+code_refs: [internal/docker, internal/integration/runtimeprofile, internal/testkit/runtimecontract, deploy/panel/Dockerfile.carbon-panel, deploy/release/Dockerfile.release, deploy/geyser/Dockerfile.geyser, deploy/status/Dockerfile.status, deploy/mcp/Dockerfile.mcp, scripts/review/fixtures/mcp/Dockerfile.mcp-mock]
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
-verified: { by: agent:opencode, at: 2026-11-19 }
+verified: { by: agent:codex, at: 2027-01-02 }
 review_after: 2027-01-23
 ---
 

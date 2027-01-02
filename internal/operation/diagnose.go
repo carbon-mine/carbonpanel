@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // UncertainOutcomeMarker is recorded on a journal row whose external effect

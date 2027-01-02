@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	carbonpanelv1connect "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
+	carbonpanelv1connect "carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 )
 
 // RegisteredConnectServices is the authoritative set of carbonpanel.v1

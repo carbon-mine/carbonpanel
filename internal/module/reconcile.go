@@ -11,10 +11,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/bluemapsetup"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/bluemapsetup"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 func isModuleNotFoundError(err error) bool {

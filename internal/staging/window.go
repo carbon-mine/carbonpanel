@@ -8,7 +8,7 @@ package staging
 import (
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // PlayerSample is one reading from the same player-count provider freeze and

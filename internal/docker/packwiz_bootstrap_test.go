@@ -10,7 +10,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func TestBuildEnvFromConfig_PackwizBootstrap(t *testing.T) {

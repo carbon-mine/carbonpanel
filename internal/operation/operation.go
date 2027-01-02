@@ -13,8 +13,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // Store is the journal subset that recovery needs. *db.Store satisfies it.

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 	"github.com/moby/moby/client"
 )
 

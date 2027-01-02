@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 func TestNewSQLiteStoreConfiguresConcurrencyPragmas(t *testing.T) {

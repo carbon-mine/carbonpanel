@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 func init() {

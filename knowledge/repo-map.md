@@ -4,7 +4,7 @@ title: Repository map
 description: Top-level directory owners and locations for operations runbooks, acceptance matrices and publication data.
 status: stable
 owners: [oss-runtime]
-code_refs: [.agents, cmd, internal, pkg, proto, web, website, docs, deploy, scripts]
+code_refs: [.agents, cmd, go.mod, internal, gen/go, proto, web, website, docs, deploy, scripts]
 sources:
   - title: Design specification
     resource: ../DESIGN.md
@@ -25,10 +25,10 @@ Keep this map, DESIGN.md §4.5–4.6 and their checks on live paths.
 | `cmd/carbon-storage` | Worldstore JSON worker and nodestorage accessor mode for remote transport |
 | `cmd/carbonpanel-mcp` | stdio MCP server binary for bounded operator workflows |
 | `cmd/geyser`, `cmd/status` | Auxiliary binaries |
-| `internal` | Controllers and subsystems (see the architecture concepts); `internal/mcp` owns the MCP tool catalog and typed Connect clients |
-| `pkg` | Public shared packages with independent release compatibility: `download`, `files`, `logger`, `mcstatus`, `routing`, `runtimeprofile`, `strmatch`, `upload`, `utils`, plus the generated protobuf clients under `pkg/proto` |
+| `internal` | Private controllers and subsystems; `internal/mcp` owns the MCP tool catalog and typed Connect clients |
+| `gen/go/carbonpanel/v1` | Generated protobuf types and `carbonpanelv1connect` clients and handlers for `carbonmine.dev/panel`; see [Go module boundary](decisions/go-module-boundary.md) |
 | `proto/carbonpanel/v1` | Connect-RPC contracts |
-| `web` | SvelteKit console, Go embed package, standalone demo profile and marketing homepage fragments |
+| `web` | SvelteKit console, Go embed package, standalone demo profile, generated TypeScript in `web/src/lib/proto` and marketing homepage fragments |
 | `website` | Astro project for the public pages, shared presentation, Starlight guides and version-scoped documentation assets |
 | `docs` | [Documentation map](../docs/README.md), design system and backports. Use `operations/` for runbooks, `deployment/` for installation and publishing, `development/` and `releases/` for contributor workflows, `testing/` for acceptance matrices and action inventories |
 | [Deployment map](../deploy/README.md) | Product recipes, distribution checks and `deploy/examples/oidc`; `scripts/proxmox/install-carbon-panel.sh` installs/updates the controller in an existing guest via shipped Compose/image seams; `scripts/ct_release_draft_gate.py` guards draft-only controller-ct publication |

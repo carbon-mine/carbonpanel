@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 // DataPackClassID is the CurseForge Minecraft class for Data Packs (verified

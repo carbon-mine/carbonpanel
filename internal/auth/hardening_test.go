@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func newTestManager(t *testing.T, authCfg *config.AuthConfig) (*Manager, *db.Store) {

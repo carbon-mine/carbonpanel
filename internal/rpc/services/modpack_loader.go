@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 // isModpackPlatformLoader reports whether the loader is a modpack

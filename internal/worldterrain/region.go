@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/athNdev/carbon-panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/worldlib"
 )
 
 const (

@@ -12,8 +12,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
 )
 
 // runJournaledMutation persists the intent of a Docker mutation before it is

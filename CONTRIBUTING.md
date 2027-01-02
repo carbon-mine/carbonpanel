@@ -48,7 +48,7 @@ run one check again by itself.
 | --- | --- | --- |
 | Go | `go vet ./...`<br>`golangci-lint run --new-from-merge-base=origin/main ./...`<br>`go test ./...` | |
 | Console, in `web` | `bun install --frozen-lockfile`<br>`bun run check`<br>`bun run lint`<br>`bun run test` | `bun run build` |
-| Protobuf | `buf lint`, or `make proto-lint` to run it in Docker | `buf breaking --against '.git#branch=origin/main'` |
+| Protobuf | `buf lint`, or `make proto-lint` to run it in Docker | `python3 scripts/ci/proto_breaking.py --base refs/remotes/origin/main` |
 | `knowledge/` | `go run ./cmd/knowledge-lint -root .` | |
 | Documentation and skills | `go test ./internal/docscheck` | |
 | Website and docs site | | See [Documentation](https://carbonpanel.dev/docs/contributing/#documentation) on the contributing page |
@@ -58,10 +58,17 @@ exception is the Go format step, which CI does not have: run `gofmt -w` on the
 files it names.
 
 When you run `golangci-lint` or Buf directly, use the versions pinned in
-`ci.yml`, and in a fork clone replace `origin` with your remote for
-`carbon-mine/carbonpanel`. `golangci-lint` reports only findings on lines you
-changed; if your pull request targets another branch, give it that branch
-instead. `buf breaking` always compares with `main`.
+`ci.yml`. For `golangci-lint` in a fork clone, replace `origin` with your remote
+for `carbon-mine/carbonpanel`. `golangci-lint` reports only findings on lines
+you changed; if your pull request targets another branch, give it that branch
+instead.
+
+For the protobuf check in a fork, use `--base-sha "$(git rev-parse upstream/main)"`
+instead of `--base refs/remotes/origin/main` if `upstream` is the project remote.
+The check runs Buf against the fetched `main` (the queued base in the merge
+queue). For the [Go module migration](docs/development/go-module-migration.md),
+it verifies the exact `go_package` changes and repeats the FILE check against
+a temporary base with those options updated.
 
 CI also runs Windows, race detector, browser, vulnerability and MCP jobs, among
 others. The **Merge Queue Gate** check passes when every CI job that applies to
