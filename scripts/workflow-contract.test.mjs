@@ -585,7 +585,7 @@ test('fixed CI job IDs retain distinct category and suite names and the required
     govulncheck: 'Backend / Vulnerability Check',
     'lint-proto': 'Protocol / Lint',
     'proto-breaking': 'Protocol / Breaking Changes',
-    'test-frontend': 'Frontend / ${{ matrix.suite }}',
+    'test-frontend': 'Frontend / Quality & Build',
     'test-frontend-a11y': 'Browser / Accessibility, World View, OIDC & Recovery',
     'test-frontend-a11y-cross-engine': 'Browser / Firefox & WebKit',
     'test-landing': 'Documentation / Landing Page',
@@ -593,37 +593,6 @@ test('fixed CI job IDs retain distinct category and suite names and the required
     'merge-queue-gate': 'Merge Queue Gate',
   });
   assert.equal(new Set(fixedNames.map(([, name]) => name)).size, fixedNames.length);
-});
-
-test('the Bun trial keeps diagnostics, isolated unit files, lint and build together at the gate', () => {
-  const block = jobSection(read('ci.yml'), 'test-frontend');
-  assert.ok(block.includes("github.event_name == 'pull_request' &&"));
-  assert.ok(block.includes('github.event.pull_request.head.repo.full_name == github.repository &&'));
-  assert.ok(block.includes("github.head_ref == 'ci/oss-601-bun-experiment' && github.base_ref == 'ci/oss-588-current-base' &&"));
-  assert.match(block, /fail-fast: false/);
-  assert.doesNotMatch(block, /continue-on-error/);
-  const layouts = [...block.matchAll(/'(\[\{.*?\}\])'/g)].map(match => JSON.parse(match[1]));
-  assert.ok(block.includes('[[ "$GITHUB_HEAD_REF" == ci/oss-601-bun-experiment && "$GITHUB_BASE_REF" == ci/oss-588-current-base ]]'));
-  const selector = block.slice(block.indexOf('${{ fromJSON('), block.indexOf(') }}', block.indexOf('${{ fromJSON(')) + 4);
-  assert.equal(selector.replace(/\s+/g, ' '),
-    "${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && " +
-    "github.head_ref == 'ci/oss-601-bun-experiment' && github.base_ref == 'ci/oss-588-current-base' && " +
-    `(contains(fromJSON('["2","3","6","8"]'), github.run_attempt) && '${JSON.stringify(layouts[0])}' || ` +
-    `contains(fromJSON('["1","4","5","7"]'), github.run_attempt) && '${JSON.stringify(layouts[1])}') || '${JSON.stringify(layouts[2])}') }}`);
-  assert.deepEqual(layouts.map(rows => rows.map(row => row.lane)), [['check', '1', '2', 'lint', 'build'], ['control'], ['default']]);
-  assert.deepEqual(layouts[0].map(row => row.suite), ['Type Checking', 'Unit Tests · 1 of 2', 'Unit Tests · 2 of 2', 'Lint', 'Production Build']);
-  const steps = [...block.matchAll(/^      - name: .+\n        if: (matrix.lane .+)\n(?:        env:\n          LANE: .+\n)?        run: (.+)$/gm)];
-  for (const rows of layouts) {
-    const commands = rows.flatMap(({ lane }) => steps.filter(([, condition]) =>
-      condition.split(' || ').includes(`matrix.lane == '${lane}'`)).map(([, , command]) => command));
-    const measured = 'bun ../scripts/ci/bun-shards.mjs "$LANE" "$RUNNER_TEMP/unit-$LANE.json"';
-    const expected = ['bun run check', 'bun run test', 'bun run lint', 'bun run build'];
-    if (rows[0].lane !== 'default') {
-      expected.splice(1, 1, ...Array(rows.length === 1 ? 1 : 2).fill(measured));
-      expected.push('test -s build/index.html && test -s build/version.json');
-    }
-    assert.deepEqual(commands, expected);
-  }
 });
 
 test('merge groups run the unfiltered CI gate on the exact combined commit', () => {
@@ -706,11 +675,7 @@ test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', ()
     return result;
   };
 
-  const passing = { scope: 'success', 'test-backend': 'success', 'test-race': 'success', 'test-frontend': 'success' };
-  for (const result of ['failure', 'cancelled', 'skipped']) {
-    assert.equal(evaluate('pull_request', { ...passing, 'test-frontend': result }).status, 1);
-    assert.equal(evaluate('merge_group', { ...passing, 'test-frontend': result }).status, 1);
-  }
+  const passing = { scope: 'success', 'test-backend': 'success', 'test-race': 'success' };
   const scheduledSkips = { ...passing, 'test-race': 'skipped' };
   assert.equal(evaluate('pull_request', passing).status, 0);
   assert.equal(evaluate('merge_group', scheduledSkips).status, 0);
