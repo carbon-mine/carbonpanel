@@ -16,6 +16,7 @@ on:
       - 'scripts/**/*.py'
       - 'deploy/**/*.py'
       - 'scripts/ci/python-discovery.test.mjs'
+      - 'scripts/ci/bun-*'
       - 'web/src/lib/proto/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
@@ -36,6 +37,7 @@ on:
       - 'scripts/**/*.py'
       - 'deploy/**/*.py'
       - 'scripts/ci/python-discovery.test.mjs'
+      - 'scripts/ci/bun-*'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
 permissions:
@@ -52,6 +54,7 @@ jobs:
       - run: bun test scripts/check-toolchain-policy.test.mjs
       - run: bun test scripts/workflow-contract.test.mjs
       - run: bun test scripts/ci/python-discovery.test.mjs
+      - run: bun test scripts/ci/bun-shards.test.mjs
   actionlint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
