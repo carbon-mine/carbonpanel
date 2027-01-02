@@ -205,6 +205,7 @@ type idleRunner struct {
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 func newIdleRunner(store idleServerStore, tracker *idleTracker, mode idleMode, log *logger.Logger) *idleRunner {
@@ -228,13 +229,14 @@ func (r *idleRunner) Check(ctx context.Context) error {
 func (r *idleRunner) Start(ctx context.Context, interval time.Duration) {
 	runCtx, cancel := context.WithCancel(ctx)
 	r.mu.Lock()
-	if r.cancel != nil {
-		r.cancel()
-	}
+	r.stopLocked()
+	done := make(chan struct{})
+	r.done = done
 	r.cancel = cancel
 	r.mu.Unlock()
 
 	go func() {
+		defer close(done)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
@@ -251,11 +253,19 @@ func (r *idleRunner) Start(ctx context.Context, interval time.Duration) {
 	}()
 }
 
-// Stop terminates the sweep loop.
+// Stop joins the sweep before the caller releases its store and clients.
 func (r *idleRunner) Stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.stopLocked()
+}
+
+// Only Start and Stop take mu; the sweep never needs it to exit.
+func (r *idleRunner) stopLocked() {
 	if r.cancel != nil {
 		r.cancel()
+		<-r.done
+		r.cancel = nil
+		r.done = nil
 	}
 }

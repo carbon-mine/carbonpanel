@@ -217,8 +217,7 @@ type Reconciler struct {
 
 	// admission is the shared in-process start gate. Self-heal starts a
 	// recreated container, so it contends with ordinary starts on that node.
-	// A default instance keeps standalone tests serialised; the composition
-	// root replaces it with the shared coordinator.
+	// The composition root supplies it at construction, before Start.
 	admission *serverruntime.AdmissionCoordinator
 
 	// modules converges module containers. It is nil when the panel runs
