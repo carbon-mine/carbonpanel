@@ -255,27 +255,27 @@ func (c *RespClient) Subscribe(ctx context.Context, channel string, onMessage fu
 		_ = conn.Close()
 		done()
 	}
-	deadline, _ := setup.Deadline()
-	if err := conn.SetDeadline(deadline); err != nil {
+	// Each subscription owns a fresh connection. Confirm the first and only
+	// channel before reporting success; idle reads have no setup deadline.
+	reply, err := conn.execute(setup, "SUBSCRIBE", channel)
+	if err != nil {
 		cleanup()
-		return err
+		return fmt.Errorf("subscribe to route updates: %w", err)
 	}
-	if _, err := io.WriteString(conn, formatRESPCommand("SUBSCRIBE", channel)); err != nil {
+	ack, ok := reply.([]any)
+	if !ok || len(ack) != 3 || ack[0] != "subscribe" || ack[1] != channel || ack[2] != int64(1) {
 		cleanup()
-		return err
+		return errors.New("invalid Valkey subscription acknowledgement")
 	}
 
 	go func() {
 		defer cleanup()
-		for first := true; ctx.Err() == nil; first = false {
+		for ctx.Err() == nil {
 			val, err := parseRESP(conn.reader)
 			if err != nil || ctx.Err() != nil {
 				return
 			}
-			// Bound the acknowledgement, but allow an idle subscription.
-			if first && conn.SetDeadline(time.Time{}) != nil {
-				return
-			}
+
 			if arr, ok := val.([]any); ok && len(arr) == 3 {
 				msgType, _ := arr[0].(string)
 				ch, _ := arr[1].(string)

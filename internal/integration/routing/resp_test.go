@@ -182,23 +182,55 @@ func TestRespClientCloseInterruptsSubscriptionAuth(t *testing.T) {
 	requireRESPClosed(t, peer)
 }
 
+func TestRespClientSubscriptionRequiresAcknowledgement(t *testing.T) {
+	for name, reply := range map[string]string{
+		"refused": "-ERR unavailable\r\n",
+		"foreign": "*3\r\n+subscribe\r\n+other\r\n:1\r\n",
+		"invalid": "*3\r\n+subscribe\r\n+events\r\n:0\r\n",
+		"stalled": "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, listener := loopbackRESP(t)
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			result := startRESPCall(func() error { return client.Subscribe(ctx, "events", func(string, string) {}) })
+			peer := acceptRESP(t, listener, "SUBSCRIBE", "events")
+			if reply != "" {
+				if _, err := io.WriteString(peer, reply); err != nil {
+					t.Fatal(err)
+				}
+			}
+			select {
+			case err := <-result:
+				if err == nil {
+					t.Fatal("subscription reported success without a valid acknowledgement")
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("subscription setup failed to return")
+			}
+			requireRESPClosed(t, peer)
+		})
+	}
+}
+
 func TestRespClientSubscriptionShutdown(t *testing.T) {
 	client, listener := loopbackRESP(t)
 	subscribe := func(ctx context.Context, hold <-chan struct{}) net.Conn {
 		message := make(chan string, 1)
-		if err := client.Subscribe(ctx, "events", func(_, msg string) {
-			message <- msg
-			if hold != nil {
-				<-hold
-			}
-		}); err != nil {
-			t.Fatal(err)
-		}
+		result := startRESPCall(func() error {
+			return client.Subscribe(ctx, "events", func(_, msg string) {
+				message <- msg
+				if hold != nil {
+					<-hold
+				}
+			})
+		})
 		peer := acceptRESP(t, listener, "SUBSCRIBE", "events")
 		ack := "*3\r\n+subscribe\r\n+events\r\n:1\r\n"
 		if _, err := io.WriteString(peer, ack+formatRESPCommand("message", "events", "update")); err != nil {
 			t.Fatal(err)
 		}
+		checkRESPCall(t, result, nil)
 		select {
 		case msg := <-message:
 			if msg != "update" {
