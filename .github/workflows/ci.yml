@@ -70,7 +70,7 @@ jobs:
           # tags by default even with full history, so request them explicitly.
           fetch-depth: 0
           fetch-tags: true
-      - run: python3 -m unittest scripts.releases.test_release scripts.releases.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.releases.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_simulator scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
+      - run: python3 -m unittest scripts.releases.test_release scripts.releases.test_docs_publication_gate scripts.ci.test_go_mod_download scripts.test_runtime_artifacts scripts.releases.test_historical_version_proposal scripts.ci.test_acceptance_matrix scripts.ci.test_ci_scope scripts.ci.test_ci_simulator scripts.ci.test_ci_report scripts.ci.test_ci_runner_fallback scripts.ci.test_race_ci scripts.ci.test_check_rulesets
       - run: python3 -m unittest scripts.mcp.test_validate_mcp_server_json scripts.mcp.test_mcp_ghcr_preflight scripts.mcp.test_mcp_ghcr_receipt
       # Offline only: this PR test never authenticates or writes Docker Hub.
       - run: python3 -m unittest scripts.releases.test_dockerhub_description scripts.test_version_bump_channels scripts.releases.test_dockerhub_publication_guard scripts.releases.test_dockerhub_tag_cleanup scripts.releases.test_registry_mirror scripts.releases.test_docker_readable_aliases
@@ -392,6 +392,7 @@ jobs:
 
       - name: Run race detector
         env:
+          CI_RACE_SUMMARY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
           RACE_LANE: ${{ matrix.lane }}
         run: python3 scripts/ci/race_ci.py "$RACE_LANE"
 
@@ -845,3 +846,29 @@ jobs:
           if failed:
               raise SystemExit(f"Unsuccessful CI results: {failed}")
           PY
+
+  # Display-only, downstream of the required gate. Never use this for publication.
+  ci-report:
+    name: CI / Run Report
+    needs: [scope, merge-queue-gate]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+      - name: Summarize completed work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_RESULT: ${{ needs.merge-queue-gate.result }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          PRESENTATION_ONLY: ${{ needs.scope.outputs.presentation_only }}
+          FRONTEND_SCOPE: ${{ needs.scope.outputs.frontend_scope }}
+        run: python3 -m scripts.ci.ci_report

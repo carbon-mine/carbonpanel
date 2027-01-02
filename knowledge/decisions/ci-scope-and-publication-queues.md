@@ -24,6 +24,7 @@ sources:
 - Run Python suites in `scripts/` and `deploy/` explicitly, including standalone fixtures.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
+  [CI reports](ci-reporting.md) are downstream, optional and never qualify publication.
 - Name checks `Category / Suite` except `Merge Queue Gate` and main’s `Go Race Detector`.
   Number PR shards by suite in `race_matrix.py`; only `lane` selects the command.
 - Skip PR-only Go race and Windows checks for presentation changes only when

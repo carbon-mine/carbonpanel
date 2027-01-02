@@ -101,6 +101,9 @@ class ForecastTests(unittest.TestCase):
             lanes = json.loads(re.search(r"'pull_request' && '(\[.*?\])'", race)[1])
         self.assertEqual(tuple(lanes), ci.RACE)
         graph = {j.name: j for j in ci.graph(self.baseline)}
+        # The optional reporter starts after the gate, outside the pinned graph.
+        reporter = workflow.pop('ci-report')
+        self.assertIn('needs: [scope, merge-queue-gate]', reporter)
         self.assertEqual(graph.keys(), (workflow.keys() - {'test-race'}) | set(lanes))
         for name, job in graph.items():
             block = workflow['test-race' if name in lanes else name]
