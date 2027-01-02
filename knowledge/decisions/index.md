@@ -46,6 +46,7 @@
 - [Image digest provenance](image-digest-provenance.md) — Resolved registry digests are recorded for every image; strict pinning is an opt-in runtime preflight, never a default.
 - [Immediate save eligibility and partial actions](immediate-save-eligibility.md) — The shared Unsaved changes bar saves only changed fields whose value is a valid immediate write, labels partial saves, and explains each excluded field.
 - [Instance owned proxy test sockets](test-listeners.md) — Proxy tests inject instance-owned socket factories and reject non-loopback binds before reaching the operating system.
+- [Isolated PR contention benchmark](ci-benchmark.md) — Keep manual full-scope replicas separate from CI and publication.
 - [Library adoption fencing](library-adoption-fencing.md) — Compatibility approval is tuple-bound, binding outcomes keep their reported label, and an unmanaged target is never guessed from a folder name.
 - [Loader build pins clear on a loader family change](loader-pin-family-change.md) — A loader pin belongs to the loader family that produced it; a family change clears an omitted pin, applies an explicit destination pin, and never restores a historical pin.
 - [Local two-factor sign-in](local-two-factor.md) — Local accounts can require a TOTP code or single-use recovery code after the password; the password step issues an in-memory challenge, never a session.
