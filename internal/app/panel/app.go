@@ -43,6 +43,9 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	if err != nil {
 		return err
 	}
+	if err := listeners.prepareNodeTLS(ctx, boot.store); err != nil {
+		return err
+	}
 	admission := serverruntime.NewAdmissionCoordinator()
 	rt, err := buildRuntime(ctx, life, boot, admission)
 	if err != nil {
@@ -75,7 +78,7 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 	} else if rpcServer.RecoveryKey() != "" {
 		announceExistingRecoveryKey(os.Stderr, keyPath)
 	}
-	if err := listeners.prepare(ctx, rpcServer); err != nil {
+	if err := listeners.prepare(rpcServer); err != nil {
 		return err
 	}
 
@@ -112,6 +115,11 @@ func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
 		taskScheduler.BeginShutdown()
 		rt.stopReview()
 		cancelProducers()
+		// A producer can be blocked broadcasting a route while holding
+		// the proxy lock. Interrupt its socket before joining producers.
+		if rt.stopRouteSync != nil {
+			rt.stopRouteSync()
+		}
 		producers.close()
 	})
 	life.deferClose(beginShutdown)

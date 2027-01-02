@@ -18,16 +18,17 @@ partial startup. Workers registered with `lifecycle.worker` are cancelled and
 joined before earlier resources close. Startup or listener failure is not an
 operator request to stop managed containers.
 
-`servePanel` binds the panel and enabled NodeControl sockets before runtime
-assembly. `buildRuntime` recovers interrupted operations and prepares the shared
+`servePanel` binds both configured sockets and validates enabled NodeControl
+TLS before runtime assembly. `buildRuntime` recovers interrupted operations and prepares the shared
 storage resolver. A missing worker image leaves transport-only storage unavailable.
 One [node admission coordinator](server-lifecycle-policy.md) serves the runtime,
 RPC services and reconciler. `rpc.NewServer` checks its required inputs before
 service recovery. Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
-The panel prepares the handlers and optional NodeControl TLS
-before `startRuntime`, then starts the scheduler, metrics, reconciliation and
-boot workers before serving HTTP. The console is embedded in the binary.
+The panel attaches handlers with the prepared credentials before `startRuntime`.
+After startup, losing NodeControl leaves the primary panel available.
+Shutdown joins HTTP handlers, idle sweeps and health checks before closing
+the pool and store. The pool owns the Docker client after construction.
 
 The Docker event supervisor refreshes its node set while it runs, including
 each node's endpoint generation. A changed generation replaces that node's

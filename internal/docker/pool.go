@@ -88,13 +88,14 @@ type ClientPool struct {
 	defaultClient *Client
 	defaultNodeID string
 	allowFallback bool
-	stopChan      chan struct{}
-	checkerActive bool
+	checkerCancel context.CancelFunc
+	checkerDone   chan struct{}
+	closed        bool
 	stats         poolStatsInternal
 	hostMemories  map[string]int64
 }
 
-// NewClientPool creates a new multi-node Docker ClientPool.
+// NewClientPool creates a pool that owns defaultClient and closes it on Close.
 func NewClientPool(store NodeStore, defaultClient *Client, log *logger.Logger, cfg ...ClientConfig) *ClientPool {
 	var baseCfg ClientConfig
 	if len(cfg) > 0 {
@@ -118,7 +119,6 @@ func NewClientPool(store NodeStore, defaultClient *Client, log *logger.Logger, c
 		baseConfig:    baseCfg,
 		defaultClient: defaultClient,
 		defaultNodeID: "default",
-		stopChan:      make(chan struct{}),
 		hostMemories:  make(map[string]int64),
 	}
 
@@ -226,6 +226,12 @@ func (p *ClientPool) GetClientStrictContext(ctx context.Context, nodeID string) 
 // endpoint before constructing a client, since construction can set up the
 // Docker network. The allocation caller also checks the returned client.
 func (p *ClientPool) getClientStrictContext(ctx context.Context, nodeID, allocationHost string) (*Client, error) {
+	return p.resolveClient(ctx, nodeID, allocationHost, NewClientForNodeContext)
+}
+
+func (p *ClientPool) resolveClient(ctx context.Context, nodeID, allocationHost string,
+	open func(context.Context, *models.Node, *logger.Logger, ClientConfig) (*Client, error),
+) (*Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -268,23 +274,28 @@ func (p *ClientPool) getClientStrictContext(ctx context.Context, nodeID, allocat
 		return nil, errStorageAllocationEndpointChanged
 	}
 
-	if node.IsLocal && p.defaultClient != nil {
-		p.mu.Lock()
-		p.clients[nodeID] = p.defaultClient
+	p.mu.Lock()
+	def, cfg := p.defaultClient, p.baseConfig
+	if node.IsLocal && def != nil {
+		p.clients[nodeID] = def
 		p.nodeConfigs[nodeID] = cloneNode(node)
 		p.mu.Unlock()
 		atomic.AddUint64(&p.stats.cacheHits, 1)
-		return p.defaultClient, nil
+		return def, nil
 	}
+	p.mu.Unlock()
 
 	// See GetClient: build the client outside the pool lock so its bounded
 	// API-version ping cannot stall callers for other nodes.
-	newCli, err := p.createClientForNodeContext(ctx, node)
+	newCli, err := open(ctx, node, p.log, cfg)
 	if err != nil {
 		atomic.AddUint64(&p.stats.createErrors, 1)
 		return nil, fmt.Errorf("failed to create client for node %s: %w", nodeID, err)
 	}
 
+	if def != nil && def.logStreamer != nil {
+		newCli.SetLogStreamer(def.logStreamer)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, errors.Join(err, newCli.Close())
 	}
@@ -512,7 +523,9 @@ func (p *ClientPool) checkNode(ctx, callerCtx context.Context, nodeID string) (b
 		// Only the managed health reports own this node's status and daemon pin.
 		return false, errManagedAgentEndpoint
 	}
-	cli, err := p.GetClientStrictContext(ctx, nodeID)
+	// Checks ensure the network synchronously below. Do not also launch
+	// network setup that could outlive the check on a cold cache miss.
+	cli, err := p.resolveClient(ctx, nodeID, "", openVerifiedNodeTransport)
 	if errors.Is(err, errManagedAgentEndpoint) {
 		return false, err
 	}
@@ -546,7 +559,7 @@ func (p *ClientPool) checkNode(ctx, callerCtx context.Context, nodeID string) (b
 		return false, err
 	}
 
-	_ = cli.EnsureNetwork()
+	_ = cli.EnsureNetworkContext(ctx)
 	mem, memErr := cli.HostMemoryMB(ctx)
 
 	now := time.Now().UTC()
@@ -612,8 +625,8 @@ func (p *ClientPool) GetHostMemoryMB(ctx context.Context, nodeID string) (int64,
 
 	cli, err := p.GetClientStrict(nodeID)
 	if err != nil || cli == nil {
-		if (nodeID == p.defaultNodeID || nodeID == "") && p.defaultClient != nil {
-			cli = p.defaultClient
+		if def := p.GetDefaultClient(); (nodeID == p.defaultNodeID || nodeID == "") && def != nil {
+			cli = def
 		} else {
 			return 0, fmt.Errorf("no client available for node %s: %w", nodeID, err)
 		}
@@ -633,43 +646,54 @@ func (p *ClientPool) GetHostMemoryMB(ctx context.Context, nodeID string) (int64,
 // StartHealthChecker starts background health checking for all enabled nodes.
 func (p *ClientPool) StartHealthChecker(interval time.Duration) {
 	p.mu.Lock()
-	if p.checkerActive {
+	if p.closed || p.checkerDone != nil {
 		p.mu.Unlock()
 		return
 	}
-	p.checkerActive = true
+	run, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	p.checkerCancel, p.checkerDone = cancel, done
 	p.mu.Unlock()
 
 	go func() {
+		defer close(done)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
-		for {
+		for run.Err() == nil {
 			select {
-			case <-p.stopChan:
+			case <-run.Done():
 				return
 			case <-ticker.C:
-				ctx, cancel := context.WithTimeout(context.Background(), interval/2)
+				ctx, cancelCheck := context.WithTimeout(run, interval/2)
 				p.checkAllNodes(ctx)
-				cancel()
+				cancelCheck()
 			}
 		}
 	}()
 }
 
-// StopHealthChecker stops background health checking.
+// StopHealthChecker cancels the current run and waits for its node checks.
 func (p *ClientPool) StopHealthChecker() {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if !p.checkerActive {
+	p.mu.RLock()
+	cancel, done := p.checkerCancel, p.checkerDone
+	p.mu.RUnlock()
+	if done == nil {
 		return
 	}
-	close(p.stopChan)
-	p.checkerActive = false
+	cancel()
+	<-done
+
+	// Concurrent stops share the join, but must not clear a later restart.
+	p.mu.Lock()
+	if p.checkerDone == done {
+		p.checkerCancel, p.checkerDone = nil, nil
+	}
+	p.mu.Unlock()
 }
 
 func (p *ClientPool) checkAllNodes(ctx context.Context) {
-	if p.store == nil {
+	if p.store == nil || ctx.Err() != nil {
 		return
 	}
 
@@ -683,6 +707,9 @@ func (p *ClientPool) checkAllNodes(ctx context.Context) {
 
 	var wg sync.WaitGroup
 	for _, node := range nodes {
+		if ctx.Err() != nil {
+			break
+		}
 		if !node.Enabled {
 			continue
 		}
@@ -698,35 +725,38 @@ func (p *ClientPool) checkAllNodes(ctx context.Context) {
 	wg.Wait()
 }
 
-// Close closes all managed clients and stops background tasks.
+// Close prevents checker restarts and joins the checker before closing clients.
 func (p *ClientPool) Close() error {
+	return p.closeWith((*Client).Close)
+}
+
+func (p *ClientPool) closeWith(closeClient func(*Client) error) error {
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
 	p.StopHealthChecker()
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
+	// Local node IDs can alias the default client.
+	owned := make(map[*Client]struct{}, len(p.clients))
+	owned[p.defaultClient] = struct{}{}
+	for _, cli := range p.clients {
+		owned[cli] = struct{}{}
+	}
+	clear(p.clients)
+	p.defaultClient = nil
+
 	var firstErr error
-	for id, cli := range p.clients {
+	for cli := range owned {
 		if cli != nil {
-			if err := cli.Close(); err != nil && firstErr == nil {
+			if err := closeClient(cli); err != nil && firstErr == nil {
 				firstErr = err
 			}
 		}
-		delete(p.clients, id)
 	}
-
 	return firstErr
-}
-
-func (p *ClientPool) createClientForNodeContext(ctx context.Context, node *models.Node) (*Client, error) {
-	cli, err := NewClientForNodeContext(ctx, node, p.log, p.baseConfig)
-	if err != nil {
-		return nil, err
-	}
-	if p.defaultClient != nil && p.defaultClient.logStreamer != nil {
-		cli.SetLogStreamer(p.defaultClient.logStreamer)
-	}
-	return cli, nil
 }
 
 // dockerTLSInsecure reports whether a node tls_skip_verify flag may disable
@@ -758,6 +788,17 @@ func nodeDockerHost(endpoint string, local bool) string {
 // NewClientForNodeContext cancels node construction and owned network setup
 // with the initiating operation, while keeping the legacy bounded wrappers.
 func NewClientForNodeContext(ctx context.Context, node *models.Node, log *logger.Logger, baseConfig ClientConfig) (*Client, error) {
+	c, err := openVerifiedNodeTransport(ctx, node, log, baseConfig)
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		_ = c.EnsureNetworkContext(ctx)
+	}()
+	return c, nil
+}
+
+func openVerifiedNodeTransport(ctx context.Context, node *models.Node, log *logger.Logger, baseConfig ClientConfig) (*Client, error) {
 	c, err := openNodeTransport(ctx, node, log, baseConfig)
 	if err != nil {
 		return nil, err
@@ -774,10 +815,6 @@ func NewClientForNodeContext(ctx context.Context, node *models.Node, log *logger
 			return nil, errors.Join(fmt.Errorf("%w: node %q", ErrDaemonIdentity, node.ID), c.Close())
 		}
 	}
-
-	go func() {
-		_ = c.EnsureNetworkContext(ctx)
-	}()
 
 	return c, nil
 }

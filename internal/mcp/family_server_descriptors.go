@@ -578,7 +578,7 @@ var FamilyServerExcludedSurfaces = []FamilyServerExcludedSurface{
 	},
 	{
 		Surface: "/carbonpanel.v1.NodeControlService/*", Service: "NodeControlService",
-		Reason: ExcludePrivateProtocol, Source: "proto/carbonpanel/v1/node_control.proto:206-246; internal/rpc/server.go:518-613 (public mux); internal/rpc/node_control_service.go:147-153 (dedicated handler); no mapping.go entry",
+		Reason: ExcludePrivateProtocol, Source: "proto/carbonpanel/v1/node_control.proto:206-246; internal/rpc/server.go:518-613 (public mux); internal/rpc/node_control_service.go:180-186 (dedicated handler); no mapping.go entry",
 		Equivalent: "NodeService ping_node/get_node for status; panel UI for enrollment",
 		Detail:     "Private enrollment/control protocol (10 RPCs) on a separate opt-in TLS listener, not the public panel mux.",
 	},

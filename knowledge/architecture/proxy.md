@@ -32,7 +32,7 @@ The address builder handles IPv6 hosts without losing their brackets.
 - Unknown or ambiguous hosts close the connection without a default server.
 - `internal/integration/routing` owns Valkey/Dragonfly route storage and pub/sub.
   `proxy.NewUnstartedManager` keeps `&cfg.Proxy` live without subscribing.
-  `startRuntime` owns optional Valkey sync after admission and wake wiring.
+  Panel startup wires wake admission before optional sync; shutdown interrupts route I/O before joining producers.
 - Route mutation policy is `PlanFor` in `internal/proxy/plan.go`. The manager
   observes state, then applies the plan. See [runtime seams](runtime-seams.md).
 - Startup loads proxy routes and direct knocks from one snapshot. While a server

@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -34,12 +35,17 @@ type transport struct {
 	panel      *boundServer
 	node       *boundServer
 	nodeConfig config.NodeControlConfig
+	nodeTLS    *rpc.PreparedNodeControlTLS
 	quit       chan os.Signal
 }
 
 type boundServer struct {
 	server   *http.Server
 	listener net.Listener
+
+	mu       sync.Mutex
+	stopping bool
+	handlers sync.WaitGroup
 }
 
 func bindServer(ctx context.Context, life *lifecycle, server *http.Server) (*boundServer, error) {
@@ -104,14 +110,28 @@ func bindTransport(ctx context.Context, life *lifecycle, cfg *config.Config) (*t
 	return t, nil
 }
 
-func (t *transport) prepare(ctx context.Context, rpcServer *rpc.Server) error {
+// Validate the enabled listener once, before recovery or worker startup.
+// Attach the same credentials later rather than reopening operator files.
+func (t *transport) prepareNodeTLS(ctx context.Context, store *storage.Store) error {
+	if t.node == nil {
+		return nil
+	}
+	ncCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	prepared, err := rpc.PrepareNodeControlTLS(ncCtx, store, t.nodeConfig)
+	if err != nil {
+		return fmt.Errorf("initialize node control listener: %w", err)
+	}
+	t.nodeTLS = prepared
+	return nil
+}
+
+func (t *transport) prepare(rpcServer *rpc.Server) error {
 	if rpcServer == nil || rpcServer.Handler() == nil {
 		return errors.New("panel RPC handler unavailable")
 	}
 	if t.node != nil {
-		ncCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		handler, tlsConfig, err := rpcServer.NodeControlHandler(ncCtx, t.nodeConfig)
+		handler, tlsConfig, err := rpcServer.PreparedNodeControlHandler(t.nodeTLS)
 		if err != nil {
 			return fmt.Errorf("initialize node control listener: %w", err)
 		}
@@ -124,6 +144,19 @@ func (t *transport) prepare(ctx context.Context, rpcServer *rpc.Server) error {
 }
 
 func (b *boundServer) start(done chan<- error) {
+	next := b.server.Handler
+	b.server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b.mu.Lock()
+		if b.stopping {
+			b.mu.Unlock()
+			http.Error(w, "server shutting down", http.StatusServiceUnavailable)
+			return
+		}
+		b.handlers.Add(1)
+		b.mu.Unlock()
+		defer b.handlers.Done()
+		next.ServeHTTP(w, r)
+	})
 	listener := b.listener
 	b.listener = nil // http.Server.Serve closes its listener on every return path.
 	go func() {
@@ -137,7 +170,17 @@ func (b *boundServer) start(done chan<- error) {
 	}()
 }
 
+// Seal admission under the same lock as Add before drain can start waiting.
+func (b *boundServer) stopAdmission() {
+	b.mu.Lock()
+	b.stopping = true
+	b.mu.Unlock()
+}
+
 func (b *boundServer) drain(ctx context.Context) error {
+	// Close interrupts connections, not handlers doing local work. Their
+	// dependencies must outlive them even when graceful shutdown times out.
+	defer b.handlers.Wait()
 	if err := b.server.Shutdown(ctx); err != nil {
 		// Shutdown leaves active connections open if its deadline expires.
 		return fmt.Errorf("shutdown %s: %w", b.server.Addr, errors.Join(err, b.server.Close()))
@@ -146,30 +189,48 @@ func (b *boundServer) drain(ctx context.Context) error {
 }
 
 func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storage.Store, dockerClient containerStopper, beginShutdown func(orderly bool), shutdownRPC func()) error {
-	if t.panel.server.Handler == nil || log == nil || store == nil || dockerClient == nil || beginShutdown == nil || shutdownRPC == nil {
+	if t.panel.server.Handler == nil || (t.node != nil && t.node.server.Handler == nil) ||
+		log == nil || store == nil || dockerClient == nil || beginShutdown == nil || shutdownRPC == nil {
 		return errors.New("incomplete panel transport dependencies")
 	}
 	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(t.quit)
-	done := make(chan error, 2)
+	panelDone := make(chan error, 1)
 	log.Info("Starting Carbon Panel on %s", t.panel.listener.Addr())
-	t.panel.start(done)
-	remaining := 1
+	t.panel.start(panelDone)
+	var nodeDone chan error
 	if t.node != nil {
 		log.Info("Starting node control TLS listener on %s", t.node.listener.Addr())
-		t.node.start(done)
-		remaining++
+		nodeDone = make(chan error, 1)
+		t.node.start(nodeDone)
+	}
+	logNodeExit := func(err error) {
+		if err != nil {
+			log.Error("Node control listener stopped with error: %v", err)
+		}
 	}
 
 	var err error
 	var orderly bool
-	select {
-	case <-t.quit:
-		orderly = true
-	case <-ctx.Done():
-		err = ctx.Err()
-	case err = <-done:
-		remaining--
+	for {
+		select {
+		case <-t.quit:
+			orderly = true
+		case <-ctx.Done():
+			err = ctx.Err()
+		case err = <-panelDone:
+			panelDone = nil
+		case nodeErr := <-nodeDone:
+			// A post-bind failure of the optional listener leaves the panel up.
+			logNodeExit(nodeErr)
+			nodeDone = nil
+			continue
+		}
+		break
+	}
+	t.panel.stopAdmission()
+	if t.node != nil {
+		t.node.stopAdmission()
 	}
 	log.Info("Shutting down server...")
 	beginShutdown(orderly)
@@ -188,8 +249,11 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 	// Shutdown does not wait for hijacked WebSocket connections.
 	shutdownRPC()
 	err = errors.Join(err, t.panel.drain(shutdownCtx))
-	for range remaining {
-		err = errors.Join(err, <-done)
+	if panelDone != nil {
+		err = errors.Join(err, <-panelDone)
+	}
+	if nodeDone != nil {
+		logNodeExit(<-nodeDone)
 	}
 	log.Info("Server stopped")
 	return err

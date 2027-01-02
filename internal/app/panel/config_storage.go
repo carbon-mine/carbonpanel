@@ -138,7 +138,11 @@ func (b *bootstrap) openDocker(ctx context.Context, life *lifecycle) error {
 	if err != nil {
 		return fmt.Errorf("failed to initialize Docker client: %w", err)
 	}
-	life.deferClose(func() { _ = dockerClient.Close() })
+	life.deferClose(func() {
+		if !b.poolOwnsClient {
+			_ = dockerClient.Close()
+		}
+	})
 	b.dockerClient = dockerClient
 
 	mapping, err := hostmount.Resolve(ctx, dockerClient, storageDirs(cfg))

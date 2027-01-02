@@ -11,6 +11,7 @@ package panel
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"carbonmine.dev/panel/internal/blueprint"
@@ -39,6 +40,7 @@ type runtimeComponents struct {
 	moduleManager    *module.Manager
 	placementEngine  *docker.PlacementEngine
 	stopReview       context.CancelFunc
+	stopRouteSync    func()
 	nodeObserver     operation.Observer
 	reviewIDs        []string
 }
@@ -61,6 +63,7 @@ func buildRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, admissi
 
 	cfg, log, store, dockerClient := boot.cfg, boot.log, boot.store, boot.dockerClient
 	rt := &runtimeComponents{clientPool: docker.NewClientPool(store, dockerClient, log)}
+	boot.poolOwnsClient = true
 	life.deferClose(func() { _ = rt.clientPool.Close() })
 	locator := docker.NewLocator(rt.clientPool, dockerClient, store)
 	rt.nodeObserver, rt.reviewIDs = recoverOperations(ctx, boot, locator)
@@ -214,7 +217,8 @@ func startRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, rt *run
 
 	if addr := boot.cfg.Proxy.ValkeyURL; addr != "" {
 		routeSync := proxy.NewValkeySyncManager(proxy.NewRespClient(addr), "node-local", log)
-		life.deferClose(func() { _ = routeSync.Close() })
+		rt.stopRouteSync = sync.OnceFunc(func() { _ = routeSync.Close() })
+		life.deferClose(rt.stopRouteSync)
 		rt.proxyManager.SetValkeySync(routeSync)
 		if err := routeSync.Start(ctx); err != nil {
 			log.Warn("Failed to subscribe to proxy route updates")

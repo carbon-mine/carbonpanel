@@ -8,12 +8,15 @@ package panel
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"carbonmine.dev/panel/internal/config"
@@ -54,7 +57,7 @@ func TestBindTransportUnwindsPanelOnNodeControlConflict(t *testing.T) {
 	if listeners.node != nil {
 		t.Fatal("disabled node control still bound a socket")
 	}
-	if err := listeners.prepare(t.Context(), nil); err == nil {
+	if err := listeners.prepare(nil); err == nil {
 		t.Fatal("accepted a missing panel RPC handler")
 	}
 }
@@ -75,6 +78,15 @@ func (l *transportTestListener) Accept() (net.Conn, error) {
 func (l *transportTestListener) Close() error {
 	l.closes++
 	return l.Listener.Close()
+}
+
+type nodeFailureLog chan struct{}
+
+func (l nodeFailureLog) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), "node accept failed") {
+		close(l)
+	}
+	return len(p), nil
 }
 
 type transportShutdownTrace struct{ order string }
@@ -119,6 +131,8 @@ func TestTransportServeShutdown(t *testing.T) {
 			listeners.panel.server.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
 			})
+			log := logger.New()
+			nodeFailed := make(nodeFailureLog)
 			var node *transportTestListener
 			var wantErr error
 			switch tc {
@@ -128,9 +142,10 @@ func TestTransportServeShutdown(t *testing.T) {
 				wantErr = errors.New("panel accept failed")
 				panel.acceptError = wantErr
 			case "node failure":
-				wantErr = errors.New("node accept failed")
-				node = &transportTestListener{Listener: listeners.node.listener, acceptError: wantErr}
+				log.SetOutput(nodeFailed)
+				node = &transportTestListener{Listener: listeners.node.listener, acceptError: errors.New("node accept failed")}
 				listeners.node.listener = node
+				listeners.node.server.Handler = http.NotFoundHandler()
 			}
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -138,7 +153,17 @@ func TestTransportServeShutdown(t *testing.T) {
 			var trace transportShutdownTrace
 			done := make(chan error, 1)
 			go func() {
-				done <- listeners.serve(ctx, logger.New(), store, &trace, func(orderly bool) {
+				done <- listeners.serve(ctx, log, store, &trace, func(orderly bool) {
+					for _, b := range []*boundServer{listeners.panel, listeners.node} {
+						if b == nil {
+							continue
+						}
+						w := httptest.NewRecorder()
+						b.server.Handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+						if w.Code != http.StatusServiceUnavailable {
+							t.Errorf("%s shutdown response = %d, want 503", b.server.Addr, w.Code)
+						}
+					}
 					if orderly {
 						trace.order += "orderly "
 					} else {
@@ -146,7 +171,16 @@ func TestTransportServeShutdown(t *testing.T) {
 					}
 				}, func() { trace.order += "rpc" })
 			}()
-			if tc == "interrupt" || tc == "cancel" {
+			if node != nil {
+				// A successful request before the failed Serve result is processed
+				// would not prove the primary survived the optional listener loss.
+				select {
+				case <-nodeFailed:
+				case err := <-done:
+					t.Fatalf("panel exited instead of logging node failure: %v", err)
+				}
+			}
+			if tc != "panel failure" {
 				client := &http.Client{Timeout: 3 * time.Second}
 				resp, err := client.Get("http://" + panel.Addr().String())
 				if err != nil {
@@ -157,10 +191,10 @@ func TestTransportServeShutdown(t *testing.T) {
 						t.Errorf("panel response: %s", resp.Status)
 					}
 				}
-				if tc == "interrupt" {
-					listeners.quit <- os.Interrupt
-				} else {
+				if tc == "cancel" {
 					cancel()
+				} else {
+					listeners.quit <- os.Interrupt
 				}
 			}
 			err = <-done
@@ -169,7 +203,7 @@ func TestTransportServeShutdown(t *testing.T) {
 				t.Fatalf("serve returned %v (context %v), want %v", err, ctx.Err(), wantErr)
 			}
 			wantOrder := "failure rpc"
-			if tc == "interrupt" {
+			if tc == "interrupt" || tc == "node failure" {
 				wantOrder = "orderly stop:managed rpc"
 			}
 			if trace.order != wantOrder {
@@ -183,4 +217,73 @@ func TestTransportServeShutdown(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A single in-memory connection keeps net/http and the handler barrier inside
+// the synctest bubble, including the forced connection close on timeout.
+type transportPipeListener struct {
+	conn   net.Conn
+	closed chan struct{}
+}
+
+func (l *transportPipeListener) Accept() (net.Conn, error) {
+	if l.conn != nil {
+		c := l.conn
+		l.conn = nil
+		return c, nil
+	}
+	<-l.closed
+	return nil, net.ErrClosed
+}
+
+func (l *transportPipeListener) Close() error {
+	close(l.closed)
+	return nil
+}
+
+func (l *transportPipeListener) Addr() net.Addr { return &net.TCPAddr{} }
+
+func TestTransportForcedDrainWaitsForHandler(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, server := net.Pipe()
+		defer func() { _ = client.Close() }()
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		b := &boundServer{
+			listener: &transportPipeListener{conn: server, closed: make(chan struct{})},
+			server: &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				close(entered)
+				<-release // Local work can continue after connection closure.
+			})},
+		}
+		served := make(chan error, 1)
+		b.start(served)
+		if _, err := io.WriteString(client, "GET / HTTP/1.1\r\nHost: panel\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		<-entered
+		b.stopAdmission()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if err := client.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		drained := make(chan error, 1)
+		go func() { drained <- b.drain(ctx) }()
+		<-ctx.Done()
+		synctest.Wait()
+		if err := <-served; err != nil {
+			t.Errorf("serve: %v", err)
+		}
+		if _, err := client.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+			t.Errorf("connection not forcibly closed: %v", err)
+		}
+		if len(drained) != 0 {
+			t.Error("drain released dependencies while a handler was still running")
+		}
+		close(release)
+		if err := <-drained; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("drain error = %v, want deadline exceeded", err)
+		}
+	})
 }

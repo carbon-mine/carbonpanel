@@ -9,6 +9,9 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	storage "carbonmine.dev/panel/internal/db"
@@ -116,6 +119,94 @@ func assemblyCallPositions(t *testing.T) map[string]token.Pos {
 		})
 	}
 	return positions
+}
+
+// The owner tests contend through real entrypoints. This guard also ties
+// those graphs together: splitting the root into two locally shared gates
+// would otherwise pass both sets of contention tests.
+func TestPanelPassesOneAdmissionGateToEveryOwner(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "app.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gate string
+	assignments := make(map[string]int)
+	calls := map[string]int{"buildRuntime": 0, "rpc.NewServer": 0, "wireReconciler": 0}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if a, ok := n.(*ast.AssignStmt); ok {
+			for _, lhs := range a.Lhs {
+				assignments[asName(lhs)]++
+			}
+			if len(a.Lhs) != 1 || len(a.Rhs) != 1 {
+				return true
+			}
+			if call, ok := a.Rhs[0].(*ast.CallExpr); ok && asName(call.Fun) == "serverruntime.NewAdmissionCoordinator" {
+				if gate != "" {
+					t.Fatal("multiple gates created in panel assembly")
+				}
+				gate = asName(a.Lhs[0])
+			}
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		name := asName(call.Fun)
+		if _, tracked := calls[name]; tracked {
+			calls[name]++
+			arg, ok := call.Args[len(call.Args)-1].(*ast.Ident)
+			if !ok || gate == "" || arg.Name != gate {
+				t.Errorf("%s does not receive the shared gate", name)
+			}
+		}
+		return true
+	})
+	if gate == "" || assignments[gate] != 1 {
+		t.Fatalf("expected exactly one gate assignment, got %v", assignments[gate])
+	}
+	for name, count := range calls {
+		if count != 1 {
+			t.Errorf("%s calls = %d, want one", name, count)
+		}
+	}
+}
+
+func asName(expr ast.Expr) string {
+	switch v := expr.(type) {
+	case *ast.Ident:
+		return v.Name
+	case *ast.SelectorExpr:
+		return asName(v.X) + "." + v.Sel.Name
+	}
+	return ""
+}
+
+func TestMalformedNodeControlFailsBeforeRuntimeAndRPC(t *testing.T) {
+	boot, life := runtimeFixture(t, nil)
+	cfg := boot.cfg
+	cfg.Server.Host, cfg.Server.Port = "127.0.0.1", "0"
+	cfg.Storage.DataDir, cfg.Storage.TempDir = t.TempDir(), t.TempDir()
+	cfg.Auth.Local.Enabled = true
+	cfg.Upload.SessionTTL = 10
+	cfg.NodeControl.Enabled = true
+	cfg.NodeControl.ListenAddr = "127.0.0.1:0"
+	invalid := filepath.Join(t.TempDir(), "invalid.pem")
+	if err := os.WriteFile(invalid, []byte("not a certificate"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.NodeControl.ServerCertFile, cfg.NodeControl.ServerKeyFile = invalid, invalid
+	cfg.NodeControl.ClientCAFile, cfg.NodeControl.ClientCAKeyFile = invalid, invalid
+	err := servePanel(t.Context(), life, boot)
+	life.close()
+	if err == nil || !strings.Contains(err.Error(), "load node control server certificate") {
+		t.Fatalf("expected certificate refusal, got %v", err)
+	}
+	if _, fresh, err := boot.store.GetProxyConfig(t.Context()); err != nil || !fresh {
+		t.Errorf("startup reached runtime: fresh=%v err=%v", fresh, err)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.Storage.DataDir, "recovery.key")); !os.IsNotExist(err) {
+		t.Errorf("startup reached RPC initialization: %v", err)
+	}
 }
 
 func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, second string) {

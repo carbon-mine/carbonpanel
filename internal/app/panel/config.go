@@ -27,6 +27,7 @@ type bootstrap struct {
 	log              *logger.Logger
 	store            *storage.Store
 	dockerClient     *docker.Client
+	poolOwnsClient   bool
 	printRecoveryKey bool
 }
 
