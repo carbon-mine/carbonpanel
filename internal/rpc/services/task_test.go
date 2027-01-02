@@ -7,6 +7,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -741,8 +742,14 @@ func TestTaskMutationWritesAuditRow(t *testing.T) {
 	assert.Len(t, adminAuditRows(t, svc.store, activity.EventTaskDelete), 1)
 }
 
-// TestTriggerTaskWhileDataIsReplacedIsRetryable pins the code a caller gets for
-// a run that a backup restore refuses.
+func TestTriggerTaskPreservesRollbackFailureOnCancellation(t *testing.T) {
+	cause := fmt.Errorf("rollback failed after update: %w", context.Canceled)
+	err := (&TaskService{}).triggerError(cause)
+	require.Equal(t, connect.CodeCanceled, connect.CodeOf(err))
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorContains(t, err, "rollback failed")
+}
+
 func TestTriggerTaskDuringShutdownReturnsCanceled(t *testing.T) {
 	svc, server, _ := setupTaskTestServiceAuthorized(t)
 	ctx := taskAdminContext()
@@ -754,6 +761,8 @@ func TestTriggerTaskDuringShutdownReturnsCanceled(t *testing.T) {
 	assert.Equal(t, connect.CodeCanceled, connect.CodeOf(err))
 }
 
+// TestTriggerTaskWhileDataIsReplacedIsRetryable pins the code a caller gets for
+// a run that a backup restore refuses.
 func TestTriggerTaskWhileDataIsReplacedIsRetryable(t *testing.T) {
 	svc, server, _ := setupTaskTestServiceAuthorized(t)
 	ctx := taskAdminContext()
