@@ -10,9 +10,9 @@ import (
 	"maps"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/docker"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // CreateServer and UpdateServer must apply the same rule to Docker override

@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // ErrInvalidPackPath marks a rejected pack-relative file path so callers can
@@ -123,12 +123,12 @@ func (m *Manager) validateDownloadURL(rawURL string) (*url.URL, error) {
 	if rawURL == "" {
 		return nil, errors.New("download URL is required")
 	}
-	parsed, err := utils.ValidateURL(rawURL, false)
+	parsed, err := egress.ValidateURL(rawURL, false)
 	if err != nil {
-		return nil, fmt.Errorf("download URL %s rejected: %w", utils.RedactURL(rawURL), err)
+		return nil, fmt.Errorf("download URL %s rejected: %w", egress.RedactURL(rawURL), err)
 	}
 	if parsed.User != nil {
-		return nil, fmt.Errorf("download URL %s must not contain credentials", utils.RedactURL(rawURL))
+		return nil, fmt.Errorf("download URL %s must not contain credentials", egress.RedactURL(rawURL))
 	}
 	return parsed, nil
 }
@@ -163,7 +163,7 @@ func (m *Manager) httpGetSafe(rawURL string) (*http.Response, error) {
 	case "http":
 		scheme = "http"
 	default:
-		return nil, utils.ErrInvalidScheme
+		return nil, egress.ErrInvalidScheme
 	}
 	safeURL := &url.URL{
 		Scheme:   scheme,
@@ -175,7 +175,7 @@ func (m *Manager) httpGetSafe(rawURL string) (*http.Response, error) {
 
 	req, err := http.NewRequest(http.MethodGet, safeURL.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("invalid download URL %s", utils.RedactURL(rawURL))
+		return nil, fmt.Errorf("invalid download URL %s", egress.RedactURL(rawURL))
 	}
 	return client.Do(req)
 }

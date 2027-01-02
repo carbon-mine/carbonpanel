@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
 )
 
 // runOperationsCommand inspects or releases lifecycle journal locks and exits.

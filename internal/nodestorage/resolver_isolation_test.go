@@ -6,8 +6,8 @@
 package nodestorage
 
 import (
+	"carbonmine.dev/panel/internal/storageworker"
 	"context"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
 	"os"
 	"path/filepath"
 	"testing"

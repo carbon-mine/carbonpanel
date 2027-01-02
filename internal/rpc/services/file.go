@@ -26,21 +26,21 @@ import (
 	"sync/atomic"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/activity"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/download"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/storageworker"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/activity"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/pkg/download"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
-	"github.com/athNdev/carbon-panel/pkg/upload"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/google/uuid"
 )
 
@@ -187,8 +187,8 @@ func (s *FileService) SetAllowPrivateArchiveEgress(allow bool) {
 
 // archiveEgressPolicy binds the operator flag to the named node that owns the
 // destination server. An empty/unknown node can never unlock private egress.
-func (s *FileService) archiveEgressPolicy(nodeID string) utils.EgressPolicy {
-	return utils.ArchiveEgressPolicy(s.allowPrivateArchiveEgress, nodeID)
+func (s *FileService) archiveEgressPolicy(nodeID string) egress.EgressPolicy {
+	return egress.ArchiveEgressPolicy(s.allowPrivateArchiveEgress, nodeID)
 }
 
 // NewFileService creates a new file service
@@ -955,7 +955,7 @@ func (s *FileService) GetExtractionStatus(ctx context.Context, req *connect.Requ
 // maxRemoteDownloadBytes bounds a remote-archive download.
 //
 // It MUST stay in step with the chunked-upload limit (max_upload_size in
-// pkg/upload); if that limit is ever exported or the two need to diverge,
+// internal/platform/upload); if that limit is ever exported or the two need to diverge,
 // change both together. A remote archive is attacker-controllable content, so
 // without a byte ceiling a hostile or misbehaving origin can fill the host
 // disk. The previous bound was a 15 minute timeout, which limits time but not
@@ -1011,9 +1011,9 @@ func (s *FileService) DownloadRemoteArchive(ctx context.Context, req *connect.Re
 	// Archive egress is its own policy: private RFC1918 targets require the
 	// explicit operator opt-in. No raw URL (which may embed credentials) is
 	// logged or returned to the caller.
-	redactedURL := utils.RedactURL(rawURL)
+	redactedURL := egress.RedactURL(rawURL)
 	archivePolicy := s.archiveEgressPolicy(server.NodeID)
-	if _, err = utils.ValidateURLForEgress(rawURL, archivePolicy); err != nil {
+	if _, err = egress.ValidateURLForEgress(rawURL, archivePolicy); err != nil {
 		s.log.Warn("archive egress policy blocked URL %s: %v", redactedURL, err)
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("archive egress policy blocked URL %s", redactedURL))
@@ -1074,7 +1074,7 @@ func (s *FileService) DownloadRemoteArchive(ctx context.Context, req *connect.Re
 		defer release()
 		defer releaseWrite()
 
-		client := utils.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
+		client := egress.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
 		httpReq, err := http.NewRequestWithContext(detachedCtx, http.MethodGet, rawURL, nil)
 		if err != nil {
 			op.fail(fmt.Sprintf("failed to create HTTP request: %v", err))
@@ -1268,7 +1268,7 @@ func (s *FileService) downloadRemoteArchiveViaAccessor(ctx context.Context, serv
 		defer releaseWrite()
 		defer func() { _ = acc.Close() }()
 
-		client := utils.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
+		client := egress.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
 		httpReq, err := http.NewRequestWithContext(detachedCtx, http.MethodGet, rawURL, nil)
 		if err != nil {
 			op.fail(fmt.Sprintf("failed to create HTTP request: %v", err))

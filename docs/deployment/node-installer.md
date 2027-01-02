@@ -15,7 +15,7 @@ a Carbon Panel app release.
   locally before any file is promoted.
 - It does not mount a production enrollment RPC handler. It produces the
   *material* for the SHARED ADR 0019 contract (proto messages from
-  `pkg/proto/carbonpanel/v1`); the controller-side trust boundary is a separate
+  `gen/go/carbonpanel/v1`); the controller-side trust boundary is a separate
   track. No stub or fixture is deployment evidence.
 - It never writes a plaintext secret, private key or credential into
   provisioning metadata. `S` lives only in `enrollment.secret` (mode `0600`)

@@ -16,8 +16,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodeinstall"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/nodeinstall"
 )
 
 func validateCredential(credential *nodeinstall.ManagedCredential, controller controller, identity *nodeinstall.Identity, key ed25519.PrivateKey, now time.Time) (tls.Certificate, error) {

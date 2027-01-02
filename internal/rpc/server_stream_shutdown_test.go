@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rpc/services"
+	"carbonmine.dev/panel/internal/storageworker"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/rpc/services"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 // shutdownHandle blocks until its owning (session) context is canceled, then

@@ -11,7 +11,7 @@ import (
 	"sort"
 	"sync/atomic"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 // PlacementStrategy specifies which algorithm to use when assigning a container to a node.

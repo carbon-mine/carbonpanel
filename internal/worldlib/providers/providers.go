@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 // Provider identifiers. Manual platforms are never passed to Search.

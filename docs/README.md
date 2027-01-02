@@ -7,6 +7,7 @@
 | Connect an AI assistant / MCP server | [MCP server guide](../website/src/content/docs/guides/mcp-server.mdx), [distribution smoke](testing/runbook-mcp-smoke.md) and [ADR 0034](adr/0034-mcp-server-distribution.md) |
 | Operate a server or restore the panel database | [Server operations](operations/runbook-server-operations.md), [panel database recovery](operations/runbook-panel-db-restore.md), and [other runbooks](operations/) |
 | Release or roll back | [Release operations](releases/README.md), [verify downloads](releases/README.md#downloads), [bundle installation](releases/release-bundle.md) and [Nightly recovery](releases/nightly-recovery.md) |
+| Maintain a Go integration | [Go module migration and compatibility](development/go-module-migration.md) |
 | Test a change | [Local checks](development/README.md#checking-a-change-locally), [validation policy](testing/validation.md) and [Windows verification](testing/windows-verification.md) |
 | Check acceptance and feature coverage | [Acceptance matrix](testing/oss-406-acceptance-matrix.md), [live checks](testing/oss-live-acceptance-matrix.md), [feature inventory](testing/oss-feature-completeness-matrix.md) and [admin action inventory](testing/oss358-admin-action-audit-inventory.md) |
 | Develop and verify a change | [Contributor guide](../AGENTS.md), [development commands](development/README.md), and [verification](../knowledge/testing/verification.md) |

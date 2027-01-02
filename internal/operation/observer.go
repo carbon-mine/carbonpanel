@@ -9,7 +9,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/athNdev/carbon-panel/internal/docker"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 type dockerObserver struct {

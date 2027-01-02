@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
+	appconfig "carbonmine.dev/panel/internal/config"
 )
 
 func TestUploadAddressesConfiguredBucketAndFilename(t *testing.T) {

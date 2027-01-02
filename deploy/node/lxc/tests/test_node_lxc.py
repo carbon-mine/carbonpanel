@@ -60,6 +60,35 @@ def refused(code: str, *args: str) -> dict:
     return result
 
 
+class ManagedBinaryTests(unittest.TestCase):
+    def test_managed_binary_revision_requires_exact_module_tool_and_clean_build(self):
+        module = "carbonmine.dev/panel"
+        settings = {"GOOS": "linux", "GOARCH": "amd64", "CGO_ENABLED": "0",
+                    "vcs.modified": "false", "vcs.revision": "ab" * 20}
+        for name, other in (("carbon-node", "carbon-node-installer"), ("carbon-node-installer", "carbon-node")):
+            path = f"{module}/cmd/{name}"
+
+            def inspect(command=path, main=module, **changes):
+                info = {"Path": command, "Main": {"Path": main},
+                        "Settings": [{"Key": key, "Value": value} for key, value in (settings | changes).items()
+                                     if value is not None]}
+                with mock.patch.object(tool.subprocess, "run") as run_go:
+                    run_go.return_value.stdout = json.dumps(info)
+                    revision = tool.managed_binary_revision(Path(name), name)
+                    run_go.assert_called_once_with(["go", "version", "-m", "-json", name],
+                                                   capture_output=True, text=True, check=True)
+                    return revision
+
+            old = "github.com/athNdev/carbon-panel"
+            for invalid in ({"command": f"{old}/cmd/{name}", "main": old}, {"main": old},
+                            {"command": f"{module}/cmd/{other}"}, {"command": path + "-extra"},
+                            {"GOOS": "windows"}, {"GOARCH": "arm64"}, {"CGO_ENABLED": "1"},
+                            {"vcs.modified": "true"}, {"vcs.revision": None}, {"vcs.revision": "ab" * 19}):
+                with self.subTest(tool=name, invalid=invalid), self.assertRaisesRegex(ValueError, "unchanged"):
+                    inspect(**invalid)
+            self.assertEqual(inspect(), settings["vcs.revision"])
+
+
 class NodeLxCFixtureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -574,6 +603,11 @@ class SignedArchiveFixtureTests(unittest.TestCase):
         build = ["build-proxmox-template", "--signed-archive-dir", str(work), "--provenance", str(prov),
                  "--node-bin-dir", str(binary_dir), "--out-dir", str(out), "--version", V2,
                  "--sign-key", str(signing), "--public-key", str(public)]
+        with (mock.patch.object(tool, "managed_binary_revision", side_effect=["ab" * 20, "cd" * 20]),
+              contextlib.redirect_stdout(io.StringIO()) as stdout):
+            self.assertEqual(tool.main(build), 1)
+            self.assertIn("same clean source revision", json.loads(stdout.getvalue())["message"])
+        self.assertFalse(out.exists())
         # Only Go metadata is mocked here. Canonical pins, GPG verification,
         # the tar layout, ELF headers and operator signatures are all exercised.
         with (mock.patch.object(tool, "managed_binary_revision", return_value="2a" * 20),

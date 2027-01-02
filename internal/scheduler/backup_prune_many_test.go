@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	appconfig "carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
 	"gorm.io/gorm"
 )
 

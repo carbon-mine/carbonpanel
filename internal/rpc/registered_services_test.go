@@ -10,8 +10,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // recordingMux captures every pattern registerServices mounts while still

@@ -1,17 +1,17 @@
 ---
 type: Architecture
 title: "Runtime model — Runtime profile"
-description: "Before the daemon is asked to create a container, docker.PreflightRuntime"
+description: "Docker qualifies the effective runtime profile after operator overrides."
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web]
+code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
 sources:
   - title: Parent concept
     resource: runtime.md
 ---
 # Runtime profile
 
-Before the daemon is asked to create a container, `docker.PreflightRuntime`
+Before the daemon is asked to create a container, `docker.DescribeRuntime`
 describes the request that was actually resolved: the user the container runs
 as, whether the root is read-only, the writable paths, the capability set, the
 tmpfs mounts and the network mode. A fatal finding refuses the create with
@@ -23,12 +23,11 @@ profile records `ImageDigest` and `ImagePinned` only when the reference is
 pinned. On a rootless daemon, the default root-then-drop bootstrap is refused
 when the world directory is still owned by host uid 0 (`rootless_host_root_data`);
 chown the data to the game user first. Daemon rootless mode is read from Engine
-`GET /info` during create preflight. The rules and their remedies live in `pkg/runtimeprofile`. Panel's
-`CreateContainer` path builds a `RuntimeSpec` after overrides and calls that
-package through `docker.DescribeRuntime` / `docker.PreflightRuntime`. Other
-callers import the same package; they do not copy the checks. Supported and unsupported combinations
-are encoded as a table against the same resolved request `CreateContainer`
-builds (`DescribeRuntime` / `PreflightRuntime`): root-then-drop versus an
+`GET /info` during create preflight. `CreateContainer` builds a `RuntimeSpec`
+after overrides and calls `DescribeRuntime` and `PreflightProfile`. Both use
+`internal/integration/runtimeprofile`; keep its rules and remedies private.
+The runtime matrix compares `PreflightRuntime` and `PreflightProfile` on the
+same resolved request. It covers root-then-drop versus an
 explicit non-root uid, a read-only root with and without the nsswitch skip,
 `CapDrop ALL` with bootstrap capabilities removed, a missing writable `/data`,
 rootless plus host-root-owned data, and an unpinned image warning. Existing
@@ -41,7 +40,7 @@ instead, or keep 1000:1000. Extra override mounts that shadow `/etc`, `/proc`,
 `/sys`, `/dev`, or the Docker socket are fatal (`sensitive_mount_target`); a
 bind that replaces `/tmp` is a warning (`tmpfs_replaced`). The last `/data`
 mount is the effective world bind. Mount support is an explicit matrix
-(`pkg/runtimeprofile/capability_matrix.go`): `/data` and `/data/.tmp` must stay
+(`internal/integration/runtimeprofile/capability_matrix.go`): `/data` and `/data/.tmp` must stay
 writable, while tmpfs is accepted only at `/tmp`, `/run`, and `/var/tmp`. A
 read-only bind below `/data` is accepted when the game does not write there; a
 read-only `/data` or `/data/.tmp` is fatal (`data_mount_read_only`,

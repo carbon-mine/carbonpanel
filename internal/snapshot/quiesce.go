@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // Consistency classifies how consistent an archive taken from a possibly live

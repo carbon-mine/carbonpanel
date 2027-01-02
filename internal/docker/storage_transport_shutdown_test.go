@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
 	"github.com/moby/moby/client"
 )
 

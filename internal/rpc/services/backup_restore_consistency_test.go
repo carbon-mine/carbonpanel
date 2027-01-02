@@ -12,17 +12,17 @@ import (
 	"strings"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/backupcrypt"
+	appconfig "carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/worldlib"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/backupcrypt"
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/worldlib"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 func restoreFixture(t *testing.T) (*BackupService, *storage.Store, string, string) {

@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/upload"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 // requestUploadOwnerID returns the authenticated principal attached by the

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	db "github.com/athNdev/carbon-panel/internal/db"
+	db "carbonmine.dev/panel/internal/db"
 )
 
 const (

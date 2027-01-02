@@ -10,8 +10,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/moby/moby/api/types/mount"
 )
 

@@ -210,15 +210,18 @@ else
 fi
 export CGO_ENABLED=0
 ldflags="-s -w \
-  -X github.com/athNdev/carbon-panel/internal/buildinfo.Version=$CANDIDATE_VERSION \
-  -X github.com/athNdev/carbon-panel/internal/buildinfo.Commit=$STAGED_SHA \
-  -X github.com/athNdev/carbon-panel/internal/buildinfo.Date=disposable-rehearsal"
+  -X carbonmine.dev/panel/internal/buildinfo.Version=$CANDIDATE_VERSION \
+  -X carbonmine.dev/panel/internal/buildinfo.Commit=$STAGED_SHA \
+  -X carbonmine.dev/panel/internal/buildinfo.Date=disposable-rehearsal"
 go build -trimpath -buildvcs=false -ldflags "$ldflags" \
   -o "$work/image/linux_amd64/carbon-panel" ./cmd/carbon-panel
 go build -trimpath -buildvcs=false -ldflags "$ldflags" \
   -o "$work/image/linux_amd64/carbon-storage" ./cmd/carbon-storage
 "$work/image/linux_amd64/carbon-panel" --version | tee "$evidence/candidate-version.txt"
-grep -F "$STAGED_SHA" "$evidence/candidate-version.txt"
+expected="$CANDIDATE_VERSION (commit $STAGED_SHA; built disposable-rehearsal; linux/amd64)"
+grep -Fx "carbon-panel $expected" "$evidence/candidate-version.txt"
+"$work/image/linux_amd64/carbon-storage" --version | tee "$evidence/storage-version.txt"
+grep -Fx "carbon-storage $expected" "$evidence/storage-version.txt"
 cp deploy/release/Dockerfile.release "$work/image/Dockerfile.release"
 cp config.example.yaml "$work/image/config.example.yaml"
 docker build --platform linux/amd64 --progress plain \

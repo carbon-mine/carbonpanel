@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/packwiz"
 )
 
 // handleSearchContent searches Modrinth for one content kind. The pack supplies

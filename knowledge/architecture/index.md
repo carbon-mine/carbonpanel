@@ -70,7 +70,7 @@
 - [Runtime model — Docker boundary](runtime-docker-boundary.md) — The controller holds a Docker client for the local socket or for a remote node.
 - [Runtime model — How to check + Read next](runtime-how-to-check.md) — Detailed guidance on how to check.
 - [Runtime model — Mount boundary + Work temp](runtime-mount-boundary.md) — The daemon interprets a bind source on the host, not inside the panel's
-- [Runtime model — Runtime profile](runtime-runtime-profile.md) — Before the daemon is asked to create a container, docker.PreflightRuntime
+- [Runtime model — Runtime profile](runtime-runtime-profile.md) — Docker qualifies the effective runtime profile after operator overrides.
 - [Runtime model — Runtime profile (part 2)](runtime-runtime-profile-2.md) — The profile also reports the limits that are actually applied, not the ones
 - [Runtime model — Runtime profile (part 3)](runtime-runtime-profile-3.md) — Server.resource_enforcement carries that view to the console: requested
 - [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — cmd/carbon-panel/main.go loads configuration, opens the SQLite database,

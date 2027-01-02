@@ -4,7 +4,7 @@ title: "Runtime model — Runtime profile (part 2)"
 description: "The profile also reports the limits that are actually applied, not the ones"
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, pkg/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, pkg/files, internal/scheduler, internal/operation, internal/reconciler, web]
+code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
 sources:
   - title: Parent concept
     resource: runtime.md
@@ -29,7 +29,7 @@ writable, and is reported as `storage_quota_is_not_a_world_quota` whenever it
 is set. World growth is measured by the metrics collector against the node
 filesystem instead. `storage.world_quota_mb` is panel admission, not a daemon
 quota: when it is set and measured world bytes (`files.WorldBytes`, the same
-total as the collector's `WorldSize`) meet or exceed it, `PreflightRuntime`
+total as the collector's `WorldSize`) meet or exceed it, `PreflightProfile`
 refuses create with `world_quota_exceeded` before the daemon is asked. Unset
 (0) never refuses. A set quota that cannot be measured fails closed as
 `world_quota_unmeasured`. That refusal is not `WorldDiskEnforced` and is not

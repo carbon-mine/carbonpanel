@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestFileServiceOwnsDetachedJobContext verifies that background extraction

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/webhook"
+	"carbonmine.dev/panel/internal/webhook"
 )
 
 // consoleTaskConfigFile holds the console's unshownKeyTypes table. When the

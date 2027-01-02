@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 const (

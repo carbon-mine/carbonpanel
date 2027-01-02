@@ -20,16 +20,16 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/internal/rpc/services"
-	"github.com/athNdev/carbon-panel/internal/worldlib"
-	"github.com/athNdev/carbon-panel/internal/worldview"
-	"github.com/athNdev/carbon-panel/pkg/files"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/platform/files"
+	"carbonmine.dev/panel/internal/rbac"
+	"carbonmine.dev/panel/internal/rpc/services"
+	"carbonmine.dev/panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/worldview"
 )
 
 func TestNativeWorldViewSessionReadsTerrainThroughScopedProxy(t *testing.T) {

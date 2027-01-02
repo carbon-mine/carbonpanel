@@ -204,7 +204,7 @@ jobs:
       # Exercise native disk and TCP/UDP fixture behavior, not just cross-compiled
       # objects. Listener guards reject public binds before they reach Windows.
       - name: Run Windows files and listener tests
-        run: go test -count=1 ./pkg/files ./internal/config ./internal/proxy ./internal/module
+        run: go test -count=1 ./internal/platform/files ./internal/config ./internal/proxy ./internal/module
 
       # The clean-profile and evidence guards are fixture-only: they parse and
       # exercise pure helpers, touch no services and require no elevation.
@@ -414,7 +414,7 @@ jobs:
 
       - name: Fetch base branch for Buf
         if: github.event_name != 'merge_group'
-        run: git fetch origin main
+        run: git fetch origin +refs/heads/main:refs/remotes/origin/main
 
       - name: Set up buf
         uses: bufbuild/buf-setup-action@a47c93e0b1648d5651a065437926377d060baa99 # v1
@@ -422,15 +422,17 @@ jobs:
           version: '1.50.0'
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
+      - run: python3 -m unittest scripts.ci.test_proto_breaking
+
       - name: buf breaking
         if: github.event_name != 'merge_group'
-        run: buf breaking --against '.git#branch=origin/main'
+        run: python3 scripts/ci/proto_breaking.py --base refs/remotes/origin/main
 
       - name: buf breaking against queued base
         if: github.event_name == 'merge_group'
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
-        run: buf breaking --against ".git#ref=$BASE_SHA"
+        run: python3 scripts/ci/proto_breaking.py --base-sha "$BASE_SHA"
 
   test-frontend:
     name: Frontend Quality & Build Gate

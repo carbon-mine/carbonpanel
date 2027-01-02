@@ -13,7 +13,7 @@ MODULES = ("geyser", "status")
 # not add checkout inputs. Common controls below also force both rehearsals.
 DOCKER_INPUTS = {
     "geyser": ("go.mod", "go.sum", "cmd/geyser/"),
-    "status": ("go.mod", "go.sum", "cmd/status/", "pkg/proto/"),
+    "status": ("go.mod", "go.sum", "cmd/status/", "gen/go/"),
 }
 SHARED = {
     ".dockerignore", ".github/workflows/build-inputs.yml", "toolchain-versions.json",
@@ -48,7 +48,8 @@ def scope_for_paths(paths):
         module for module in MODULES
         if any(matches(path, DOCKER_INPUTS[module] + RECIPES[module]) or (
             module == "status"
-            and (matches(path, ("proto/", "buf.yaml", "buf.gen.yaml", "buf.lock"))
+            # The deleted side of the bindings move is a trigger, not a COPY source.
+            and (matches(path, ("pkg/proto/", "proto/", "buf.yaml", "buf.gen.yaml", "buf.lock"))
                  or path.startswith("scripts/proto-generate"))
         ) for path in paths)
     )

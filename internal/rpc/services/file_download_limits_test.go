@@ -19,7 +19,7 @@ func TestMaxRemoteDownloadBytesIsPositive(t *testing.T) {
 		t.Fatalf("maxRemoteDownloadBytes = %d, must be positive", maxRemoteDownloadBytes)
 	}
 	// The constant must stay in step with the chunked upload limit. That limit
-	// lives in pkg/upload and is currently 8 MiB per chunk, so this is a
+	// lives in internal/platform/upload and is currently 8 MiB per chunk, so this is a
 	// coherence note rather than a strict equality check: a remote archive is
 	// a different (typically much larger) object than a chunked upload, but
 	// the ceiling must not silently drift to something unbounded.

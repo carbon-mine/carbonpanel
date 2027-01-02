@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	appconfig "github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	appconfig "carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // A module lifecycle hook is unattended, so a hook that turns world saves back

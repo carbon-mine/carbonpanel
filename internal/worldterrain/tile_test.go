@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/worldlib"
 )
 
 const testSave = 1_779_000_000

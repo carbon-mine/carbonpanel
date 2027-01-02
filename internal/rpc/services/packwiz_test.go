@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rpc/handlers"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
-	"github.com/athNdev/carbon-panel/internal/rpc/handlers"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 )
 
 type packwizServiceFixtureTransport func(*http.Request) (*http.Response, error)

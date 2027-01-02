@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TCPProxy handles raw TCP forwarding without protocol parsing

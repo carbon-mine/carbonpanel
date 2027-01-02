@@ -91,7 +91,7 @@ func stackUsesLoggerDecoder() bool {
 	frames := runtime.CallersFrames(pcs[:n])
 	for {
 		frame, more := frames.Next()
-		if strings.HasSuffix(frame.Function, "/pkg/logger.CopyDockerLogs") {
+		if strings.HasSuffix(frame.Function, "/internal/platform/logger.CopyDockerLogs") {
 			return true
 		}
 		if !more {

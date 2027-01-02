@@ -12,7 +12,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 func testServer(t *testing.T, mux *http.ServeMux) {

@@ -2,7 +2,7 @@
 
 Use these with the [lenses for every change](../REVIEW.md), which also explain
 how to answer them and what the numbers mean. They apply to Go code in `cmd/`
-and `pkg/` too, but a review tool that scopes this file by directory uses it only
+and `gen/go/` too, but a review tool that scopes this file by directory uses it only
 for `internal/`.
 
 ### Check, then write

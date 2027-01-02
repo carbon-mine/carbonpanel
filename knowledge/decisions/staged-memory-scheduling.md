@@ -5,6 +5,7 @@ description: Memory is a typed next-restart runtime field with owning-node capac
 status: stable
 owners: [oss-runtime]
 code_refs:
+  - internal/domain/jvmmemory
   - internal/db/staged_runtime.go
   - internal/db/models.go
   - internal/rpc/services/server.go
@@ -44,8 +45,7 @@ runtime order. It revalidates capacity before applying config items or replacing
 the container. A refusal keeps the mixed batch staged and restores the runtime
 and exact prior mirrors, including NULL values. Compensation respects newer
 mirror writes and a missing config row. Older applied rows use best-effort
-recalculation. The container limit and environment use the staged value on
-success.
+recalculation. On success the container limit and environment use the staged value.
 
 # Consequences
 

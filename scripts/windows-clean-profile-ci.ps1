@@ -31,6 +31,12 @@ function Write-QualificationJson {
     ConvertTo-Json -InputObject $Value -Depth 12 | Set-Content -LiteralPath $Path -Encoding utf8
 }
 
+function Test-PanelModule {
+    param([string[]]$Lines)
+    $modules = @($Lines | Where-Object { $_ -match '^\s*module\b' })
+    $modules.Count -eq 1 -and $modules[0].Equals('module carbonmine.dev/panel', [StringComparison]::Ordinal)
+}
+
 function Test-PathInside {
     param([string]$Path, [string]$Root)
     $full = [IO.Path]::GetFullPath($Path)
@@ -276,9 +282,9 @@ try {
     $bunExecutable = $null
     $pwshExecutable = Join-Path $PSHOME 'pwsh.exe'
     $controlExecutable = Join-Path $work ('public-control-' + $runId + '.exe')
-    $module = Get-Content -LiteralPath (Join-Path $repository 'go.mod') | Where-Object { $_ -match '^module\s+' } | Select-Object -First 1
-    $expectedModule = 'module github.com/athNdev/carbon-panel'
-    if ($module.Trim() -ne $expectedModule) { throw 'The checkout is not the Carbon Panel Go module.' }
+    if (-not (Test-PanelModule (Get-Content -LiteralPath (Join-Path $repository 'go.mod')))) {
+        throw 'The checkout is not the Carbon Panel Go module.'
+    }
     [void](New-Item -ItemType Directory -Path (Join-Path $work 'tools') -Force)
     $bunExecutable = Join-Path $work 'tools\bun.exe'
     Copy-Item -LiteralPath (Get-Command bun -CommandType Application | Select-Object -First 1).Source -Destination $bunExecutable

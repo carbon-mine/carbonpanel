@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/storageworker"
 )
 
 // longNames is a tree of one directory whose files have names of 4000 bytes,

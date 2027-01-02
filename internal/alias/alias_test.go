@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	models "github.com/athNdev/carbon-panel/internal/db"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 func TestExtractTemplateVariables(t *testing.T) {

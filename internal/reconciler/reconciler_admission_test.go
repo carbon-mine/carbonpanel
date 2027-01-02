@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 // TestSelfHealRecreateIsGated proves a self-heal that starts a replacement

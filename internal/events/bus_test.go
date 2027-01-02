@@ -10,9 +10,9 @@
 package events
 
 import (
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"context"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	"sync"
 	"testing"
 )

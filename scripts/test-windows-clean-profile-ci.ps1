@@ -8,9 +8,21 @@ if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 
 # Load only the pure helpers, without running setup, to verify source/output
 # boundaries and the one-command JSON case used after an early Go failure.
-foreach ($definition in @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in @('Test-PathInside', 'Write-QualificationJson', 'Convert-ProgramPath', 'Test-ProgramPathMatch', 'ConvertTo-FirewallQueryUserRecord', 'Get-AttributedQueries') }, $true))) {
+foreach ($definition in @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in @('Test-PanelModule', 'Test-PathInside', 'Write-QualificationJson', 'Convert-ProgramPath', 'Test-ProgramPathMatch', 'ConvertTo-FirewallQueryUserRecord', 'Get-AttributedQueries') }, $true))) {
     . ([scriptblock]::Create($definition.Extent.Text))
 }
+$expected = 'module carbonmine.dev/panel'
+foreach ($invalid in @(
+    'go 1.26.12',
+    'module github.com/athNdev/carbon-panel',
+    'module CarbonMine.dev/panel',
+    'module carbonmine.dev/panel-extra',
+    "$expected`n$expected",
+    "$expected`n  module other.invalid/panel"
+)) {
+    if (Test-PanelModule ($invalid -split "`n")) { throw "Accepted invalid Go module: $invalid" }
+}
+if (-not (Test-PanelModule @($expected, '', 'go 1.26.12'))) { throw 'Rejected the Carbon Panel module.' }
 $testRoot = [IO.Path]::GetTempPath()
 if (-not (Test-PathInside (Join-Path $testRoot 'child\evidence.json') $testRoot)) { throw 'Owned child path rejected.' }
 if (Test-PathInside ($testRoot.TrimEnd('\', '/') + '-outside\evidence.json') $testRoot) { throw 'Sibling path accepted.' }

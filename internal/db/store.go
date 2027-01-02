@@ -19,10 +19,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/domain/jvmmemory"
+	"carbonmine.dev/panel/internal/nodestorage"
 	"github.com/glebarez/sqlite"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/google/uuid"
@@ -519,7 +519,7 @@ func (s *Store) UpdateServerConfigMemory(ctx context.Context, serverID string, m
 	}
 	_, err := s.ChangeServerConfig(ctx, serverID, func(config *ServerConfig) error {
 		// Update memory and max memory dynamically with headroom (MINE-4)
-		alloc := utils.CalculateMemoryAllocation(memory)
+		alloc := jvmmemory.CalculateMemoryAllocation(memory)
 		config.MaxMemory = &alloc.MaxMemoryStr
 		config.InitMemory = &alloc.InitMemoryStr
 

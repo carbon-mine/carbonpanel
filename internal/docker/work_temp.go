@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/files"
+	"carbonmine.dev/panel/internal/platform/files"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 )

@@ -16,16 +16,16 @@ import (
 	"strings"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/operation"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/worldlib/providers"
 	"connectrpc.com/connect"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/operation"
-	"github.com/athNdev/carbon-panel/internal/worldlib/providers"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 )
 
 const (
@@ -136,7 +136,7 @@ func (f providerModCandidateFetcher) Fetch(ctx context.Context, settings *storag
 	// are refused while credentials are stripped on cross-origin redirects.
 	client := f.client
 	if client == nil {
-		client = indexers.ProtectCredentialsOnRedirect(utils.NewSafeHTTPClient(2*time.Minute, false))
+		client = indexers.ProtectCredentialsOnRedirect(egress.NewSafeHTTPClient(2*time.Minute, false))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.URL, nil)
 	if err != nil {

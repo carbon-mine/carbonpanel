@@ -16,9 +16,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	web "github.com/athNdev/carbon-panel/web"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/rbac"
+	web "carbonmine.dev/panel/web"
 	"gopkg.in/yaml.v3"
 )
 

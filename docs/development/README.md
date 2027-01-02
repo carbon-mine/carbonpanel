@@ -1,7 +1,8 @@
 # Development commands
 
 See the [script index](../../scripts/README.md) for command owners, supported
-launchers and test registration.
+launchers and test registration. For Go client imports and existing dependency
+pins, see the [Go module migration notice](go-module-migration.md).
 
 ## Merging to main
 

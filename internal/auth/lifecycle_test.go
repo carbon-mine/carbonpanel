@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/config"
+	"carbonmine.dev/panel/internal/config"
 )
 
 func newLifecycleTestManager(t *testing.T, cfg *config.AuthConfig) (*Manager, string, string) {

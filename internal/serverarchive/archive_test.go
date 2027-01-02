@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/nodestorage"
 )
 
 var fixtureRuntime = Runtime{

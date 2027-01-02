@@ -16,12 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
-	"github.com/athNdev/carbon-panel/internal/proxy"
-	rcon "github.com/athNdev/carbon-panel/internal/rcon"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/proxy"
+	rcon "carbonmine.dev/panel/internal/rcon"
 	"github.com/moby/moby/client"
 )
 

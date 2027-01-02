@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
+	models "carbonmine.dev/panel/internal/db"
 )
 
 func writeJarWithEntry(t *testing.T, path, entryName, content string) {

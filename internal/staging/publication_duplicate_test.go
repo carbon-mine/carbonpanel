@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/nodestorage"
 	"github.com/stretchr/testify/require"
 )
 

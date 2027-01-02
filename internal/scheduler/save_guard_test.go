@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/docker"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/docker"
 )
 
 // A scheduled command task is unattended, so a schedule that turns world saves

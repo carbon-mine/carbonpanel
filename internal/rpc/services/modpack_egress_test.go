@@ -17,11 +17,11 @@ import (
 	"strings"
 	"testing"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -60,7 +60,7 @@ func TestImportRemoteModpackCallerFlagCannotUnlockPrivateEgress(t *testing.T) {
 	assert.Contains(t, err.Error(), "archive egress policy blocked")
 	assert.Contains(t, err.Error(), "private network address")
 
-	redacted := utils.RedactURL(rawURL)
+	redacted := egress.RedactURL(rawURL)
 	require.NotEqual(t, rawURL, redacted)
 	assert.Contains(t, err.Error(), redacted)
 	assert.NotContains(t, err.Error(), rawURL)

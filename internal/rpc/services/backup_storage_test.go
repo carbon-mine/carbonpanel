@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/db"
+	"carbonmine.dev/panel/internal/db"
 )
 
 func TestRequireLocalRestoreStorage(t *testing.T) {

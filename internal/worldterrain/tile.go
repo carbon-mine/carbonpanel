@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/storageworker"
-	"github.com/athNdev/carbon-panel/internal/worldlib"
+	"carbonmine.dev/panel/internal/storageworker"
+	"carbonmine.dev/panel/internal/worldlib"
 )
 
 const (

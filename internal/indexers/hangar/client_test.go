@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/config"
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/config"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 // Fixture JSON mirrors the real Hangar API v1 shapes (verified against

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers"
 )
 
 type policyTransport func(*http.Request) (*http.Response, error)

@@ -6,7 +6,7 @@
 
 package services
 
-import storage "github.com/athNdev/carbon-panel/internal/db"
+import storage "carbonmine.dev/panel/internal/db"
 
 // configureModrinthModpack keeps project selection and version pinning in the
 // separate environment variables expected by itzg/docker-minecraft-server.

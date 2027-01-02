@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // TestIntegrationDockerDaemonReachable verifies that a Docker client can be

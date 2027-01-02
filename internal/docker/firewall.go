@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	"carbonmine.dev/panel/internal/platform/logger"
 )
 
 // ErrFirewallUnsupported means rate limiting or proxy isolation was requested

@@ -2,9 +2,9 @@
 package services
 
 import (
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
 	"connectrpc.com/connect"
 	"context"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	"google.golang.org/protobuf/proto"
 	"testing"
 )

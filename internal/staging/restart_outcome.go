@@ -9,7 +9,7 @@ import (
 	"net"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 )
 
 // RestartPublication tracks the staged changes made by one lifecycle call.

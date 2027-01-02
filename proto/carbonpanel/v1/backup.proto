@@ -10,7 +10,7 @@ package carbonpanel.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1;carbonpanelv1";
+option go_package = "carbonmine.dev/panel/gen/go/carbonpanel/v1;carbonpanelv1";
 
 // On-demand backup management (MINE-138)
 service BackupService {

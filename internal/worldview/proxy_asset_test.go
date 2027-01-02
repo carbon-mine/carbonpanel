@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
+	"carbonmine.dev/panel/internal/auth"
 )
 
 // newAssetProxyFixture is a local httptest renderer with a caller-owned asset

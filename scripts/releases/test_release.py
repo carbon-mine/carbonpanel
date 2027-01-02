@@ -2080,6 +2080,55 @@ class ReleaseTests(unittest.TestCase):
                                  release.product_release_or_none(value) is None
                                  else release.display_version(value), expected)
 
+    def test_package_stamps_and_checks_both_native_binaries(self):
+        version, commit, date = "0.0.0-verify.9", "ab" * 20, "2024-01-01T00:00:00Z"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = argparse.Namespace(version="v" + version, goos="linux", goarch="amd64",
+                                      epoch=1704067200, output=root / "dist")
+            for name, data in {"web/build/index.html": "", "web/build/_app/app.js": version,
+                               ".website-build/release-schema/openapi.yaml":
+                               f"info:\n  version: {version}\npaths:\n  /carbonpanel.v1.ServerService/Get: {{}}",
+                               "config.example.yaml": "", "LICENSE": "", "LICENSE.MPL-2.0": "",
+                               "docs/releases/release-bundle.md": ""}.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(data, encoding="utf-8")
+
+            def build(command, **kwargs):
+                if command == ["git", "diff", "--quiet", "HEAD", "--"]:
+                    return subprocess.CompletedProcess(command, 0)
+                self.assertEqual(command[:2], ["go", "build"])
+                binary = Path(command[command.index("-o") + 1])
+                self.assertEqual(command[-1], f"./cmd/{binary.name}")
+                flags = command[command.index("-ldflags") + 1]
+                for field, value in (("Version", version), ("Commit", commit), ("Date", date)):
+                    self.assertIn(f"-X carbonmine.dev/panel/internal/buildinfo.{field}={value} ", flags + " ")
+                binary.write_bytes(binary.name.encode())
+
+            def run(*command, **kwargs):
+                if command == ("git", "rev-parse", "HEAD"):
+                    return commit
+                if command == ("go", "version"):
+                    return "go version fixture"
+                self.assertEqual(command[1:], ("--version",))
+                name = Path(command[0]).read_text()
+                built = "unknown" if name == stale else date
+                return f"{name} {version} (commit {commit}; built {built}; linux/amd64)"
+
+            with (patch.object(release, "ROOT", root), patch.object(release, "run", side_effect=run),
+                  patch.object(release.subprocess, "run", side_effect=build), redirect_stdout(io.StringIO())):
+                for stale in ("carbon-panel", "carbon-storage"):
+                    with self.assertRaisesRegex(ValueError, f"Incorrect embedded version: {stale}"):
+                        release.package(args)
+                    self.assertFalse(list(args.output.iterdir()))
+                stale = None
+                release.package(args)
+            bundle = release.read_archive(next(args.output.iterdir()))
+            self.assertEqual(json.loads(bundle["BUILD-INFO.json"])["built"], date)
+            for name in ("carbon-panel", "carbon-storage"):
+                self.assertEqual(bundle[name], name.encode())
+
     def test_package_ui_version_check_accepts_canonical_semver_rehearsal(self):
         # The embedded UI is built with APP_VERSION = plan semver (no v). The
         # package() search must find that exact string for a rehearsal tag.

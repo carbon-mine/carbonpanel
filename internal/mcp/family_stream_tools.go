@@ -14,8 +14,8 @@ import (
 	"fmt"
 	"strings"
 
+	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1/carbonpanelv1connect"
 )
 
 // FamilyStreamClients owns the typed clients named by the audit table. It is

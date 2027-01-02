@@ -7,7 +7,7 @@ diff before opening a pull request, and use the same list when reviewing.
 | The diff touches | Read |
 | --- | --- |
 | Anything | This file |
-| Go code in `internal/`, `cmd/` or `pkg/` | [internal/REVIEW.md](internal/REVIEW.md) |
+| Go code in `internal/`, `cmd/` or `gen/go/` | [internal/REVIEW.md](internal/REVIEW.md) |
 | The console, `web/` | [web/REVIEW.md](web/REVIEW.md) |
 
 There are no lenses yet for workflow and release changes.

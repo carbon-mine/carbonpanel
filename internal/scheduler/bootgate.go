@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/minecraft"
 )
 
 // defaultBootGateTimeout is the SLP boot verification window (MINE-145).

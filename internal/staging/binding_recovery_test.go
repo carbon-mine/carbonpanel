@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/operation"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/operation"
 	"github.com/stretchr/testify/require"
 )
 

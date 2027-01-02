@@ -18,19 +18,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/athNdev/carbon-panel/internal/auth"
-	"github.com/athNdev/carbon-panel/internal/config"
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/internal/indexers"
-	"github.com/athNdev/carbon-panel/internal/indexers/modrinth"
-	"github.com/athNdev/carbon-panel/internal/minecraft"
-	"github.com/athNdev/carbon-panel/internal/module"
-	"github.com/athNdev/carbon-panel/internal/nodestorage"
-	"github.com/athNdev/carbon-panel/internal/packwiz"
-	"github.com/athNdev/carbon-panel/internal/rbac"
-	"github.com/athNdev/carbon-panel/pkg/logger"
-	"github.com/athNdev/carbon-panel/pkg/upload"
-	"github.com/athNdev/carbon-panel/pkg/utils"
+	"carbonmine.dev/panel/internal/auth"
+	"carbonmine.dev/panel/internal/config"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/indexers"
+	"carbonmine.dev/panel/internal/indexers/modrinth"
+	"carbonmine.dev/panel/internal/minecraft"
+	"carbonmine.dev/panel/internal/module"
+	"carbonmine.dev/panel/internal/nodestorage"
+	"carbonmine.dev/panel/internal/packwiz"
+	"carbonmine.dev/panel/internal/platform/egress"
+	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/platform/upload"
+	"carbonmine.dev/panel/internal/rbac"
 )
 
 type packwizRequestOriginKey struct{}
@@ -1003,17 +1003,17 @@ func (o *PackwizOperations) AddDatapack(ctx context.Context, packID string, req 
 	}
 
 	indexerOrigin := indexers.DatapackIndexerOrigin(resolved)
-	providerPolicy := utils.ProviderEgressPolicy(
+	providerPolicy := egress.ProviderEgressPolicy(
 		minecraft.DownloadAllowsPrivate(indexerOrigin),
 		minecraft.ProviderDownloadHosts(indexerOrigin)...)
-	redactedURL := utils.RedactURL(file.DownloadURL)
-	if _, err := utils.ValidateURLForEgress(file.DownloadURL, providerPolicy); err != nil {
+	redactedURL := egress.RedactURL(file.DownloadURL)
+	if _, err := egress.ValidateURLForEgress(file.DownloadURL, providerPolicy); err != nil {
 		if o.log != nil {
 			o.log.Warn("provider egress blocked studio datapack %s: %v", redactedURL, err)
 		}
 		return "", packwizError(http.StatusBadGateway, "download URL rejected by provider egress policy")
 	}
-	client := utils.NewSafeHTTPClientForEgress(5*time.Minute, providerPolicy)
+	client := egress.NewSafeHTTPClientForEgress(5*time.Minute, providerPolicy)
 	dlReq, err := http.NewRequestWithContext(ctx, http.MethodGet, file.DownloadURL, nil)
 	if err != nil {
 		if o.log != nil {

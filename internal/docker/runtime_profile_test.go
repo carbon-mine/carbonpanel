@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
-	"github.com/athNdev/carbon-panel/pkg/runtimeprofile"
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/testkit/runtimecontract"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 )
@@ -66,7 +66,7 @@ func hasIssue(profile RuntimeProfile, code RuntimeIssueCode) bool {
 }
 
 func TestSharedRuntimeContract(t *testing.T) {
-	runtimeprofile.RunContract(t, DescribeRuntime)
+	runtimecontract.RunContract(t, DescribeRuntime)
 }
 
 // TestStrictDigestModeRequiresPinnedImage proves B-09's opt-in is a real

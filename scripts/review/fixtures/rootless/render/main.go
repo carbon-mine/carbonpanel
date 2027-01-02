@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/athNdev/carbon-panel/internal/noderuntime/native"
+	"carbonmine.dev/panel/internal/noderuntime/native"
 )
 
 func main() {

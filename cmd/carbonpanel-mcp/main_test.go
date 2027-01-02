@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
+	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/mcp"
 	"connectrpc.com/connect"
-	"github.com/athNdev/carbon-panel/internal/mcp"
-	v1 "github.com/athNdev/carbon-panel/pkg/proto/carbonpanel/v1"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 

@@ -8,7 +8,7 @@ code_refs:
   - REVIEW.md
   - internal
   - cmd
-  - pkg
+  - gen/go
   - web
   - website
   - docs

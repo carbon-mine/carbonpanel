@@ -17,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	models "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/logger"
+	models "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/docker/go-connections/tlsconfig"
 	"github.com/moby/moby/client"
 )

@@ -6,6 +6,7 @@ status: stable
 owners: [oss-runtime]
 code_refs:
   - proto/carbonpanel/v1/file.proto
+  - internal/platform/download
   - internal/rpc/services/file_stream.go
   - internal/mcp/family_download_tools.go
   - internal/mcp/family_download_descriptors.json

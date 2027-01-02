@@ -6,12 +6,12 @@
 package docker
 
 import (
-	"github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/runtimeprofile"
+	"carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/integration/runtimeprofile"
 	"github.com/moby/moby/api/types/container"
 )
 
-// The runtime profile and storage checks live in pkg/runtimeprofile so callers
+// The runtime profile and storage checks live in internal/integration/runtimeprofile so callers
 // outside this package can import them. This package is the panel caller: it
 // builds the spec from the server record and runs the public contract before
 // the daemon is asked to create a container.

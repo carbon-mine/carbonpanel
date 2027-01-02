@@ -5,8 +5,8 @@ description: A delayed log listing or WebSocket snapshot can only write the view
 status: stable
 owners: [oss-runtime]
 code_refs:
-  - pkg/logger/log_streamer.go
-  - pkg/logger/docker_log_records.go
+  - internal/platform/logger/log_streamer.go
+  - internal/platform/logger/docker_log_records.go
   - internal/ws/hub.go
   - internal/ws/console_node_test.go
   - internal/docker/log_resolver.go

@@ -11,7 +11,7 @@ package native
 // points keep compiling without a second proof-of-possession, claim-context or
 // certificate-issuance implementation. No enrollment logic lives here.
 
-import "github.com/athNdev/carbon-panel/internal/noderuntime/enroll"
+import "carbonmine.dev/panel/internal/noderuntime/enroll"
 
 // Shared enrollment types, re-exported for mode-lane compatibility.
 type (

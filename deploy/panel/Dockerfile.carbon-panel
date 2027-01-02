@@ -17,7 +17,7 @@ FROM --platform=$BUILDPLATFORM ${BUF_IMAGE} AS proto-builder
 WORKDIR /app
 COPY buf.yaml buf.gen.yaml buf.lock ./
 COPY proto/ ./proto/
-RUN mkdir -p web/static pkg/proto web/src/lib/proto && buf generate
+RUN mkdir -p web/static gen/go web/src/lib/proto && buf generate
 
 FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS frontend-builder
 
@@ -51,7 +51,7 @@ COPY go.mod go.sum ./
 RUN for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i), retrying"; sleep $((i*5)); done; exit 1
 
 COPY . .
-COPY --from=proto-builder /app/pkg/proto ./pkg/proto/
+COPY --from=proto-builder /app/gen/go ./gen/go/
 COPY --from=frontend-builder /app/web/build ./web/build
 
 ARG TARGETOS
@@ -59,10 +59,10 @@ ARG TARGETARCH
 ARG APP_COMMIT=unknown
 ARG BUILD_DATE=unknown
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-    -ldflags="-s -w -X github.com/athNdev/carbon-panel/internal/buildinfo.Version=$APP_VERSION -X github.com/athNdev/carbon-panel/internal/buildinfo.Commit=$APP_COMMIT -X github.com/athNdev/carbon-panel/internal/buildinfo.Date=$BUILD_DATE" \
+    -ldflags="-s -w -X carbonmine.dev/panel/internal/buildinfo.Version=$APP_VERSION -X carbonmine.dev/panel/internal/buildinfo.Commit=$APP_COMMIT -X carbonmine.dev/panel/internal/buildinfo.Date=$BUILD_DATE" \
     -o carbon-panel ./cmd/carbon-panel
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-    -ldflags="-s -w -X github.com/athNdev/carbon-panel/internal/buildinfo.Version=$APP_VERSION -X github.com/athNdev/carbon-panel/internal/buildinfo.Commit=$APP_COMMIT -X github.com/athNdev/carbon-panel/internal/buildinfo.Date=$BUILD_DATE" \
+    -ldflags="-s -w -X carbonmine.dev/panel/internal/buildinfo.Version=$APP_VERSION -X carbonmine.dev/panel/internal/buildinfo.Commit=$APP_COMMIT -X carbonmine.dev/panel/internal/buildinfo.Date=$BUILD_DATE" \
     -o carbon-storage ./cmd/carbon-storage
 
 # distroless/static has CA certificates and tzdata, but no shell or package

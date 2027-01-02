@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
+	storage "carbonmine.dev/panel/internal/db"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )

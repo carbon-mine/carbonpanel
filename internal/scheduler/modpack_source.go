@@ -18,8 +18,8 @@ import (
 	"strings"
 	"sync"
 
-	storage "github.com/athNdev/carbon-panel/internal/db"
-	"github.com/athNdev/carbon-panel/pkg/files"
+	storage "carbonmine.dev/panel/internal/db"
+	"carbonmine.dev/panel/internal/platform/files"
 )
 
 // Validation for user-supplied modpack source coordinates.
