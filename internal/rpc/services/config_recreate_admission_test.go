@@ -13,13 +13,14 @@ import (
 
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // TestConfigRecreateIsGated proves a config-driven container recreation
 // acquires the shared node gate before any Docker call (OSS-405). A held gate
 // makes recreation fail closed.
 func TestConfigRecreateIsGated(t *testing.T) {
-	svc := NewConfigService(nil, nil, nil, nil, logger.New())
+	svc := NewConfigService(nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	release, err := svc.admission.Acquire(context.Background(), "node-config")
 	if err != nil {
 		t.Fatal(err)

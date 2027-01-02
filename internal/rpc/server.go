@@ -11,11 +11,13 @@ package rpc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"carbonmine.dev/panel/gen/go/carbonpanel/v1/carbonpanelv1connect"
@@ -73,6 +75,7 @@ type Server struct {
 	uploadManager    *upload.Manager
 	downloadManager  *download.Manager
 	wsHub            *ws.Hub
+	wsLoop           sync.WaitGroup
 	metricsHandler   *handlers.MetricsHandler
 	// modBrowseManager is the single shared operation used by both the
 	// generated ModBrowseService and the legacy /mods/* JSON adapter.
@@ -108,16 +111,15 @@ type Server struct {
 	// in setupHandler.
 	worldViewProxy http.Handler
 
-	// serverService backs SetAdmissionCoordinator. It is created in
-	// registerServices, so it may be nil on a server that never registered.
+	// serverService receives the optional freeze and deep-sleep managers.
 	serverService *services.ServerService
-	// configService and proxyService also start containers (recreation) and
-	// receive the shared gate in SetAdmissionCoordinator (OSS-405).
-	configService *services.ConfigService
-	proxyService  *services.ProxyService
+	shutdownOnce  sync.Once
+	closeOnce     sync.Once
 }
 
-// Creates new Connect RPC server
+// NewServer borrows its dependencies from the controller. A disabled proxy
+// still needs a manager for configuration changes. Freeze and deep sleep
+// report Unavailable until their optional managers are attached.
 func NewServer(
 	store *storage.Store,
 	dockerCli *docker.Client,
@@ -131,17 +133,50 @@ func NewServer(
 	log *logger.Logger,
 	clientPool *docker.ClientPool,
 	placementEngine *docker.PlacementEngine,
-	storageResolvers ...*nodestorage.Resolver,
-) *Server {
-	// Initialize RBAC enforcer
+	storageResolver *nodestorage.Resolver,
+	admission *serverruntime.AdmissionCoordinator,
+) (*Server, error) {
+	// Reject incomplete wiring before seeding policies, writing credentials,
+	// starting workers or running service recovery.
+	switch {
+	case store == nil || store.DB() == nil:
+		return nil, errors.New("rpc: store is required")
+	case dockerCli == nil || dockerCli.GetDockerClient() == nil:
+		return nil, errors.New("rpc: Docker client is required")
+	case sender == nil:
+		return nil, errors.New("rpc: command sender is required")
+	case cfg == nil:
+		return nil, errors.New("rpc: configuration is required")
+	case strings.TrimSpace(cfg.Storage.DataDir) == "" || strings.TrimSpace(cfg.Storage.TempDir) == "":
+		return nil, errors.New("rpc: data and temporary directories are required")
+	case proxyManager == nil:
+		return nil, errors.New("rpc: proxy manager is required")
+	case sched == nil:
+		return nil, errors.New("rpc: scheduler is required")
+	case metricsCollector == nil:
+		return nil, errors.New("rpc: metrics collector is required")
+	case moduleManager == nil:
+		return nil, errors.New("rpc: module manager is required")
+	case bus == nil:
+		return nil, errors.New("rpc: event bus is required")
+	case log == nil:
+		return nil, errors.New("rpc: logger is required")
+	case clientPool == nil:
+		return nil, errors.New("rpc: Docker client pool is required")
+	case placementEngine == nil:
+		return nil, errors.New("rpc: placement engine is required")
+	case storageResolver == nil:
+		return nil, errors.New("rpc: storage resolver is required")
+	case admission == nil:
+		return nil, errors.New("rpc: admission coordinator is required")
+	}
+
 	enforcer, err := rbac.NewEnforcer(store.DB())
 	if err != nil {
-		log.Error("Failed to initialize RBAC enforcer: %v", err)
+		return nil, fmt.Errorf("rpc: initialize RBAC enforcer: %w", err)
 	}
-	if enforcer != nil {
-		if err := enforcer.SeedDefaultPolicies(cfg.Auth.AnonymousAccess); err != nil {
-			log.Error("Failed to seed default policies: %v", err)
-		}
+	if err := enforcer.SeedDefaultPolicies(cfg.Auth.AnonymousAccess); err != nil {
+		return nil, fmt.Errorf("rpc: seed default policies: %w", err)
 	}
 
 	// Initialize auth manager. The recovery key file lives next to the
@@ -152,22 +187,20 @@ func NewServer(
 	}
 	authManager, err := auth.NewManager(store, enforcer, &authCfg)
 	if err != nil {
-		log.Error("Failed to initialize auth manager: %v", err)
+		return nil, fmt.Errorf("rpc: initialize auth manager: %w", err)
 	}
 
-	// Initialize OIDC handler
+	// OIDC discovery is optional. Disable its routes on failure without
+	// relaxing the configured authentication policy.
 	oidcHandler, err := auth.NewOIDCHandler(authManager, store, &cfg.Auth.OIDC, log)
 	if err != nil {
 		log.Warn("Failed to initialize OIDC handler: %v", err)
 		oidcHandler, _ = auth.NewOIDCHandler(authManager, store, &config.OIDCConfig{}, log)
 	}
 
-	// Initialize log streamer
-	var logStreamer *logger.LogStreamer
-	if dockerCli != nil {
-		logStreamer = logger.NewLogStreamer(dockerCli.GetDockerClient(), log, 10000)
-		dockerCli.SetLogStreamer(logStreamer)
-	}
+	logStreamer := logger.NewLogStreamer(dockerCli.GetDockerClient(), log, 10000)
+	logStreamer.SetClientResolver(docker.NewContainerLogClientResolver(store, clientPool))
+	dockerCli.SetLogStreamer(logStreamer)
 
 	// Initialize upload manager
 	uploadTTL := time.Duration(cfg.Upload.SessionTTL) * time.Minute
@@ -186,34 +219,14 @@ func NewServer(
 	// Initialize WebSocket hub
 	wsHub := ws.NewHub(logStreamer, authManager, enforcer, store, dockerCli, sender, log)
 	wsHub.SetOriginPolicy(cfg.Server.AllowedOrigins, cfg.Server.TrustProxy, cfg.Server.RequireWSOrigin)
-	go wsHub.Run()
+	wsHub.SetPool(clientPool)
 
-	if clientPool == nil && dockerCli != nil {
-		clientPool = docker.NewClientPool(store, dockerCli, log)
-	}
-	if clientPool != nil {
-		wsHub.SetPool(clientPool)
-	}
-	if placementEngine == nil && store != nil {
-		placementEngine = docker.NewPlacementEngine(store)
-	}
-
-	// Let the log streamer attribute a container to its node so it can tail
-	// containers on remote nodes rather than silently inspecting the local
-	// daemon (MINE-108).
-	if logStreamer != nil && store != nil && clientPool != nil {
-		logStreamer.SetClientResolver(docker.NewContainerLogClientResolver(store, clientPool))
-	}
-
-	var storageResolver *nodestorage.Resolver
-	if len(storageResolvers) > 0 {
-		storageResolver = storageResolvers[0]
-	}
 	s := &Server{
 		store:            store,
 		docker:           dockerCli,
 		clientPool:       clientPool,
 		storageResolver:  storageResolver,
+		admission:        admission,
 		placementEngine:  placementEngine,
 		sender:           sender,
 		config:           cfg,
@@ -247,7 +260,8 @@ func NewServer(
 	s.packwizOps.SetEnforcer(s.enforcer)
 
 	s.setupHandler()
-	return s
+	s.wsLoop.Go(wsHub.Run)
+	return s, nil
 }
 
 // Setup all Connect RPC handlers
@@ -354,21 +368,6 @@ func (s *Server) setupHandler() {
 	s.handler = securityHeaders(mux, s.config != nil && s.config.Server.TrustProxy)
 }
 
-// SetAdmissionCoordinator supplies the shared in-process admission gate to the
-// server service created during registration.
-func (s *Server) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	s.admission = c
-	if s.serverService != nil {
-		s.serverService.SetAdmissionCoordinator(c)
-	}
-	if s.configService != nil {
-		s.configService.SetAdmissionCoordinator(c)
-	}
-	if s.proxyService != nil {
-		s.proxyService.SetAdmissionCoordinator(c)
-	}
-}
-
 // Registers all Connect RPC service handlers.
 //
 // The mux is the narrow interface registerServices actually needs, so a test
@@ -378,8 +377,7 @@ func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerO
 	// Create service instances
 	authService := services.NewAuthService(s.store, s.authManager, s.enforcer, s.oidcHandler, s.log)
 	authService.SetTrustProxy(s.config != nil && s.config.Server.TrustProxy)
-	configService := services.NewConfigService(s.store, s.config, s.docker, s.clientPool, s.log)
-	s.configService = configService
+	configService := services.NewConfigService(s.store, s.config, s.docker, s.clientPool, s.log, s.admission)
 	configService.SetStorageResolver(s.storageResolver)
 	configService.SetEnforcer(s.enforcer)
 	fileService := services.NewFileService(s.store, s.docker, s.uploadManager, s.downloadManager, s.log)
@@ -403,13 +401,9 @@ func (s *Server) registerServices(mux connectHandlerMux, opts []connect.HandlerO
 	datapackService := services.NewDatapackService(s.store, s.config, s.uploadManager, s.log)
 	datapackService.SetStorageResolver(s.storageResolver)
 	nodeService := services.NewNodeService(s.store, s.clientPool, s.log)
-	proxyService := services.NewProxyService(s.store, s.docker, s.clientPool, s.proxyManager, s.config, s.logStreamer, s.log)
-	s.proxyService = proxyService
-	serverService := services.NewServerService(s.store, s.docker, s.sender, s.config, s.proxyManager, s.logStreamer, s.metricsCollector, s.moduleManager, s.bus, s.log, s.clientPool, s.placementEngine, s.enforcer)
+	proxyService := services.NewProxyService(s.store, s.docker, s.clientPool, s.proxyManager, s.config, s.logStreamer, s.log, s.admission)
+	serverService := services.NewServerService(s.store, s.docker, s.sender, s.config, s.proxyManager, s.logStreamer, s.metricsCollector, s.moduleManager, s.bus, s.log, s.clientPool, s.placementEngine, s.enforcer, s.admission)
 	s.serverService = serverService
-	if s.admission != nil {
-		serverService.SetAdmissionCoordinator(s.admission)
-	}
 	serverService.SetStorageResolver(s.storageResolver)
 	serverService.SetServerArchiveDownloads(s.downloadManager)
 	serverService.SetServerArchiveUploads(s.uploadManager)
@@ -644,24 +638,39 @@ func (s *Server) authInterceptor() connect.UnaryInterceptorFunc {
 	return NewAuthInterceptor(s.authManager, s.enforcer, s.store, s.log)
 }
 
-// Shutdown releases the server's background components.
+// Shutdown stops the WebSocket hub, player resources and file sessions.
 //
 // http.Server.Shutdown does NOT wait for hijacked connections, so without this
 // the WebSocket hub kept running and every connected client's pumps stayed
 // alive until the process exited. Call this before srv.Shutdown so live
 // consoles are closed deliberately instead of being torn down at exit.
 func (s *Server) Shutdown() {
-	if s.wsHub != nil {
-		s.wsHub.Stop()
-	}
-	if s.playerService != nil {
-		s.playerService.Stop()
-	}
-	// OSS-387: release every controller-owned stream session, cancel their
-	// bounded contexts and stop the TTL reaper on normal shutdown.
-	if s.fileService != nil {
-		s.fileService.Stop()
-	}
+	s.shutdownOnce.Do(func() {
+		if s.wsHub != nil {
+			s.wsHub.Stop()
+			s.wsLoop.Wait()
+		}
+		if s.playerService != nil {
+			s.playerService.Stop()
+		}
+		if s.fileService != nil {
+			s.fileService.Stop()
+		}
+	})
+}
+
+// Close releases the transfer managers and their temporary files after HTTP
+// requests have drained. It is also safe on startup failure before serving.
+func (s *Server) Close() {
+	s.Shutdown()
+	s.closeOnce.Do(func() {
+		if s.downloadManager != nil {
+			s.downloadManager.Stop()
+		}
+		if s.uploadManager != nil {
+			s.uploadManager.Stop()
+		}
+	})
 }
 
 // pollingProcedures lists endpoints that are called frequently and should be excluded from logging.

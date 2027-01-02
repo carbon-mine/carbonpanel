@@ -15,6 +15,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/routingpatch"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,7 @@ func newHostnameRuleFixture(t *testing.T, hostname string) (*ProxyService, *stor
 	createRoutingRPCListener(t, store, "primary", 25565)
 	createRoutingRPCListener(t, store, "secondary", 25566)
 	batch := openRoutingRPCBatch(t, store, "srv")
-	return NewProxyService(store, nil, nil, nil, nil, nil, logger.New()), store, batch
+	return NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator()), store, batch
 }
 
 func requireStoredRouting(t *testing.T, store *storage.Store, hostname, listenerID string) {

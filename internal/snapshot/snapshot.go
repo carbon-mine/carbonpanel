@@ -90,12 +90,13 @@ func NewEngineWithPool(store *storage.Store, dockerClient *docker.Client, pool *
 	}
 
 	var resolver *nodestorage.Resolver
-	admission := serverruntime.NewAdmissionCoordinator()
+	var admission *serverruntime.AdmissionCoordinator
 	if len(cfg) > 0 {
 		resolver = cfg[0].StorageResolver
-		if cfg[0].Admission != nil {
-			admission = cfg[0].Admission
-		}
+		admission = cfg[0].Admission
+	}
+	if admission == nil {
+		admission = serverruntime.NewAdmissionCoordinator()
 	}
 	return &Engine{
 		store:           store,

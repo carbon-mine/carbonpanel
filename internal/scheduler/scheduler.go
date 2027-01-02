@@ -198,7 +198,7 @@ type Scheduler struct {
 type Config struct {
 	CheckInterval time.Duration // How often to check for due tasks
 
-	// Admission is the shared in-process start gate. Nil fails closed.
+	// Admission is shared with snapshot rollback. Omit only for standalone use.
 	Admission *serverruntime.AdmissionCoordinator
 	// StorageResolver is the instance-owned node storage resolver shared with
 	// the snapshot engine and backup archive operations.
@@ -221,8 +221,8 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 
 	admission := cfg.Admission
 	if admission == nil {
-		// A scheduler always owns a gate; the composition root replaces it with
-		// the one shared with RPC starts.
+		// Standalone schedulers own a private gate. The panel injects its
+		// shared gate before constructing either scheduler or snapshot engine.
 		admission = serverruntime.NewAdmissionCoordinator()
 	}
 
@@ -238,34 +238,26 @@ func NewScheduler(store *storage.Store, docker *docker.Client, sender *command.S
 	}
 
 	return &Scheduler{
-		store:               store,
-		docker:              docker,
-		sender:              sender,
-		appConfig:           appCfg,
-		metrics:             metricsCollector,
-		log:                 log,
-		checkInterval:       cfg.CheckInterval,
-		stopChan:            make(chan struct{}),
-		shutDown:            make(chan struct{}),
+		store:                store,
+		docker:               docker,
+		sender:               sender,
+		appConfig:            appCfg,
+		metrics:              metricsCollector,
+		log:                  log,
+		checkInterval:        cfg.CheckInterval,
+		stopChan:             make(chan struct{}),
+		shutDown:             make(chan struct{}),
 		runningExecutions:    make(map[string]context.CancelFunc),
 		pendingExecutions:    make(map[string]bool),
 		pendingCancellations: make(map[string]bool),
 		runningTasks:         make(map[string]bool),
-		cronParser:          cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow),
-		now:                 time.Now,
-		snapshotEngine:      snapEngine,
-		admission:           admission,
-		storageResolver:     cfg.StorageResolver,
-		recoverPublications: staging.RecoverInterruptedPublications,
+		cronParser:           cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow),
+		now:                  time.Now,
+		snapshotEngine:       snapEngine,
+		admission:            admission,
+		storageResolver:      cfg.StorageResolver,
+		recoverPublications:  staging.RecoverInterruptedPublications,
 	}
-}
-
-// SetAdmissionCoordinator supplies the shared in-process start gate after
-// construction. The composition root normally passes it through Config.
-func (s *Scheduler) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.admission = c
 }
 
 // SetSnapshotEngine configures custom snapshot engine

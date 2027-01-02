@@ -10,7 +10,8 @@ code_refs:
   - internal/staging/sweep_discarded.go
   - internal/db/staged_content.go
   - internal/rpc/services/update_batch.go
-  - cmd/carbon-panel/operations.go
+  - internal/app/panel/config_operations.go
+  - internal/app/panel/runtime_recovery.go
 sources:
   - title: Staged server updates
     resource: ../invariants/staged-updates.md

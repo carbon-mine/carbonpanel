@@ -34,6 +34,7 @@ on:
       - 'internal/rpc/handlers/openapi_parity_test.go'
       - 'internal/buildinfo/**'
       - 'cmd/carbon-panel/main.go'
+      - 'internal/app/panel/**'
       - 'cmd/carbon-storage/main.go'
       - 'docker/Dockerfile.release'
       - 'deploy/release/Dockerfile.release'

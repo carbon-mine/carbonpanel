@@ -491,6 +491,23 @@ test('generated console client changes keep Go, frontend and website checks on P
   assert.ok(existsSync(join(root, 'web/src/lib/proto/carbonpanel/v1/server_pb.ts')));
 });
 
+for (const [workflow, required] of [
+  ['release.yml', ['cmd/carbon-panel/main.go', 'internal/app/panel/**']],
+  ['upgrade-rehearsal.yml', ['cmd/carbon-panel/**', 'internal/app/panel/**']],
+  ['server-archive-rehearsal.yml', ['cmd/carbon-panel/**', 'internal/app/panel/**', 'internal/rpc/server.go']],
+  ['build-inputs.yml', ['cmd/carbon-panel/healthcheck.go', 'internal/app/panel/config_healthcheck.go']],
+]) {
+  test(`${workflow} PR filters follow the panel command split`, () => {
+    const pr = read(workflow).split(/^  pull_request:\n/m)[1]?.split(/^ {0,2}\w/m, 1)[0];
+    assert.ok(pr, 'missing PR trigger');
+    assert.match(pr, /^    paths:$/m);
+    assert.doesNotMatch(pr, /^\s*-\s*['"]?!/m, 'an exclusion can undo a positive glob');
+    for (const path of required) {
+      assert.ok(pr.split('\n').includes(`      - '${path}'`), `missing PR path: ${path}`);
+    }
+  });
+}
+
 test('server archive UI path filters cover the frontend surfaces the job builds', () => {
   const source = read('server-archive-rehearsal.yml');
   const filterStart = source.indexOf('    paths:\n');

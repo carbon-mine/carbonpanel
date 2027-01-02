@@ -40,6 +40,7 @@ on:
       - 'scripts/docker-cd.sh'
       - 'deploy/panel/docker-cd.sh'
       - 'cmd/carbon-panel/healthcheck.go'
+      - 'internal/app/panel/config_healthcheck.go'
       - 'deploy/panel/compose/rehearse_panel_image.py'
       - 'deploy/panel/compose/snapshot-panel-db.sh'
       - 'deploy/panel/compose/compose-upgrade-rollback.sh'

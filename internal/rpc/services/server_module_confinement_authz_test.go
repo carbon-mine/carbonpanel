@@ -20,6 +20,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/module"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"carbonmine.dev/panel/internal/staging"
 	"connectrpc.com/connect"
 )
@@ -107,7 +108,7 @@ func TestNewServerServiceWiresModuleAuthorizerFailClosed(t *testing.T) {
 
 	t.Run("nil enforcer stays nil", func(t *testing.T) {
 		store := setupTestStore(t)
-		svc := NewServerService(store, nil, nil, &config.Config{}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil)
+		svc := NewServerService(store, nil, nil, &config.Config{}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 		if svc.moduleAuthorizer != nil {
 			t.Fatalf("nil enforcer was wired as %T", svc.moduleAuthorizer)
 		}

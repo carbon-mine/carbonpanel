@@ -4,7 +4,7 @@ title: "Remote storage transport — Worker channel"
 description: "Bulk access uses protocol v2: 256 KiB acknowledged chunks, per-frame/whole-stream"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/nodestorage, internal/storageworker, internal/docker/storage_transport.go, cmd/carbon-storage, internal/rpc/services/file.go, internal/rpc/services/storage_node.go, internal/rpc/services/server.go, internal/rpc/services/backup.go, internal/scheduler/backup.go, internal/snapshot/snapshot.go, internal/worldstore]
+code_refs: [internal/app/panel/runtime.go, internal/nodestorage, internal/storageworker, internal/docker/storage_transport.go, cmd/carbon-storage, internal/rpc/services/file.go, internal/rpc/services/storage_node.go, internal/rpc/services/server.go, internal/rpc/services/backup.go, internal/scheduler/backup.go, internal/snapshot/snapshot.go, internal/worldstore]
 sources:
   - title: Parent concept
     resource: remote-storage-transport.md
@@ -27,7 +27,7 @@ manifest rather than aggregate old-content slices.
 protocol over stdin/stdout, delegating to the same confined rules as
 `nodestorage.NewLocal`. `(*nodestorage.Resolver).ForNode(ctx, node, dataRoot)`
 opens a `Transport` when `RequiresRemoteTransport` is true. The resolver is
-instance-owned: the composition root builds one and injects it into RPC
+instance-owned: `internal/app/panel` builds one and injects it into RPC
 services, the scheduler (and its snapshot engine), staging and backup owners.
 There is no process-global transport or `ForNode` free function, so two
 controller instances cannot change one another's storage selection.

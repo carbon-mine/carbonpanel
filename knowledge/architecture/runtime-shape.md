@@ -1,20 +1,34 @@
 ---
 type: Architecture
 title: "Runtime model — Shape + Listeners + Build boundary"
-description: "cmd/carbon-panel/main.go loads configuration, opens the SQLite database,"
+description: "Panel startup, shared dependencies, listeners and cleanup; how web/embed.go embeds the console build without the demo."
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
+code_refs: [cmd/carbon-panel, internal/app/panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web, web/embed.go]
 sources:
   - title: Parent concept
     resource: runtime.md
 ---
 # Shape
 
-`cmd/carbon-panel/main.go` loads configuration, opens the SQLite database,
-registers the RPC services, starts the TCP proxy and starts the scheduler,
-reconciler and WebSocket hub. The console is a SvelteKit build embedded into the
-binary. Interrupted server mutations are journaled and recovered on startup.
+`cmd/carbon-panel` calls `panel.Run` in `internal/app/panel` and exits with its
+status. `configure` handles one-shot commands or opens SQLite and Docker for
+serving. `Run` unwinds registered resources in reverse order on return, including
+partial startup. Workers registered with `lifecycle.worker` are cancelled and
+joined before earlier resources close. Startup or listener failure is not an
+operator request to stop managed containers.
+
+`servePanel` binds the panel and enabled NodeControl sockets before runtime
+assembly. `buildRuntime` recovers interrupted operations and prepares the shared
+storage resolver. A missing worker image leaves transport-only storage unavailable.
+One [node admission coordinator](server-lifecycle-policy.md) serves the runtime,
+RPC services and reconciler. `rpc.NewServer` checks its required inputs before
+service recovery. Even a disabled proxy needs its manager for configuration;
+freeze and deep sleep report unavailable without their respective managers.
+The panel prepares the handlers and optional NodeControl TLS
+before `startRuntime`, then starts the scheduler, metrics, reconciliation and
+boot workers before serving HTTP. The console is embedded in the binary.
+
 The Docker event supervisor refreshes its node set while it runs, including
 each node's endpoint generation. A changed generation replaces that node's
 watcher. A node whose client cannot

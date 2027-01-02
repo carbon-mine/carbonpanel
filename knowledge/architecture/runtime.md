@@ -4,7 +4,7 @@ title: Runtime model Docker memory limit
 description: Container runtime profiles are qualified before create, including operator overrides; storage-opt size cannot bound a bind-mounted world. Unenforceable writable-layer quota fails create; excess world bytes are refused.
 status: stable
 owners: [oss-runtime]
-code_refs: [cmd/carbon-panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
+code_refs: [cmd/carbon-panel, internal/app/panel, internal/rpc, internal/proxy, internal/db, internal/docker, internal/docker/resource_enforcement.go, internal/integration/runtimeprofile, web/src/lib/utils/resource-enforcement.ts, internal/platform/files, internal/scheduler, internal/operation, internal/reconciler, web]
 sources:
   - title: Design specification
     resource: ../../DESIGN.md
@@ -12,7 +12,7 @@ sources:
 
 # Parts
 
-- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — cmd/carbon-panel/main.go loads configuration, opens the SQLite database,
+- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — The panel composition root owns daemon startup, shared dependencies, listeners and cleanup.
 - [Runtime model — Docker boundary](runtime-docker-boundary.md) — The controller holds a Docker client for the local socket or for a remote node.
 - [Runtime model — Mount boundary + Work temp](runtime-mount-boundary.md) — The daemon interprets a bind source on the host, not inside the panel's
 - [Runtime model — Runtime profile](runtime-runtime-profile.md) — Docker qualifies the effective runtime profile after operator overrides.

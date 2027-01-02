@@ -4,7 +4,7 @@ title: Server lifecycle policy
 description: Starts share node admission behind an in-process node gate, and config recreation records canonical container recovery identities.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/migrate_transfer.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, cmd/carbon-panel/main.go]
+code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/migrate_transfer.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, internal/app/panel, internal/rpc/server.go, internal/rpc/services/proxy.go, internal/reconciler, internal/snapshot]
 sources:
   - title: Shared server admission
     resource: ../../docs/adr/0011-server-runtime-admission.md

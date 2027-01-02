@@ -54,6 +54,7 @@ func TestMountedBackupAndRestoreSetTheirWriteDeadline(t *testing.T) {
 	s := &Server{store: store, enforcer: enforcer, config: &config.Config{}, log: logger.New()}
 	mux := http.NewServeMux()
 	s.registerServices(mux, nil)
+	t.Cleanup(s.Close)
 	callAs := func(role, procedure, body string) *deadlineRecorder {
 		r := httptest.NewRequest(http.MethodPost, procedure, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

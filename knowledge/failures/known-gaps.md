@@ -4,7 +4,7 @@ title: Known gaps
 description: Cross-cutting gaps that are not defects to rush, with the live tracker as the authority.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/docker/freezer.go, cmd/carbon-panel, internal/nodestorage, internal/docker/runtime_profile.go, internal/integration/runtimeprofile, internal/platform/files, internal/s3]
+code_refs: [internal/docker/freezer.go, internal/app/panel, internal/nodestorage, internal/docker/runtime_profile.go, internal/integration/runtimeprofile, internal/platform/files, internal/s3]
 sources:
   - title: Reliability plan
     resource: ../../docs/plans/reliability-hardening.md

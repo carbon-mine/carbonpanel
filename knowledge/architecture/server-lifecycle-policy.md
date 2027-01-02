@@ -4,7 +4,7 @@ title: "Server lifecycle policy — Policy"
 description: "Start admission uses the smaller of the daemon memory and positive operator cap,"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, cmd/carbon-panel/main.go]
+code_refs: [internal/serverruntime, internal/rpc/services/server.go, internal/rpc/services/config.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, internal/app/panel, internal/rpc/server.go, internal/rpc/services/proxy.go, internal/reconciler, internal/snapshot]
 sources:
   - title: Parent concept
     resource: server-lifecycle.md
@@ -17,11 +17,11 @@ Already running/starting targets count once. Paused and stopped targets need a
 new active allocation. Admission neither mutates status nor updates LastStarted.
 
 RPC translates typed refusals; the scheduler retains task and node resolution.
-The check itself does not reserve capacity. A shared instance-owned
-`serverruntime.AdmissionCoordinator` gates every production start/restart by
-canonical node key from before that check through container mutation and status
-persistence, so same-node starts cannot both admit against the same persisted
-total; different nodes proceed in parallel. Covered paths are RPC start,
+The check does not reserve capacity. `internal/app/panel` supplies one
+`serverruntime.AdmissionCoordinator` to RPC, scheduler (including snapshots),
+wake and reconciliation. It holds the canonical node key from before the check
+through container mutation and status persistence. Same-node starts serialize;
+different nodes proceed in parallel. Covered paths are RPC start,
 restart and recreate; scheduler start, restart and boot auto-start; staged
 publication with `StartAfter`; deep-sleep wake (where `WakeServer` holds the
 gate across the wake preparer, `StartContainer`, the bounded running wait and

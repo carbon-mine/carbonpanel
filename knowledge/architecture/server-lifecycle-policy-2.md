@@ -4,7 +4,7 @@ title: "Server lifecycle policy — Policy (part 2)"
 description: "scheduled staged publication retain the AutoCurseForge name-derived slug"
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/serverruntime, internal/db/server_runtime.go, internal/rpc/services/server.go, internal/rpc/services/config.go, internal/rpc/handlers/packwiz.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, cmd/carbon-panel/main.go]
+code_refs: [internal/serverruntime, internal/db/server_runtime.go, internal/rpc/services/server.go, internal/rpc/services/config.go, internal/rpc/handlers/packwiz.go, internal/scheduler/scheduler.go, internal/scheduler/staged_config.go, internal/app/panel]
 sources:
   - title: Parent concept
     resource: server-lifecycle.md

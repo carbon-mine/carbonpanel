@@ -9,7 +9,7 @@ code_refs:
   - internal/rpc/services/upload.go
   - internal/rpc/handlers/upload.go
   - internal/command
-  - cmd/carbon-panel/http_limits.go
+  - internal/app/panel/transport_limits.go
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md

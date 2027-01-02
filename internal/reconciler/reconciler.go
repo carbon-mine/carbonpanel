@@ -267,7 +267,7 @@ type Reconciler struct {
 
 // New constructs a Reconciler. It does not start any goroutines until Start is
 // called. logMigrator may be nil, which disables console-subscription migration.
-func New(store Store, clients ClientResolver, proxy ProxyRouter, bus EventEmitter, logMigrator LogMigrator, log *logger.Logger, cfg Config) *Reconciler {
+func New(store Store, clients ClientResolver, proxy ProxyRouter, bus EventEmitter, logMigrator LogMigrator, log *logger.Logger, admission *serverruntime.AdmissionCoordinator, cfg Config) *Reconciler {
 	if cfg.DebounceWindow <= 0 {
 		cfg.DebounceWindow = DefaultDebounceWindow
 	}
@@ -287,7 +287,7 @@ func New(store Store, clients ClientResolver, proxy ProxyRouter, bus EventEmitte
 		log:          log,
 		cfg:          cfg,
 		deb:          newDebouncer(cfg.DebounceWindow),
-		admission:    serverruntime.NewAdmissionCoordinator(),
+		admission:    admission,
 		work:         make(chan string, workQueueDepth),
 		queued:       make(map[string]bool),
 		moduleWork:   make(chan string, workQueueDepth),
@@ -297,15 +297,6 @@ func New(store Store, clients ClientResolver, proxy ProxyRouter, bus EventEmitte
 		pendingStops: make(map[string]pendingStop),
 		retries:      make(map[string]bool),
 		stop:         make(chan struct{}),
-	}
-}
-
-// SetAdmissionCoordinator supplies the shared in-process start gate. The
-// composition root calls this before Start so self-heal contends with RPC and
-// scheduler starts on the same node.
-func (r *Reconciler) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	if c != nil {
-		r.admission = c
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rpc/services"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // TestMCPUpdateServerConfigIsScheduleOnlyWhileActive covers both MCP surfaces
@@ -51,7 +52,7 @@ func TestMCPUpdateServerConfigIsScheduleOnlyWhileActive(t *testing.T) {
 				t.Fatalf("seed MOTD: cfg=%+v err=%v", cfg, err)
 			}
 
-			svc := services.NewConfigService(store, &config.Config{}, nil, nil, logger.New())
+			svc := services.NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 			path, handler := carbonpanelv1connect.NewConfigServiceHandler(svc)
 			mux := http.NewServeMux()
 			mux.Handle(path, handler)

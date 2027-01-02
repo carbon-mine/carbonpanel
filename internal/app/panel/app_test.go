@@ -3,8 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
-package main
+package panel
 
 import (
 	"go/ast"
@@ -70,20 +69,20 @@ func TestShouldAutoStartOnBoot_PausedIsNotExcluded(t *testing.T) {
 	}
 }
 
-// mainCallPositions records the first call position of each `receiver.Method`
-// in main() so tests can assert composition-root ordering.
-func mainCallPositions(t *testing.T) map[string]token.Pos {
+// assemblyCallPositions records the first call position of each `receiver.Method`
+// in servePanel() so tests can assert composition-root ordering.
+func assemblyCallPositions(t *testing.T) map[string]token.Pos {
 	t.Helper()
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "main.go", nil, 0)
+	file, err := parser.ParseFile(fset, "app.go", nil, 0)
 	if err != nil {
-		t.Fatalf("parse main.go: %v", err)
+		t.Fatalf("parse app.go: %v", err)
 	}
 
 	positions := make(map[string]token.Pos)
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "main" {
+		if !ok || fn.Name.Name != "servePanel" {
 			continue
 		}
 		ast.Inspect(fn.Body, func(node ast.Node) bool {
@@ -123,11 +122,11 @@ func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, seco
 	t.Helper()
 	firstPos, ok := positions[first]
 	if !ok {
-		t.Fatalf("%s call not found in main", first)
+		t.Fatalf("%s call not found in servePanel", first)
 	}
 	secondPos, ok := positions[second]
 	if !ok {
-		t.Fatalf("%s call not found in main", second)
+		t.Fatalf("%s call not found in servePanel", second)
 	}
 	if firstPos >= secondPos {
 		t.Fatalf("%s must run before %s (positions %d, %d)", first, second, firstPos, secondPos)
@@ -140,7 +139,7 @@ func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, seco
 // no executor. Keep the construction before the scheduler subscription, the
 // metrics collector start and the scheduler run loop.
 func TestStartupInstallsModUpdatePlannerBeforeEventProducers(t *testing.T) {
-	positions := mainCallPositions(t)
+	positions := assemblyCallPositions(t)
 	requireCallBefore(t, positions, "rpc.NewServer", "taskScheduler.Start")
 	requireCallBefore(t, positions, "taskScheduler.Start", "subscribe-task-scheduler")
 	requireCallBefore(t, positions, "taskScheduler.Start", "metricsCollector.Start")
@@ -148,13 +147,13 @@ func TestStartupInstallsModUpdatePlannerBeforeEventProducers(t *testing.T) {
 	requireCallBefore(t, positions, "rpc.NewServer", "metricsCollector.Start")
 }
 
-// TestShutdownStopsMetricsBeforeScheduler guards the LIFO defer order at the
+// TestShutdownStopsMetricsBeforeScheduler guards the LIFO cleanup order at the
 // composition root. The scheduler consumes metrics, so the metrics producer must
-// stop first: the scheduler's stop defer is registered before the collector
-// starts, and the collector's stop defer after it. Stopping the scheduler first
+// stop first: the scheduler's cleanup is registered before the collector
+// starts, and the collector's cleanup after it. Stopping the scheduler first
 // would leave the metrics producer active under a drained scheduler.
 func TestShutdownStopsMetricsBeforeScheduler(t *testing.T) {
-	positions := mainCallPositions(t)
+	positions := assemblyCallPositions(t)
 	requireCallBefore(t, positions, "taskScheduler.Stop", "metricsCollector.Start")
 	requireCallBefore(t, positions, "taskScheduler.Stop", "metricsCollector.Stop")
 }

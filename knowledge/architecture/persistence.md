@@ -4,7 +4,7 @@ title: Persistence
 description: SQLite is the controller's single-writer store, with embedded migrations and durable user data.
 status: stable
 owners: [oss-runtime]
-code_refs: [internal/db, internal/snapshot, internal/s3,
+code_refs: [internal/db, internal/snapshot, internal/s3, internal/app/panel/config_storage.go, internal/app/panel/panel_backup.go,
   scripts/snapshot-panel-db.sh, scripts/compose-upgrade-rollback.sh,
   deploy/panel/compose/snapshot-panel-db.sh, deploy/panel/compose/compose-upgrade-rollback.sh]
 sources:
@@ -18,7 +18,9 @@ sources:
 
 The controller uses SQLite through GORM. The database file is the controller's
 state; server worlds and backups live outside it and are persistent user data.
-Migrations are embedded and run at startup. The shipped durability mode is a
+When automatic migration is enabled, `NewSQLiteStore` runs embedded migrations
+at startup. If `Migrate` fails, it closes the SQL handle and returns the error
+without deleting the database. The shipped durability mode is a
 daily `VACUUM INTO` snapshot with an integrity check and an explicit offline
 restore (ADR 0007). It is not continuous replication. An extra on-demand
 operator snapshot (`scripts/snapshot-panel-db.sh`) writes a timestamped file

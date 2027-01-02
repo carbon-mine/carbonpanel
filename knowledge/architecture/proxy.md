@@ -7,6 +7,7 @@ owners: [oss-runtime]
 code_refs:
   - internal/proxy
   - internal/proxy/plan.go
+  - internal/app/panel/runtime.go
   - internal/config/config.go
   - config.example.yaml
   - internal/integration/routing
@@ -18,9 +19,8 @@ sources:
 
 # Shape
 
-The proxy listens on `:25565`, reads the Minecraft handshake packet, extracts
-the requested hostname, resolves the route and forwards the connection to the
-right container port. SRV records are handled so clients do not need a port.
+The proxy listens on `:25565` and routes by Minecraft handshake hostname to
+the container port. SRV records let clients omit the port.
 
 `proxy.bind_host` selects manager-created ingress interfaces, including module
 ports and direct knocks. Empty retains the public production default;
@@ -31,6 +31,8 @@ The address builder handles IPv6 hosts without losing their brackets.
 
 - Unknown or ambiguous hosts close the connection without a default server.
 - `internal/integration/routing` owns Valkey/Dragonfly route storage and pub/sub.
+  `proxy.NewUnstartedManager` keeps `&cfg.Proxy` live without subscribing.
+  `startRuntime` owns optional Valkey sync after admission and wake wiring.
 - Route mutation policy is `PlanFor` in `internal/proxy/plan.go`. The manager
   observes state, then applies the plan. See [runtime seams](runtime-seams.md).
 - Startup loads proxy routes and direct knocks from one snapshot. While a server
@@ -51,10 +53,8 @@ The address builder handles IPv6 hosts without losing their brackets.
 
 # How to check
 
-Exercise the handshake parser and the route registry with tests under
-`internal/proxy`; do not validate only by starting a server.
+Test handshake parsing and route registration in `internal/proxy`, not just startup.
 
 # Read next
 
-- [Runtime model](runtime.md)
-- [Repository map](../repo-map.md)
+[Runtime model](runtime.md) · [Repository map](../repo-map.md)

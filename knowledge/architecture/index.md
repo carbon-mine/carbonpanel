@@ -73,7 +73,7 @@
 - [Runtime model — Runtime profile](runtime-runtime-profile.md) — Docker qualifies the effective runtime profile after operator overrides.
 - [Runtime model — Runtime profile (part 2)](runtime-runtime-profile-2.md) — The profile also reports the limits that are actually applied, not the ones
 - [Runtime model — Runtime profile (part 3)](runtime-runtime-profile-3.md) — Server.resource_enforcement carries that view to the console: requested
-- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — cmd/carbon-panel/main.go loads configuration, opens the SQLite database,
+- [Runtime model — Shape + Listeners + Build boundary](runtime-shape.md) — Panel startup, shared dependencies, listeners and cleanup; how web/embed.go embeds the console build without the demo.
 - [Scheduler](scheduler.md) — Cron and lifecycle tasks run in the controller and surface progress over the WebSocket hub.
 - [Scheduler — How to check + Read next](scheduler-how-to-check.md) — Use the scheduler and task tests; for recovery behavior, use the fault harness
 - [Scheduler — Shape + Rules](scheduler-shape.md) — The scheduler owns cron expressions and lifecycle actions such as start, stop,
