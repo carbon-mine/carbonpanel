@@ -4,7 +4,7 @@ title: Verification
 description: The commands that define a verified change in this repository.
 status: stable
 owners: [oss-runtime]
-code_refs: [Makefile, scripts/verify.sh, .github/workflows/ci.yml, cmd/govulncheck-policy, scripts/ci/check_lint_report.py, scripts/check_acceptance_matrix.py, scripts/ci/check_acceptance_matrix.py, scripts/ci/test_acceptance_matrix.py, .github/workflows/go-discovery.yml, scripts/ci/check_go_discovery.py, scripts/ci/test_go_discovery.py]
+code_refs: [Makefile, scripts/verify.sh, .github/workflows/ci.yml, cmd/govulncheck-policy, scripts/ci/check_lint_report.py, scripts/check_acceptance_matrix.py, scripts/ci/check_acceptance_matrix.py, scripts/ci/test_acceptance_matrix.py, .github/workflows/go-discovery.yml, scripts/ci/check_go_discovery.py, scripts/ci/test_go_discovery.py, scripts/ci/bun-shards.mjs, scripts/ci/bun-shards.test.mjs, scripts/ci/bun-timings.json]
 sources:
   - title: Contributor guide
     resource: ../../AGENTS.md
@@ -27,6 +27,14 @@ Daily and manual runs also check the public module root and a subpackage with
 such as `&sol;` do not decode the same way in Go's discovery parser.
 This does not prove direct or proxy fetches or downstream builds required by
 [ADR 0061 D6](../../docs/adr/0061-repository-layout.md).
+
+# Bun discovery
+
+The [opt-in weighted Bun split](../../scripts/ci/bun-shards.md) keeps
+`--conditions=browser --isolate` and lets Bun discover files in `web/`,
+including the skipped browser spec. Compare both execution manifests with an
+unsharded control at the same revision; historical durations are weights,
+not a test inventory.
 
 # Parts
 
