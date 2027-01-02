@@ -55,6 +55,19 @@ class ProtoBreakingTests(unittest.TestCase):
         with patch.object(gate, "PRIOR_TREE", self.prior), redirect_stdout(self.output):
             gate.check(base, ["buf"])
 
+    def test_transition_survives_autocrlf_checkout(self):
+        attrs = Path(__file__).resolve().parents[2] / ".gitattributes"
+        Path(".gitattributes").write_bytes(attrs.read_bytes())
+        self.git("config", "core.autocrlf", "true")
+        self.git("add", ".gitattributes", "proto")
+        inputs = [Path("buf.yaml"), Path("buf.lock"), *Path("proto").rglob("*.proto")]
+        for path in inputs:
+            path.unlink()
+        self.git("checkout-index", "--all")
+        for path in inputs:
+            self.assertNotIn(b"\r", path.read_bytes(), path)
+        self.check()
+
     def test_raw_findings_visible_then_normalized_under_file(self):
         before = self.file.read_bytes()
         self.check("refs/remotes/origin/main")
