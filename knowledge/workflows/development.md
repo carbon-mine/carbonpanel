@@ -26,6 +26,9 @@ It builds the complete Go command package and owns only the process trees it
 starts. Child failure stops its peer. Ctrl+C stops that session; name-based
 machine-wide process cleanup is unsupported.
 
+When Air is installed, `.air.toml` watches `cmd`, `internal` and `gen/go` so
+regenerating Go bindings can trigger a rebuild without a hand-written Go edit.
+
 Windows commands use a native helper; Windows assigns the suspended root to a
 kill-on-close Job Object during creation, before it resumes. It owns descendants
 across root exit/crash and watches a held launcher handle; a reused PID cannot become the
