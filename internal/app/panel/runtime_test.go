@@ -22,6 +22,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/nodestorage"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/proxy"
 	"carbonmine.dev/panel/internal/serverruntime"
 )
 
@@ -134,10 +135,23 @@ func TestStartRuntimeOwnsValkeySubscription(t *testing.T) {
 		t.Fatal("Valkey connected during runtime construction")
 	}
 
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		defer close(accepted)
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		if _, err := io.WriteString(conn, "*3\r\n+subscribe\r\n+"+proxy.ValkeyChannelRoutingEvents+"\r\n:1\r\n"); err != nil {
+			_ = conn.Close()
+			return
+		}
+		accepted <- conn
+	}()
 	startRuntime(t.Context(), life, boot, rt)
-	subscription, err := listener.Accept()
-	if err != nil {
-		t.Fatal(err)
+	subscription := <-accepted
+	if subscription == nil {
+		t.Fatal("failed to acknowledge subscription")
 	}
 	defer func() { _ = subscription.Close() }()
 	life.close()
