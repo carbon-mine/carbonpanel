@@ -4,13 +4,22 @@ from io import StringIO
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from . import ci_scope
-from .ci_scope import Change, FrontendScope, classify, main
+from .ci_scope import Change, FrontendScope, FrontendSelection, classify, main, select_frontend
 from .module_build_scope import scope_for_paths, select_scope
+
+
+PILOT = {
+    "GITHUB_EVENT_NAME": "pull_request",
+    "GITHUB_BASE_REF": "main",
+    "GITHUB_RUN_ATTEMPT": "1",
+    "CI_FRONTEND_SELECTION": "pilot-internal-tests-v1",
+}
 
 
 class CIScopeTests(unittest.TestCase):
@@ -31,6 +40,7 @@ class CIScopeTests(unittest.TestCase):
         self.git("config", "user.email", "ci-fixture@example.com")
         self.git("config", "user.name", "CI Fixture")
         self.write("internal/example.go", "package example")
+        self.write("internal/existing_test.go", "package example")
         self.write("website/src/pages/index.astro", "<p>old</p>")
         self.git("add", ".")
         self.git("commit", "-m", "base")
@@ -58,6 +68,8 @@ class CIScopeTests(unittest.TestCase):
     def assert_full(self, scope):
         self.assertFalse(scope.presentation_only)
         self.assertEqual(scope.candidate, FrontendScope.FULL)
+        with patch.dict(os.environ, PILOT):
+            self.assertEqual(select_frontend(scope), FrontendSelection.FULL)
 
     def test_exact_presentation_merge_can_skip_only_on_pr(self):
         self.write("website/src/pages/index.astro", "<p>new</p>")
@@ -97,10 +109,33 @@ class CIScopeTests(unittest.TestCase):
                     self.assertFalse(scope.presentation_only)
                     self.assertEqual(scope.candidate, FrontendScope.INTERNAL_TESTS)
                     self.assertEqual(scope.path_count, 2)
+                    with patch.dict(os.environ, PILOT):
+                        self.assertEqual(select_frontend(scope), FrontendSelection.BROWSERS)
         for bad in ((merge, head, base), (head, base, head), (merge, base, "")):
             self.assert_full(self.classify(bad))
         for event in ("push", "merge_group", "pull_request_target"):
             self.assert_full(self.classify(args, event))
+
+    def test_pilot_entry_point_requires_explicit_opt_in_and_forces_full_on_rerun(self):
+        self.write("internal/p/a_test.go", "package p")
+        merge, base, head = self.comparison()
+        script = Path(__file__).with_name("ci_scope.py").resolve()
+        output = self.root / "output"
+        summary = self.root / "summary"
+        for enabled, attempt, expected in ((False, "1", "full"), (True, "1", "browsers"), (True, "2", "full")):
+            with self.subTest(enabled=enabled, attempt=attempt):
+                env = dict(os.environ, **PILOT, GITHUB_SHA=merge, BASE_SHA=base, HEAD_SHA=head,
+                           GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(summary))
+                if not enabled:
+                    del env["CI_FRONTEND_SELECTION"]
+                env["GITHUB_RUN_ATTEMPT"] = attempt
+                output.write_text("", encoding="utf-8")
+                summary.write_text("", encoding="utf-8")
+                subprocess.run([sys.executable, script], env=env, cwd=self.root, check=True, capture_output=True)
+                self.assertEqual(output.read_text(encoding="utf-8").splitlines(), [
+                    "presentation_only=false", f"frontend_scope={expected}",
+                ])
+                self.assertIn(f"Decision: `{expected}`", summary.read_text(encoding="utf-8"))
 
     def test_base_to_merge_excludes_changes_already_on_main(self):
         self.git("switch", "main")
@@ -154,6 +189,18 @@ class CIScopeTests(unittest.TestCase):
         self.assert_full(scope)
         self.assertEqual(scope.path_count, 2)
 
+    def test_rename_out_of_internal_tests_checks_added_destination(self):
+        self.git("mv", "internal/existing_test.go", "other_test.go")
+        scope = self.classify(self.comparison())
+        self.assert_full(scope)
+        self.assertEqual(scope.path_count, 2)
+
+    def test_only_internal_test_deletion_can_select_browsers(self):
+        self.git("rm", "internal/existing_test.go")
+        scope = self.classify(self.comparison())
+        with patch.dict(os.environ, PILOT):
+            self.assertEqual(select_frontend(scope), FrontendSelection.BROWSERS)
+
     def test_internal_go_includes_regular_deletions(self):
         self.git("rm", "internal/example.go")
         scope = self.classify(self.comparison())
@@ -191,6 +238,23 @@ class CIScopeTests(unittest.TestCase):
 
 
 class FrontendObservationTests(unittest.TestCase):
+    def test_browser_pilot_requires_exact_first_attempt_main_pr_context(self):
+        with patch.object(ci_scope, "verified_pr_changes", return_value=[Change("internal/a_test.go", True)]):
+            scope = classify("pull_request", "", "", "")
+        for key, values in {
+            "CI_FRONTEND_SELECTION": ("true", "browsers", "PILOT-INTERNAL-TESTS-V1", "pilot-internal-tests-v1 "),
+            "GITHUB_RUN_ATTEMPT": ("0", "01", "2", "unknown"),
+            "GITHUB_BASE_REF": ("Main", "refs/heads/main", "feature/stacked"),
+            "GITHUB_EVENT_NAME": ("push", "merge_group", "pull_request_target"),
+        }.items():
+            for value in (None, "", *values):
+                with self.subTest(key=key, value=value), patch.dict(os.environ, PILOT, clear=True):
+                    if value is None:
+                        del os.environ[key]
+                    else:
+                        os.environ[key] = value
+                    self.assertEqual(select_frontend(scope), FrontendSelection.FULL)
+
     def test_case_sensitive_boundaries_and_companions(self):
         cases = (
             (["internal/p/a_test.go"], FrontendScope.INTERNAL_TESTS),
@@ -202,7 +266,12 @@ class FrontendObservationTests(unittest.TestCase):
             with self.subTest(paths=paths), patch.object(
                 ci_scope, "verified_pr_changes", return_value=[Change(p, True) for p in paths],
             ):
-                self.assertEqual(classify("pull_request", "", "", "").candidate, expected)
+                scope = classify("pull_request", "", "", "")
+                self.assertEqual(scope.candidate, expected)
+                with patch.dict(os.environ, PILOT):
+                    selection = (FrontendSelection.BROWSERS if expected is FrontendScope.INTERNAL_TESTS
+                                 else FrontendSelection.FULL)
+                    self.assertEqual(select_frontend(scope), selection)
         for path in ("Internal/a.go", "internalx/a.go", "internal/p/a.GO", "internal/p/a.go.txt",
                      "cmd/internal/a.go", "web/embed.go", "knowledge/index.mdx",
                      "knowledge/index.MD", "knowledge-base/index.md", "knowledge/queries.yaml"):
@@ -226,7 +295,7 @@ class FrontendObservationTests(unittest.TestCase):
                 self.assertEqual(scope.candidate, FrontendScope.FULL)
                 self.assertEqual(scope.reason, "unverified")
 
-    def test_observation_never_activates_skips_or_prints_filenames(self):
+    def test_observation_reports_decision_without_printing_filenames(self):
         cases = (
             ("internal/a_test.go", "internal_tests", "tests_only", "false"),
             ("internal/a.go", "internal_go", "internal_source", "false"),
@@ -237,8 +306,7 @@ class FrontendObservationTests(unittest.TestCase):
             with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
                 output = Path(tmp) / "output"
                 summary = Path(tmp) / "summary"
-                env = {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_OUTPUT": str(output),
-                       "GITHUB_STEP_SUMMARY": str(summary)}
+                env = {**PILOT, "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
                 changes = [Change(path, True)]
                 if candidate != "full":
                     changes.append(Change("knowledge/line\n::warning::untrusted.md", True))
@@ -248,11 +316,13 @@ class FrontendObservationTests(unittest.TestCase):
                 ) as verify:
                     main()
                 verify.assert_called_once()
+                decision = "browsers" if candidate == "internal_tests" else "full"
                 self.assertEqual(output.read_text(encoding="utf-8").splitlines(), [
-                    f"presentation_only={presentation}", "frontend_scope=full",
+                    f"presentation_only={presentation}", f"frontend_scope={decision}",
                 ])
                 text = summary.read_text(encoding="utf-8")
-                self.assertIn("Policy: `observe-v1`", text)
+                self.assertIn("Policy: `pilot-internal-tests-v1`", text)
+                self.assertIn(f"Decision: `{decision}`", text)
                 self.assertIn(f"Candidate: `{candidate}`", text)
                 self.assertIn(f"Reason: `{reason}`", text)
                 self.assertIn(f"Path count: `{len(changes)}`", text)

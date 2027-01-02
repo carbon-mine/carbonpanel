@@ -583,7 +583,7 @@ test('developer launcher skips only on affirmative verified PR scope', () => {
 
 function ciJobs(source) {
   const jobs = source.slice(source.indexOf('\njobs:\n'));
-  const entries = [...jobs.matchAll(/^  ([a-z][a-z0-9-]*):\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:|$(?![\s\S]))/gm)];
+  const entries = [...jobs.matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:|$(?![\s\S]))/gm)];
   return new Map(entries.map(([, id, block]) => [id, block]));
 }
 
@@ -618,28 +618,35 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   const gate = byId.get('merge-queue-gate');
   assert.ok(gate);
   assert.match(source, /on:\n  push:\n    branches:\n      - main\n[\s\S]*?^  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n\npermissions:\n  contents: read\n\nconcurrency:/m);
+  assert.doesNotMatch(source.split('\njobs:\n')[0], /^ +paths(?:-ignore)?:/m);
   assert.match(gate, /^    name: Merge Queue Gate$/m);
   assert.match(gate, /^    if: always\(\) && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)$/m);
   assert.match(gate, /^    permissions: \{\}$/m);
-  const dependencies = [...gate.matchAll(/^      - ([a-z][a-z0-9-]*)$/gm)].map(([, id]) => id);
+  const dependencies = [...gate.matchAll(/^      - ([\w-]+)$/gm)].map(([, id]) => id);
   assert.deepEqual(dependencies.sort(), [...byId.keys()].filter((id) => id !== 'merge-queue-gate').sort());
 
-  const prAndMainOnly = [];
+  assert.equal(dependencies.length, 17);
+  const inventory = gate.match(/expected = \{([\s\S]*?)^ {10}\}/m)?.[1];
+  assert.ok(inventory, 'gate inventory is missing');
+  assert.deepEqual([...inventory.matchAll(/"([\w-]+)"/g)].map(([, id]) => id).sort(), dependencies);
+  assert.ok(gate.includes('CI_RESULTS: ${{ toJSON(needs) }}'));
+  assert.ok(gate.includes('CI_EVENT: ${{ github.event_name }}'));
+  assert.doesNotMatch(gate, /uses:|continue-on-error:/);
+
   for (const [id, block] of byId) {
     if (id === 'merge-queue-gate') continue;
-    const jobCondition = block.match(/^    if: (.+)$/m)?.[1];
-    if (!jobCondition) continue;
-    const expected = "github.event_name != 'merge_group'" +
-      (['test-windows-compile', 'test-windows-files', 'test-race'].includes(id)
-        ? " && needs.scope.outputs.presentation_only != 'true'" : "");
-    assert.equal(jobCondition, expected);
-    prAndMainOnly.push(id);
+    const platform = ['test-windows-compile', 'test-windows-files', 'test-race'].includes(id);
+    const browser = ['test-frontend-a11y', 'test-frontend-a11y-cross-engine'].includes(id);
+    if (!platform && !browser) {
+      assert.doesNotMatch(block, /^    (if|needs):/m, id);
+      continue;
+    }
+    assert.match(block, /^    needs: scope$/m, id);
+    const expected = "github.event_name != 'merge_group' && " + (platform
+      ? "needs.scope.outputs.presentation_only != 'true'"
+      : "(github.event_name != 'pull_request' || github.run_attempt != '1' || needs.scope.outputs.frontend_scope != 'browsers')");
+    assert.equal(block.match(/^    if: (.+)$/m)?.[1], expected, id);
   }
-  const allowlistedSkips = [...gate.matchAll(/^ +"([a-z][a-z0-9-]*)",$/gm)].map(([, id]) => id);
-  assert.deepEqual(allowlistedSkips.sort(), prAndMainOnly.sort());
-  assert.ok(!prAndMainOnly.includes('test-backend'));
-  assert.ok(!prAndMainOnly.includes('test-frontend'));
-  assert.ok(!prAndMainOnly.includes('mcp-coverage'));
   const scope = byId.get('scope');
   assert.match(scope, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(scope, /fetch-depth: 2/);
@@ -647,7 +654,11 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(scope, /python3 scripts\/ci\/ci_scope\.py/);
   assert.ok(scope.includes('frontend_scope: ${{ steps.scope.outputs.frontend_scope }}'));
   assert.ok(scope.includes('echo "frontend_scope=full" >> "$GITHUB_OUTPUT"'));
-  assert.doesNotMatch(read('ci.yml'), /needs\.scope\.outputs\.frontend_scope/);
+  assert.ok(scope.includes('presentation_only: ${{ steps.scope.outputs.presentation_only }}'));
+  assert.ok(scope.includes('echo "presentation_only=false" >> "$GITHUB_OUTPUT"'));
+  for (const job of [scope, gate]) {
+    assert.ok(job.includes('CI_FRONTEND_SELECTION: ${{ vars.CI_FRONTEND_SELECTION }}'));
+  }
 
   assert.match(byId.get('test-windows-files'), /^        run: go test -count=1 \.\/internal\/platform\/files \.\/internal\/config \.\/internal\/proxy \.\/internal\/module$/m);
 });
@@ -673,42 +684,93 @@ test('Buf compares PRs to refreshed main and merge groups only to their queued b
   ]);
 });
 
-test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', () => {
-  const gate = jobSection(read('ci.yml'), 'merge-queue-gate');
+test('the inline CI gate checks every dependency, decision and event-specific skip', () => {
+  const jobs = ciJobs(read('ci.yml'));
+  const gate = jobs.get('merge-queue-gate');
   const source = gate.match(/python3 - <<'PY'\n([\s\S]*?)^ {10}PY$/m)?.[1];
   assert.ok(source, 'gate evaluator is missing');
   const script = source.replace(/^ {10}/gm, '');
-  const python = process.platform === 'win32' ? 'python' : 'python3';
-  const evaluate = (event, outcomes, presentation = 'false') => {
-    const results = Object.fromEntries(
-      Object.entries(outcomes).map(([job, result]) => [job, { result }])
-    );
-    const result = spawnSync(python, ['-'], {
-      input: script,
-      encoding: 'utf8',
-      env: { ...process.env, CI_EVENT: event, CI_RESULTS: JSON.stringify(results), PRESENTATION_ONLY: presentation }
-    });
-    assert.ifError(result.error);
-    return result;
+  const ids = [...jobs.keys()].filter(id => id !== 'merge-queue-gate');
+  const platform = ['test-windows-compile', 'test-windows-files', 'test-race'];
+  const browsers = ['test-frontend-a11y', 'test-frontend-a11y-cross-engine'];
+  const pilot = {
+    CI_EVENT: 'pull_request', GITHUB_BASE_REF: 'main', GITHUB_RUN_ATTEMPT: '1',
+    CI_FRONTEND_SELECTION: 'pilot-internal-tests-v1',
   };
-
-  const passing = { scope: 'success', 'test-backend': 'success', 'test-race': 'success' };
-  const scheduledSkips = { ...passing, 'test-race': 'skipped' };
-  assert.equal(evaluate('pull_request', passing).status, 0);
-  assert.equal(evaluate('merge_group', scheduledSkips).status, 0);
-  assert.match(evaluate('pull_request', scheduledSkips).stderr, /'test-race': 'skipped'/);
-  for (const result of ['failure', 'cancelled', 'skipped']) {
-    const failed = evaluate('merge_group', { ...scheduledSkips, 'test-backend': result });
-    assert.equal(failed.status, 1);
-    assert.match(failed.stderr, new RegExp(`'test-backend': '${result}'`));
+  const queue = { CI_EVENT: 'merge_group' };
+  const full = { presentation_only: 'false', frontend_scope: 'full' };
+  const presentation = { ...full, presentation_only: 'true' };
+  const selected = { ...full, frontend_scope: 'browsers' };
+  const passing = Object.fromEntries(ids.map(id => [id, { result: 'success' }]));
+  const cases = [];
+  const check = (env, outputs, results, accepted) => {
+    const needs = { ...results };
+    if (needs.scope) needs.scope = { ...needs.scope, outputs };
+    cases.push({ env, needs, accepted });
+  };
+  for (const [env, outputs, allowed] of [
+    [{ CI_EVENT: 'pull_request' }, full, []],
+    [pilot, full, []],
+    [pilot, presentation, platform],
+    [pilot, selected, browsers],
+    [queue, full, [...platform, ...browsers]],
+  ]) {
+    check(env, outputs, passing, true);
+    const skipped = Object.fromEntries(allowed.map(id => [id, { result: 'skipped' }]));
+    check(env, outputs, { ...passing, ...skipped }, true);
+    check(env, outputs, { ...passing, extra: { result: 'success' } }, false);
+    for (const id of ids) {
+      const incomplete = { ...passing };
+      delete incomplete[id];
+      check(env, outputs, incomplete, false);
+      for (const result of [undefined, null, 'failure', 'cancelled', 'skipped', 'SKIPPED', 'unknown']) {
+        check(env, outputs, { ...passing, [id]: { result } }, result === 'skipped' && allowed.includes(id));
+      }
+    }
   }
-  assert.equal(evaluate('merge_group', { ...passing, 'test-race': 'cancelled' }).status, 1);
-  assert.equal(evaluate('merge_group', {}).status, 1);
-  assert.equal(evaluate('pull_request', scheduledSkips, 'true').status, 0);
-  assert.equal(evaluate('pull_request', { ...scheduledSkips, scope: 'failure' }, 'true').status, 1);
-  assert.equal(evaluate('pull_request', { ...scheduledSkips, 'test-backend': 'skipped' }, 'true').status, 1);
-  assert.equal(evaluate('pull_request', { ...scheduledSkips, 'test-race': 'cancelled' }, 'true').status, 1);
-  assert.equal(evaluate('pull_request', { ...scheduledSkips, 'test-race': 'failure' }, 'true').status, 1);
+  for (const env of [pilot, queue]) {
+    for (const outputs of [undefined, null, [], {}, { presentation_only: 'false' }, { frontend_scope: 'full' },
+      { ...full, presentation_only: '' }, { ...full, presentation_only: false }, { ...full, presentation_only: 'TRUE' },
+      { ...full, frontend_scope: '' }, { ...full, frontend_scope: 'internal_tests' }, { ...full, frontend_scope: 'BROWSERS' },
+      { ...selected, presentation_only: 'true' }]) {
+      check(env, outputs, passing, false);
+    }
+  }
+  check(queue, presentation, passing, false);
+  check({ ...pilot, CI_EVENT: 'merge_group' }, selected, passing, false);
+  check({ ...pilot, CI_EVENT: 'push' }, full, passing, false);
+  for (const env of [
+    { ...pilot, CI_FRONTEND_SELECTION: undefined }, { ...pilot, CI_FRONTEND_SELECTION: 'true' },
+    { ...pilot, CI_FRONTEND_SELECTION: 'PILOT-INTERNAL-TESTS-V1' },
+    { ...pilot, GITHUB_BASE_REF: undefined }, { ...pilot, GITHUB_BASE_REF: 'stacked' },
+    { ...pilot, GITHUB_RUN_ATTEMPT: undefined }, { ...pilot, GITHUB_RUN_ATTEMPT: '2' },
+  ]) {
+    check(env, selected, passing, false);
+    check(env, full, passing, true);
+    check(env, presentation, { ...passing, 'test-race': { result: 'skipped' } }, true);
+  }
+
+  // Compile the actual inline evaluator once; isolate the environment for each fixture.
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const run = spawnSync(python, ['-c', `
+import json, os, sys
+script, cases = json.load(sys.stdin)
+code = compile(script, 'ci.yml', 'exec')
+for case in cases:
+    os.environ.clear()
+    os.environ.update(case['env'])
+    os.environ['CI_RESULTS'] = json.dumps(case['needs'])
+    try:
+        exec(code, {})
+    except SystemExit as error:
+        if case['accepted'] or error.code in (0, None):
+            raise AssertionError(case) from error
+    else:
+        if not case['accepted']:
+            raise AssertionError(case)
+`], { encoding: 'utf8', input: JSON.stringify([script, cases]) });
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stderr);
 });
 
 test('merge-group CI cannot qualify as a main publication trigger', () => {

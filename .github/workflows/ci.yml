@@ -40,9 +40,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
-      - name: Scope only verified presentation changes
+      - name: Scope verified PR changes
         id: scope
         env:
+          CI_FRONTEND_SELECTION: ${{ vars.CI_FRONTEND_SELECTION }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -480,7 +481,8 @@ jobs:
   # uses the repository's existing owned review-browser harness and an owned
   # runner-temp browser cache (no global install or GC).
   test-frontend-a11y:
-    if: github.event_name != 'merge_group'
+    needs: scope
+    if: github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.run_attempt != '1' || needs.scope.outputs.frontend_scope != 'browsers')
     name: Browser / Accessibility, World View, OIDC & Recovery
     # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
     # Ubuntu 26.04 (ubuntu-latest).
@@ -556,7 +558,8 @@ jobs:
   # not depend on Ubuntu mirror apt-get downloads (OSS-570 proof run 51466264807).
   # This is a smoke check, not a claim of full cross-engine coverage.
   test-frontend-a11y-cross-engine:
-    if: github.event_name != 'merge_group'
+    needs: scope
+    if: github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.run_attempt != '1' || needs.scope.outputs.frontend_scope != 'browsers')
     name: Browser / Firefox & WebKit
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -788,28 +791,57 @@ jobs:
         env:
           CI_RESULTS: ${{ toJSON(needs) }}
           CI_EVENT: ${{ github.event_name }}
-          PRESENTATION_ONLY: ${{ needs.scope.outputs.presentation_only }}
+          CI_FRONTEND_SELECTION: ${{ vars.CI_FRONTEND_SELECTION }}
         run: |
           python3 - <<'PY'
           import json
           import os
 
           results = json.loads(os.environ["CI_RESULTS"])
-          allowed_skips = {
-              "test-windows-compile",
-              "test-windows-files",
-              "test-race",
-              "test-frontend-a11y",
-              "test-frontend-a11y-cross-engine",
-          } if os.environ["CI_EVENT"] == "merge_group" else set()
-          if os.environ["CI_EVENT"] == "pull_request" and os.environ["PRESENTATION_ONLY"] == "true":
-              allowed_skips.update(("test-windows-compile", "test-windows-files", "test-race"))
-          failed = {
-              job: status["result"]
-              for job, status in results.items()
-              if status["result"] != "success"
-              and not (job in allowed_skips and status["result"] == "skipped")
+          expected = {
+              "scope", "release-tools", "proxmox-installer", "test-backend", "mcp-coverage",
+              "test-windows-compile", "test-windows-files", "lint-backend", "govulncheck",
+              "test-race", "lint-proto", "proto-breaking", "test-frontend", "test-frontend-a11y",
+              "test-frontend-a11y-cross-engine", "test-landing", "knowledge",
           }
-          if not results or failed:
-              raise SystemExit(f"Unsuccessful or missing CI results: {failed}")
+          if not isinstance(results, dict) or results.keys() != expected:
+              raise SystemExit("Unexpected or missing CI dependencies")
+          scope = results["scope"]
+          if not isinstance(scope, dict) or scope.get("result") != "success":
+              raise SystemExit("CI scope did not succeed")
+          outputs = scope.get("outputs")
+          if not isinstance(outputs, dict):
+              raise SystemExit("Invalid or missing CI scope outputs")
+          presentation = outputs.get("presentation_only")
+          frontend = outputs.get("frontend_scope")
+          if presentation not in ("true", "false") or frontend not in ("full", "browsers"):
+              raise SystemExit("Invalid or missing CI scope decisions")
+
+          platform = {"test-windows-compile", "test-windows-files", "test-race"}
+          browsers = {"test-frontend-a11y", "test-frontend-a11y-cross-engine"}
+          event = os.environ["CI_EVENT"]
+          allowed_skips = set()
+          if event == "merge_group":
+              if presentation != "false" or frontend != "full":
+                  raise SystemExit("Unexpected merge group scope")
+              allowed_skips = platform | browsers
+          elif event != "pull_request":
+              raise SystemExit("Unexpected CI event")
+          elif frontend == "browsers":
+              # A failed-jobs-only rerun can inherit the first attempt's scope.
+              if (presentation != "false" or os.environ.get("GITHUB_BASE_REF") != "main"
+                      or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+                      or os.environ.get("CI_FRONTEND_SELECTION") != "pilot-internal-tests-v1"):
+                  raise SystemExit("Inconsistent browser pilot decision; rerun all jobs")
+              allowed_skips = browsers
+          elif presentation == "true":
+              allowed_skips = platform
+
+          failed = {}
+          for job, status in results.items():
+              result = status.get("result") if isinstance(status, dict) else None
+              if result != "success" and not (job in allowed_skips and result == "skipped"):
+                  failed[job] = result
+          if failed:
+              raise SystemExit(f"Unsuccessful CI results: {failed}")
           PY
