@@ -958,11 +958,12 @@ func (ls *LogStreamer) GetLogs(containerID string, tail int) []*v1.LogEntry {
 }
 
 func (stream *ContainerLogStream) snapshotLocked(tail int) []*v1.LogEntry {
-	if tail <= 0 || tail > len(stream.logs) {
-		tail = len(stream.logs)
+	retained := stream.logs
+	if tail > 0 && tail < len(retained) {
+		retained = retained[len(retained)-tail:]
 	}
-	result := make([]*v1.LogEntry, tail)
-	copy(result, stream.logs[len(stream.logs)-tail:])
+	result := make([]*v1.LogEntry, len(retained))
+	copy(result, retained)
 	return result
 }
 

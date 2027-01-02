@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -23,6 +24,29 @@ import (
 	"github.com/moby/moby/client"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func TestSnapshotCopiesOnlyRetainedEntries(t *testing.T) {
+	first, last := &v1.LogEntry{Message: "first"}, &v1.LogEntry{Message: "last"}
+	stream := &ContainerLogStream{logs: []*v1.LogEntry{first, last}}
+	for _, tail := range []int{-1, 0, 1, 2, 3, math.MaxInt} {
+		want := []*v1.LogEntry{first, last}
+		if tail == 1 {
+			want = want[1:]
+		}
+		got := stream.snapshotLocked(tail)
+		if !slices.Equal(got, want) || cap(got) != len(want) {
+			t.Fatalf("tail %d: got %v (capacity %d), want %v", tail, got, cap(got), want)
+		}
+		got[len(got)-1] = nil
+		if stream.logs[1] != last {
+			t.Fatal("snapshot shares its backing array with the stream")
+		}
+	}
+	stream.logs = nil
+	if got := stream.snapshotLocked(1); got == nil || len(got) != 0 {
+		t.Fatalf("empty stream: want a non-nil empty snapshot, got %#v", got)
+	}
+}
 
 func TestLogStreamerWatchesSameContainerRestart(t *testing.T) {
 	ls := NewLogStreamer(nil, nil, 10)
