@@ -410,6 +410,112 @@ class RaceTimingTests(unittest.TestCase):
             launch.assert_not_called()
         self.assertEqual(self.path.read_text(encoding="utf-8"), "previous")
 
+    def test_pr_summary_success_escapes_names_and_records_slowest_tests(self):
+        summary = self.path.with_name("summary.md")
+        package = "panel/[pkg](example.invalid)@team"
+        malicious = "Test<script>`Code`[docs](example.invalid)![pic](image.png)@octo|Bad\nName"
+        self.events(
+            {"Action": "output", "Package": package, "Output": "private logs"},
+            {"Action": "pass", "Package": package, "Test": "TestFast", "Elapsed": 0.25},
+            {"Action": "pass", "Package": package, "Test": malicious, "Elapsed": 3.5},
+            {"Action": "pass", "Package": package, "Elapsed": 4.25},
+        )
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_SHA": "fixture"}
+        with patch.object(subprocess, "check_output", side_effect=[package + "\npanel/services\n", "panel/services\n"]), \
+             patch.dict("os.environ", env), patch.object(race_ci.time, "monotonic", side_effect=[10, 15]):
+            race_ci.run("packages")
+        self.assertFalse(self.path.exists())
+        text = summary.read_text(encoding="utf-8")
+        self.assertIn("### Go race shard: packages", text)
+        self.assertIn("| Status | pass |", text)
+        self.assertIn("| Revision | fixture |", text)
+        self.assertIn("| Elapsed | 5.000s |", text)
+        self.assertIn("| Packages | 1 (1 pass, 0 skip, 0 fail, 0 missing/cancelled) |", text)
+        self.assertIn("| Top-level tests | 2 (2 pass, 0 skip, 0 fail, 0 missing/cancelled) |", text)
+        self.assertIn("panel/\\[pkg\\]\\(example.invalid\\)&#64;team", text)
+        self.assertIn("Test&lt;script&gt;\\`Code\\`\\[docs\\]\\(example.invalid\\)"
+                      "\\!\\[pic\\]\\(image.png\\)&#64;octo&#124;Bad<br>Name", text)
+        self.assertLess(text.index("Test&lt;script&gt;"), text.index("TestFast"))
+        self.assertNotIn("<script>", text)
+        self.assertNotIn("[docs](example.invalid)", text)
+        self.assertNotIn("![pic](image.png)", text)
+        self.assertNotIn("@octo", text)
+        self.assertNotIn("private logs", text)
+
+    def test_pr_summary_writer_errors_do_not_affect_success(self):
+        self.events(
+            {"Action": "pass", "Package": "panel/a", "Test": "TestA", "Elapsed": 1},
+            {"Action": "pass", "Package": "panel/a", "Elapsed": 2},
+        )
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(self.path.with_name("summary.md"))}
+        with patch.object(subprocess, "check_output", side_effect=["panel/a\npanel/services\n", "panel/services\n"]), \
+             patch.dict("os.environ", env), patch.object(race_ci, "write_step_summary", side_effect=OSError):
+            race_ci.run("packages")
+
+    def test_pr_summary_failure_keeps_exit_status_and_omits_raw_logs(self):
+        summary = self.path.with_name("summary.md")
+        self.events(
+            {"Action": "output", "Package": "panel/a", "Output": "race diagnostic\n"},
+            {"Action": "fail", "Package": "panel/a", "Test": "TestFail", "Elapsed": 1.5},
+            {"Action": "fail", "Package": "panel/a", "Elapsed": 2},
+        )
+        self.process.wait.return_value = self.process.returncode = 7
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(summary)}
+        with patch.object(subprocess, "check_output", side_effect=["panel/a\npanel/services\n", "panel/services\n"]), \
+             patch.dict("os.environ", env), patch("sys.stdout", new_callable=io.StringIO), \
+             self.assertRaises(subprocess.CalledProcessError) as failure:
+            race_ci.run("packages")
+        self.assertEqual(failure.exception.returncode, 7)
+        text = summary.read_text(encoding="utf-8")
+        self.assertIn("| Status | fail |", text)
+        self.assertIn("| Packages | 1 (0 pass, 0 skip, 1 fail, 0 missing/cancelled) |", text)
+        self.assertIn("| Top-level tests | 1 (0 pass, 0 skip, 1 fail, 0 missing/cancelled) |", text)
+        self.assertIn("TestFail", text)
+        self.assertNotIn("race diagnostic", text)
+
+    def test_pr_summary_missing_terminals_reports_cancelled_without_masking_validation(self):
+        summary = self.path.with_name("summary.md")
+        service = "panel/internal/rpc/services"
+        self.events({"Action": "pass", "Package": service, "Elapsed": 2})
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(summary)}
+        with patch.object(subprocess, "run") as compile_cmd, \
+             patch.object(subprocess, "check_output", side_effect=["TestA\nTestB\n", service + "\n"]), \
+             patch.dict("os.environ", env), patch.object(race_ci.time, "monotonic", side_effect=[1, 2, 3, 4]), \
+             self.assertRaisesRegex(ValueError, "missing terminal"):
+            race_ci.run("services-1")
+        compile_cmd.assert_called_once()
+        text = summary.read_text(encoding="utf-8")
+        self.assertIn("| Status | fail |", text)
+        self.assertIn("| Packages | 1 (1 pass, 0 skip, 0 fail, 0 missing/cancelled) |", text)
+        self.assertIn("| Top-level tests | 1 (0 pass, 0 skip, 0 fail, 1 missing/cancelled) |", text)
+
+    def test_explicit_timings_do_not_append_pr_step_summary(self):
+        summary = self.path.with_name("summary.md")
+        self.events(
+            {"Action": "pass", "Package": "panel/a", "Test": "TestA", "Elapsed": 1},
+            {"Action": "pass", "Package": "panel/a", "Elapsed": 2},
+        )
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(summary)}
+        with patch.object(subprocess, "check_output", side_effect=["panel/a\npanel/services\n", "panel/services\n"]), \
+             patch.dict("os.environ", env):
+            race_ci.run("packages", self.path)
+        self.assertTrue(self.path.is_file())
+        self.assertFalse(summary.exists())
+
+    def test_full_lane_ignores_pr_summary_environment_to_keep_main_command_unchanged(self):
+        env = {"CI_RACE_SUMMARY": "1", "GITHUB_EVENT_NAME": "pull_request",
+               "GITHUB_STEP_SUMMARY": str(self.path.with_name("summary.md"))}
+        with patch.object(subprocess, "run") as command, patch.dict("os.environ", env):
+            race_ci.run("full")
+        command.assert_called_once_with(["go", "test", "-race", "-timeout", "35m", "-count=1",
+                                         *race_ci.PACKAGE_PATTERNS], check=True)
+        self.popen.assert_not_called()
+
     def test_full_uses_go_package_totals_not_nested_or_concurrent_test_sums(self):
         self.events(
             {"Action": "output", "Package": "panel/a", "Output": "private logs"},
