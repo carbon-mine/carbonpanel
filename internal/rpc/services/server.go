@@ -3070,7 +3070,11 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 				} else if _, stopErr := dockerCli.StopContainer(ctx, server.ContainerID); stopErr != nil {
 					s.log.Warn("Failed to stop container %s during deletion; removal will still be attempted: %v", server.ContainerID, stopErr)
 				}
-				if rmErr := dockerCli.RemoveContainer(ctx, server.ContainerID); rmErr != nil && !errdefs.IsNotFound(rmErr) {
+				remove := dockerCli.RemoveContainer
+				if recoveryDelete {
+					remove = dockerCli.RemoveStoppedContainer
+				}
+				if rmErr := remove(ctx, server.ContainerID); rmErr != nil && !errdefs.IsNotFound(rmErr) {
 					return false, fmt.Errorf("failed to remove server container %s: %w", server.ContainerID, rmErr)
 				}
 			}

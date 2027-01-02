@@ -122,6 +122,14 @@ func takeServerOperationWriterLock(tx *gorm.DB, serverID, key string) error {
 		UpdateColumn("request_key", gorm.Expr("request_key")).Error
 }
 
+// Resolve also reads before its first state update, so it takes the writer
+// lock first for the same reason as BeginServerOperation. The UPDATE changes
+// nothing and zero rows is normal when the requested operation does not exist.
+func takeServerOperationResolveWriterLock(tx *gorm.DB, id string) error {
+	return tx.Model(&ServerOperation{}).Where("id = ?", id).
+		UpdateColumn("request_key", gorm.Expr("request_key")).Error
+}
+
 type nodeBinding struct {
 	generation int64
 	daemonID   string
@@ -336,6 +344,9 @@ func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) err
 		note = note[:500]
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := takeServerOperationResolveWriterLock(tx, id); err != nil {
+			return err
+		}
 		op, err := getServerOperation(tx, id)
 		if err != nil || op.ActiveServer == nil {
 			return err

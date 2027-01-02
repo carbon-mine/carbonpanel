@@ -28,7 +28,8 @@ scan, worker launch or planner installation in a route factory.
    respect live lifecycle transitions. Refuse unknown phases before mutation.
    Startup cancellation must not escalate parent or child stops to kills.
    Only deletion accepts an absent container when stop and inspect both
-   return not found. A mixed error is not evidence of absence.
+   return not found. Recheck sidecars even on retries; never force removal.
+   Claim and resolution take the SQLite writer lock before reading state.
 2. Reconcile interrupted restores without clearing active world locks.
 3. Check retained world bindings on the owning endpoint. Ambiguous state
    requires operator review, not an automatic repeat of the mutation.

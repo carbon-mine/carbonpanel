@@ -98,6 +98,18 @@ func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDispositi
 	return row, nil
 }
 
+// LockDeleteDispositionClaim starts the delete-claim transaction as a writer
+// before it reads the journal or current disposition. In WAL mode a deferred
+// transaction that reads first can lose its snapshot upgrade to a concurrent
+// commit and fail with SQLITE_BUSY_SNAPSHOT ("database is locked"), which
+// busy_timeout does not retry. The UPDATE changes nothing and zero rows is
+// normal when an explicit delete records the first unfinished row for a server.
+func (s *Store) LockDeleteDispositionClaim(ctx context.Context, serverID string) error {
+	return s.db.WithContext(ctx).Model(&ServerDisposition{}).
+		Where("server_id = ? AND phase <> ?", serverID, DispositionSettled).
+		UpdateColumn("server_id", gorm.Expr("server_id")).Error
+}
+
 func (s *Store) SetServerDispositionPhase(ctx context.Context, id, phase string) error {
 	if id == "" || phase == "" {
 		return errors.New("disposition id and phase are required")

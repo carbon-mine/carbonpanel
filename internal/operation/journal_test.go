@@ -10,12 +10,14 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"carbonmine.dev/panel/internal/config"
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"gorm.io/gorm"
 )
 
 func openJournalStore(t *testing.T) *db.Store {
@@ -32,6 +34,105 @@ func openJournalStore(t *testing.T) *db.Store {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	return store
+}
+
+func openJournalStores(t *testing.T) (store, competing *db.Store) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "journal.db")
+	open := func(maxConnections int) *db.Store {
+		opened, err := db.NewSQLiteStore(&config.Config{
+			Database: config.DatabaseConfig{
+				Path: path, AutoMigrate: true, MaxConnections: maxConnections,
+			},
+			Docker: config.DockerConfig{Host: "unix:///var/run/docker.sock"},
+		})
+		if err != nil {
+			t.Fatalf("create store: %v", err)
+		}
+		t.Cleanup(func() { _ = opened.Close() })
+		return opened
+	}
+	store = open(5)
+	competing = open(1)
+	if err := competing.DB().Exec("PRAGMA busy_timeout = 0").Error; err != nil {
+		t.Fatalf("set busy timeout: %v", err)
+	}
+	return store, competing
+}
+
+func afterDeleteClaimRead(t *testing.T, store *db.Store, fn func(*gorm.DB)) *atomic.Bool {
+	t.Helper()
+	var armed, fired atomic.Bool
+	armed.Store(true)
+	if err := store.DB().Callback().Query().After("gorm:query").Register("test:after_delete_claim_read", func(tx *gorm.DB) {
+		if tx.Statement.Table != "server_operations" {
+			return
+		}
+		if _, transaction := tx.Statement.ConnPool.(gorm.TxCommitter); !transaction {
+			return
+		}
+		if armed.CompareAndSwap(true, false) {
+			fired.Store(true)
+			fn(tx)
+		}
+	}); err != nil {
+		t.Fatalf("register query callback: %v", err)
+	}
+	return &fired
+}
+
+func competingJournalWrite(competing *db.Store, name string) error {
+	return competing.DB().Exec("UPDATE servers SET name = ? WHERE id = ?", name, "srv-other").Error
+}
+
+// A write that another connection sends while ClaimDeleteDisposition is between
+// its journal read and disposition write does not fail the delete claim.
+func TestClaimDeleteDispositionIsNotFailedByAWriteDuringItsLookup(t *testing.T) {
+	ctx := context.Background()
+	store, competing := openJournalStores(t)
+	target := &db.Server{ID: "srv-delete", Name: "srv-delete", NodeID: "node-1", ModLoader: db.ModLoaderFabric, MCVersion: "1.21.1"}
+	if err := store.CreateServer(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateServer(ctx, &db.Server{ID: "srv-other", Name: "srv-other", NodeID: "node-2", ModLoader: db.ModLoaderFabric, MCVersion: "1.21.1"}); err != nil {
+		t.Fatal(err)
+	}
+	scanned, err := store.BeginServerDisposition(ctx, &db.ServerDisposition{
+		ServerID: target.ID, Name: target.Name, NodeID: target.NodeID, Mode: db.DispositionDelete,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	operationID, _, err := store.BeginServerOperation(ctx, target.ID, target.NodeID, "", "delete-claim", "delete", Digest("delete", target))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AdvanceServerOperation(ctx, operationID.ID, db.ServerOperationPrepared, db.ServerOperationExecuting, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	var competingErr error
+	fired := afterDeleteClaimRead(t, store, func(*gorm.DB) {
+		competingErr = competingJournalWrite(competing, "during-claim")
+	})
+	claimed, err := ClaimDeleteDisposition(context.WithValue(ctx, journalOwnerKey{}, operationID.ID), store, &db.ServerDisposition{
+		ServerID: target.ID, Name: target.Name, NodeID: target.NodeID, Mode: db.DispositionDelete,
+	}, scanned)
+	if !fired.Load() {
+		t.Fatal("the competing write must run inside the claim transaction")
+	}
+	if err != nil {
+		t.Fatalf("ClaimDeleteDisposition failed while the competing write returned %v: %v", competingErr, err)
+	}
+	if claimed == nil || claimed.ID != scanned.ID || claimed.Phase != db.DispositionPending {
+		t.Fatalf("claimed disposition = %+v, want the scanned pending row", claimed)
+	}
+	if competingErr == nil || !strings.Contains(competingErr.Error(), "database is locked") {
+		t.Fatalf("competing write error = %v, want database is locked", competingErr)
+	}
+	if err := competingJournalWrite(competing, "after-claim"); err != nil {
+		t.Fatalf("writer lock not released after claim: %v", err)
+	}
 }
 
 func TestRunJournaledReplaysCompletedRequest(t *testing.T) {

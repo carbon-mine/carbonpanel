@@ -229,60 +229,217 @@ func TestDeleteModuleRemovesEveryContainerOwnedByTheModule(t *testing.T) {
 
 func TestDeleteModuleForRecoveryRequiresConsistentAbsence(t *testing.T) {
 	for _, status := range []int{http.StatusNotFound, http.StatusOK, http.StatusServiceUnavailable} {
-		t.Run(http.StatusText(status), func(t *testing.T) {
-			var mu sync.Mutex
-			removed := false
-			dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				switch {
-				case r.Method == http.MethodDelete:
-					mu.Lock()
-					removed = true
-					mu.Unlock()
-				case strings.HasSuffix(r.URL.Path, "/containers/recovery-module/json"):
-					w.WriteHeader(status)
-					_, _ = w.Write([]byte(`{"Id":"recovery-module","State":{"Status":"running","Running":true}}`))
-					return
-				case strings.HasSuffix(r.URL.Path, "/containers/json"):
-					_, _ = w.Write([]byte("[]"))
-					return
-				}
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write([]byte(`{"message":"no such container"}`))
-			}))
-			defer dockerAPI.Close()
+		for _, moduleStatus := range []storage.ModuleStatus{storage.ModuleStatusRunning, storage.ModuleStatusStopping, storage.ModuleStatusStopped} {
+			t.Run(http.StatusText(status)+"/"+string(moduleStatus), func(t *testing.T) {
+				var mu sync.Mutex
+				removed := false
+				forced := false
+				dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					switch {
+					case r.Method == http.MethodDelete:
+						mu.Lock()
+						removed = true
+						forced = forced || r.URL.Query().Get("force") == "1"
+						mu.Unlock()
+					case strings.HasSuffix(r.URL.Path, "/containers/recovery-module/json"):
+						w.WriteHeader(status)
+						_, _ = w.Write([]byte(`{"Id":"recovery-module","State":{"Status":"running","Running":true}}`))
+						return
+					case strings.HasSuffix(r.URL.Path, "/containers/json"):
+						_, _ = w.Write([]byte("[]"))
+						return
+					}
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(`{"message":"no such container"}`))
+				}))
+				defer dockerAPI.Close()
 
-			store := setupTestStore(t)
-			t.Cleanup(func() {
-				if err := store.Close(); err != nil {
-					t.Errorf("close store: %v", err)
+				store := setupTestStore(t)
+				t.Cleanup(func() {
+					if err := store.Close(); err != nil {
+						t.Errorf("close store: %v", err)
+					}
+				})
+				dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
+				if err != nil {
+					t.Fatalf("NewClient: %v", err)
+				}
+				t.Cleanup(func() {
+					if err := dockerClient.Close(); err != nil {
+						t.Errorf("close Docker client: %v", err)
+					}
+				})
+				manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
+				module := &storage.Module{
+					ID: "module-recovery-stop", Name: "recovery-stop", ServerID: "server-recovery-stop",
+					NodeID: "local", ContainerID: "recovery-module", Status: moduleStatus,
+				}
+				if err := store.DB().Create(module).Error; err != nil {
+					t.Fatalf("create module fixture: %v", err)
+				}
+				err = manager.DeleteModuleForRecovery(t.Context(), module.ID)
+				mu.Lock()
+				defer mu.Unlock()
+				wantGone := status == http.StatusNotFound
+				if (err == nil) != wantGone || removed != wantGone {
+					t.Fatalf("inspect %d from %s: removed=%v, err=%v", status, moduleStatus, removed, err)
+				}
+				if forced {
+					t.Fatalf("inspect %d from %s used forced removal during recovery", status, moduleStatus)
 				}
 			})
-			dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
-			if err != nil {
-				t.Fatalf("NewClient: %v", err)
-			}
-			t.Cleanup(func() {
-				if err := dockerClient.Close(); err != nil {
-					t.Errorf("close Docker client: %v", err)
-				}
-			})
-			manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
-			module := &storage.Module{
-				ID: "module-recovery-stop", Name: "recovery-stop", ServerID: "server-recovery-stop",
-				NodeID: "local", ContainerID: "recovery-module", Status: storage.ModuleStatusRunning,
-			}
-			if err := store.DB().Create(module).Error; err != nil {
-				t.Fatalf("create module fixture: %v", err)
-			}
-			err = manager.DeleteModuleForRecovery(t.Context(), module.ID)
+		}
+	}
+}
+
+func TestDeleteModuleForRecoveryRepeatsUnconfirmedStopOnSecondPass(t *testing.T) {
+	var mu sync.Mutex
+	stops, removes := 0, 0
+	dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/recovery-module/stop"):
 			mu.Lock()
-			defer mu.Unlock()
-			wantGone := status == http.StatusNotFound
-			if (err == nil) != wantGone || removed != wantGone {
-				t.Fatalf("inspect %d: removed=%v, err=%v", status, removed, err)
+			stops++
+			mu.Unlock()
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such container"}`))
+		case strings.HasSuffix(r.URL.Path, "/containers/recovery-module/json"):
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"Id":"recovery-module","State":{"Status":"running","Running":true}}`))
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/containers/recovery-module"):
+			mu.Lock()
+			removes++
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(r.URL.Path, "/containers/json"):
+			_, _ = w.Write([]byte("[]"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer dockerAPI.Close()
+
+	store := setupTestStore(t)
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Errorf("close store: %v", err)
+		}
+	})
+	dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := dockerClient.Close(); err != nil {
+			t.Errorf("close Docker client: %v", err)
+		}
+	})
+	manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
+	module := &storage.Module{
+		ID: "module-recovery-stop", Name: "recovery-stop", ServerID: "server-recovery-stop",
+		NodeID: "local", ContainerID: "recovery-module", Status: storage.ModuleStatusRunning,
+	}
+	if err := store.DB().Create(module).Error; err != nil {
+		t.Fatalf("create module fixture: %v", err)
+	}
+
+	if err := manager.DeleteModuleForRecovery(t.Context(), module.ID); err == nil {
+		t.Fatal("first DeleteModuleForRecovery error = nil, want unconfirmed stop")
+	}
+	persisted, err := store.GetModule(t.Context(), module.ID)
+	if err != nil {
+		t.Fatalf("get module after first pass: %v", err)
+	}
+	if persisted.Status != storage.ModuleStatusStopping {
+		t.Fatalf("module status after first pass = %s, want stopping", persisted.Status)
+	}
+	if err := manager.DeleteModuleForRecovery(t.Context(), module.ID); err == nil {
+		t.Fatal("second DeleteModuleForRecovery error = nil, want repeated unconfirmed stop")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if stops != 2 {
+		t.Fatalf("stop calls = %d, want 2", stops)
+	}
+	if removes != 0 {
+		t.Fatalf("unconfirmed recovery stop removed the container %d time(s)", removes)
+	}
+}
+
+func TestDeleteModuleForRecoveryConfirmsSweptOwnedContainerBeforeRemoval(t *testing.T) {
+	var mu sync.Mutex
+	removedReplacement := false
+	dockerAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/stale-container/stop"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such container"}`))
+		case strings.HasSuffix(r.URL.Path, "/containers/stale-container/json"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such container"}`))
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/containers/stale-container"):
+			if r.URL.Query().Get("force") == "1" {
+				t.Error("recorded recovery removal used force=1")
 			}
-		})
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such container"}`))
+		case strings.HasSuffix(r.URL.Path, "/containers/json"):
+			_, _ = w.Write([]byte(`[{"Id":"live-replacement","Names":["/carbon-panel-module-module-recovery-sweep"],"State":"running","Labels":{"carbon-panel.module.id":"module-recovery-sweep"}}]`))
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/containers/live-replacement/stop"):
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"no such container"}`))
+		case strings.HasSuffix(r.URL.Path, "/containers/live-replacement/json"):
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"Id":"live-replacement","State":{"Status":"running","Running":true}}`))
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/containers/live-replacement"):
+			mu.Lock()
+			removedReplacement = true
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer dockerAPI.Close()
+
+	store := setupTestStore(t)
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Errorf("close store: %v", err)
+		}
+	})
+	dockerClient, err := docker.NewClient(strings.Replace(dockerAPI.URL, "http://", "tcp://", 1), logger.New())
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := dockerClient.Close(); err != nil {
+			t.Errorf("close Docker client: %v", err)
+		}
+	})
+	manager := NewManager(store, dockerClient, nil, nil, nil, logger.New())
+	module := &storage.Module{
+		ID: "module-recovery-sweep", Name: "recovery-sweep", ServerID: "server-recovery-sweep",
+		NodeID: "local", ContainerID: "stale-container", Status: storage.ModuleStatusStopped,
+	}
+	if err := store.DB().Create(module).Error; err != nil {
+		t.Fatalf("create module fixture: %v", err)
+	}
+
+	if err := manager.DeleteModuleForRecovery(t.Context(), module.ID); err == nil {
+		t.Fatal("DeleteModuleForRecovery error = nil, want unconfirmed swept replacement stop")
+	}
+	mu.Lock()
+	gotRemoved := removedReplacement
+	mu.Unlock()
+	if gotRemoved {
+		t.Fatal("recovery removed the swept replacement without confirming it stopped")
+	}
+	if _, err := store.GetModule(t.Context(), module.ID); err != nil {
+		t.Fatalf("module row was removed despite unconfirmed swept replacement: %v", err)
 	}
 }
 

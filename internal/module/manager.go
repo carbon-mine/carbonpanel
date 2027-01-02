@@ -1169,11 +1169,12 @@ func (m *Manager) stopModuleUnderGate(ctx context.Context, moduleID string, mode
 	// An admitted worker stop instead gives Docker the full bounded window;
 	// the shutdown helper already checks the exact ID after a lost reply.
 	var stopErr error
-	if mode == requestedStop {
+	switch mode {
+	case requestedStop:
 		_, stopErr = dockerCli.StopContainer(ctx, module.ContainerID)
-	} else if mode == recoveryDeleteStop {
+	case recoveryDeleteStop:
 		stopErr = dockerCli.StopContainerForDeletion(ctx, module.ContainerID)
-	} else {
+	default:
 		stopErr = dockerCli.StopContainerForShutdown(ctx, module.ContainerID)
 	}
 	stopped := stopErr == nil
@@ -1403,13 +1404,20 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode mo
 		}
 	}
 
-	// Stop if running
-	if module.Status == storage.ModuleStatusRunning && module.ContainerID != "" {
-		if err := m.stopModuleUnderGate(ctx, moduleID, stopMode); err != nil {
-			m.logger.Error("Failed to stop module for deletion: %v", err)
-			if requireConfirmedStop {
+	// Confirm the recorded container before removal. Recovery must prove it
+	// exited or disappeared even when a previous pass already left the row
+	// stopped or stopping; otherwise a later forced remove could kill a
+	// still-running sidecar after an unconfirmed stop reply.
+	if requireConfirmedStop {
+		if module.ContainerID != "" {
+			if err := m.stopModuleUnderGate(ctx, moduleID, stopMode); err != nil {
+				m.logger.Error("Failed to stop module for deletion: %v", err)
 				return err
 			}
+		}
+	} else if module.Status == storage.ModuleStatusRunning && module.ContainerID != "" {
+		if err := m.stopModuleUnderGate(ctx, moduleID, stopMode); err != nil {
+			m.logger.Error("Failed to stop module for deletion: %v", err)
 			// If the removal below works but reports an error, reconciliation
 			// must not take the module for one that runs and create it again.
 			if errors.Is(err, errStopUnconfirmed) {
@@ -1419,9 +1427,16 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode mo
 			}
 		}
 	}
+	var removeContainer func(context.Context, string) error
+	if dockerCli != nil {
+		removeContainer = dockerCli.RemoveContainer
+	}
 	if requireConfirmedStop {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("recovery cancelled before removing module container %s: %w", module.ContainerID, ctxErr)
+		}
+		if dockerCli != nil {
+			removeContainer = dockerCli.RemoveStoppedContainer
 		}
 	}
 
@@ -1430,7 +1445,7 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode mo
 	// below is what finds the live sidecar and anything else the module owns.
 	recordedRemoved := false
 	if module.ContainerID != "" && dockerCli != nil {
-		removeErr := dockerCli.RemoveContainer(ctx, module.ContainerID)
+		removeErr := removeContainer(ctx, module.ContainerID)
 		if removeErr != nil && !errdefs.IsNotFound(removeErr) {
 			return fmt.Errorf("failed to remove module container %s: %w", module.ContainerID, removeErr)
 		}
@@ -1441,7 +1456,9 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode mo
 	// installation scope reconciliation uses. This catches a replacement that
 	// appeared after the record was written, a duplicate sidecar, and a
 	// recorded container that was already a 404. Only containers owned by this
-	// module are returned, so foreign containers are never touched.
+	// module are returned, so foreign containers are never touched. Recovery
+	// confirms each swept container stopped before removal so a running
+	// replacement cannot be force-removed.
 	if dockerCli != nil {
 		ownedIDs, err := dockerCli.ListModuleContainers(ctx, module.ID)
 		if err != nil {
@@ -1451,7 +1468,18 @@ func (m *Manager) deleteModule(ctx context.Context, moduleID string, stopMode mo
 			if recordedRemoved && containerID == module.ContainerID {
 				continue
 			}
-			if err := dockerCli.RemoveContainer(ctx, containerID); err != nil && !errdefs.IsNotFound(err) {
+			if requireConfirmedStop {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return fmt.Errorf("recovery cancelled before stopping swept module container %s: %w", containerID, ctxErr)
+				}
+				if err := dockerCli.StopContainerForDeletion(ctx, containerID); err != nil {
+					return fmt.Errorf("failed to confirm module container %s stopped during recovery: %w", containerID, err)
+				}
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return fmt.Errorf("recovery cancelled before removing swept module container %s: %w", containerID, ctxErr)
+				}
+			}
+			if err := removeContainer(ctx, containerID); err != nil && !errdefs.IsNotFound(err) {
 				return fmt.Errorf("failed to remove module container %s: %w", containerID, err)
 			}
 		}

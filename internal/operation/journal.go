@@ -209,6 +209,9 @@ func ClaimDeleteDisposition(ctx context.Context, store *db.Store, row, scanned *
 	}
 	var disposition *db.ServerDisposition
 	err := store.Transaction(ctx, func(tx *db.Store) error {
+		if err := tx.LockDeleteDispositionClaim(ctx, row.ServerID); err != nil {
+			return err
+		}
 		op, err := tx.GetServerOperation(ctx, id)
 		if err != nil {
 			return err
