@@ -21,6 +21,8 @@ class BenchmarkMirrorTest(unittest.TestCase):
             self.assertNotIn(forbidden, source)
         for clause in ("github.ref == 'refs/heads/main'", "github.run_attempt == '1'",
                        'github.sha == inputs.revision', 'vars.CI_BENCHMARK_REVISION == github.sha',
+                       "vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count)",
+                       'fromJSON(inputs.replica) <= fromJSON(inputs.count)',
                        "github.repository == 'carbon-mine/carbonpanel'"):
             self.assertIn(clause, mirror.GUARD)
         blocks = dict(re.findall(r'^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)', jobs, re.M | re.S))

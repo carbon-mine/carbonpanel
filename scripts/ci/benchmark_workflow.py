@@ -26,6 +26,11 @@ on:
         required: true
         type: choice
         options: [baseline, A]
+      count:
+        description: Operator-approved batch size
+        required: true
+        type: choice
+        options: ['1', '2', '3', '5', '8']
       replica:
         description: One-based replica within the bounded batch
         required: true
@@ -44,6 +49,9 @@ jobs:
 GUARD = ("github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && "
          "github.run_attempt == '1' && github.sha == inputs.revision && "
          "vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && "
+         "vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && "
+         "contains(fromJSON('[\"1\",\"2\",\"3\",\"5\",\"8\"]'), inputs.count) && "
+         "fromJSON(inputs.replica) <= fromJSON(inputs.count) && "
          "contains(fromJSON('[\"baseline\",\"A\"]'), inputs.variant) && "
          "contains(fromJSON('[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\"]'), inputs.replica)")
 

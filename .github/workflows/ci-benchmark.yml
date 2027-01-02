@@ -18,6 +18,11 @@ on:
         required: true
         type: choice
         options: [baseline, A]
+      count:
+        description: Operator-approved batch size
+        required: true
+        type: choice
+        options: ['1', '2', '3', '5', '8']
       replica:
         description: One-based replica within the bounded batch
         required: true
@@ -31,7 +36,7 @@ concurrency:
 
 jobs:
   scope:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: CI / Change Scope
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -58,7 +63,7 @@ jobs:
           PY
 
   release-tools:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Release / Tooling Contracts
     runs-on: ubuntu-latest
     steps:
@@ -81,7 +86,7 @@ jobs:
         run: bash deploy/node/lxc/run-fixtures.sh
 
   proxmox-installer:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Installation / Proxmox
     runs-on: ubuntu-latest
     steps:
@@ -94,7 +99,7 @@ jobs:
         run: python3 -m unittest deploy.panel.compose.test_rehearse_panel_image
 
   test-backend:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Backend / Unit & Integration Tests
     runs-on: ubuntu-latest
 
@@ -128,7 +133,7 @@ jobs:
   # publication lane. Deliberately NOT path-gated: a newly unmounted supported
   # operation must make CI RED for every change, so there is no skip path.
   mcp-coverage:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: MCP / Coverage & Conformance
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
@@ -168,7 +173,7 @@ jobs:
         run: python3 -m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json
 
   test-windows-compile:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs: scope
     name: Windows / Compilation
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
@@ -197,7 +202,7 @@ jobs:
           CGO_ENABLED: '0'
 
   test-windows-files:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs: scope
     name: Windows / Runtime
     runs-on: windows-latest
@@ -233,7 +238,7 @@ jobs:
         run: ./scripts/test-update-carbonpaneldev.ps1
 
   lint-backend:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Backend / Lint & Vet
     runs-on: ${{ github.run_attempt == '1' && vars.BLACKSMITH_ENABLED == 'true' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
 
@@ -298,7 +303,7 @@ jobs:
           if-no-files-found: error
 
   govulncheck:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Backend / Vulnerability Check
     runs-on: ubuntu-latest
 
@@ -338,7 +343,7 @@ jobs:
   # internal/rpc/... is included because the async remote-download/extraction
   # progress trackers live there and raced undetected until MINE-149.
   test-race:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs: scope
     name: ${{ format('Race / {0} · {1} of {2}', matrix.suite, matrix.index, matrix.total) }}
     runs-on: ubuntu-latest
@@ -388,7 +393,7 @@ jobs:
           retention-days: 3
 
   lint-proto:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Protocol / Lint
     runs-on: ubuntu-latest
     steps:
@@ -405,7 +410,7 @@ jobs:
         run: buf lint
 
   proto-breaking:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Protocol / Breaking Changes
     runs-on: ubuntu-latest
     steps:
@@ -426,7 +431,7 @@ jobs:
         run: python3 scripts/ci/proto_breaking.py --base-sha "$(git rev-parse HEAD^1)"
 
   test-frontend:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Frontend / Quality & Build
     runs-on: ubuntu-latest
 
@@ -465,7 +470,7 @@ jobs:
   # uses the repository's existing owned review-browser harness and an owned
   # runner-temp browser cache (no global install or GC).
   test-frontend-a11y:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs: scope
     name: Browser / Accessibility, World View, OIDC & Recovery
     # Pin Ubuntu 24.04 because Microsoft's apt repo returns HTTP 403 for
@@ -542,7 +547,7 @@ jobs:
   # not depend on Ubuntu mirror apt-get downloads (OSS-570 proof run 51466264807).
   # This is a smoke check, not a claim of full cross-engine coverage.
   test-frontend-a11y-cross-engine:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs: scope
     name: Browser / Firefox & WebKit
     runs-on: ubuntu-latest
@@ -708,7 +713,7 @@ jobs:
         run: node a11y-check.mjs --engine=webkit --packaged-routes-only
 
   test-landing:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Documentation / Landing Page
     runs-on: ubuntu-latest
     steps:
@@ -721,7 +726,7 @@ jobs:
           python3 scripts/check_brand_assets.py
 
   knowledge:
-    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     name: Documentation / Knowledge Base
     runs-on: ubuntu-latest
 
@@ -748,7 +753,7 @@ jobs:
         run: node scripts/mcp/mcp-smoke.mjs
   benchmark-gate:
     name: Benchmark / Gate
-    if: always() && github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
+    if: always() && github.repository == 'carbon-mine/carbonpanel' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.sha == inputs.revision && vars.CI_BENCHMARK_REVISION == github.sha && inputs.experiment != '' && vars.CI_BENCHMARK_BATCH == format('{0}:{1}:{2}', inputs.experiment, inputs.variant, inputs.count) && contains(fromJSON('["1","2","3","5","8"]'), inputs.count) && fromJSON(inputs.replica) <= fromJSON(inputs.count) && contains(fromJSON('["baseline","A"]'), inputs.variant) && contains(fromJSON('["1","2","3","4","5","6","7","8"]'), inputs.replica)
     needs:
       - scope
       - release-tools

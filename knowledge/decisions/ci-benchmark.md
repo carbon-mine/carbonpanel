@@ -24,6 +24,7 @@ sources:
   It exercises the full PR topology, not main's unsharded race command. Keep
   its name, gate and concurrency groups separate from production checks.
 - Dispatch only an approved current main SHA, one bounded batch at a time.
+  Require the approved experiment ID, variant and replica bound at every root.
   Confirm capacity and monitor other checks; stop only verified replicas.
   Never dispatch from review branches or treat replica artifacts as release proof.
 - Compare the retained layout and candidate A only. Keep both browser engines,

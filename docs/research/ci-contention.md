@@ -37,7 +37,10 @@ There is no publication, required check, automatic fallback or selection.
 
 1. Pin the current reviewed `main` SHA. The operator must separately set
    `CI_BENCHMARK_REVISION` to that full SHA for the approved window; unset
-   otherwise. Run the controller from the matching trusted checkout with `gh`
+   otherwise. Use the dry-run ID for a single batch. Require an operator to
+   approve its exact `CI_BENCHMARK_BATCH` value (`EXPERIMENT:VARIANT:COUNT`,
+   for example the generated 32-character lowercase hex ID followed by
+   `:baseline:1`). Never reuse approvals. Run from the matching checkout with `gh`
    authenticated for Actions read/write, contents read and variable read.
    Do not give those management permissions to the replica workflow.
 2. Before **each** batch check the live organisation limit, competing workloads
@@ -46,7 +49,8 @@ There is no publication, required check, automatic fallback or selection.
    controller checks this repository, not the organisation. Monitor unrelated
    required checks throughout. Reserve a quiet window and stop on contention.
 3. Initially use one baseline. `--dispatch` **launches real jobs** and requires
-   a new state path, `--revision SHA`, `--confirm-prereqs`, `--confirm-capacity`
+   a new state path, `--revision SHA`, `--experiment ID`, `--confirm-prereqs`,
+   `--confirm-capacity`
    and `--confirm-quiet`. Preserve the state file; do not retry a timed-out POST.
    Confirm the synthetic graph against a full PR with equivalent source and
    checks. The replica uses the first parent for lint and Buf, forces the full PR
@@ -71,12 +75,13 @@ To preview a stop, use `python3 -m scripts.ci.benchmark --stop STATE`. Add
 `--cancel` immediately if unrelated checks are delayed. This records a stop
 marker and targets only verified first attempts from that state. Recheck for
 late-visible submissions. If identity is ambiguous, inspect matching runs in
-Actions; never bulk-cancel by branch. Remove the approval variable after the
-window. No changes to ordinary PR cancellation or production topology are needed.
+Actions; never bulk-cancel by branch. Clear the batch approval after each batch and remove the revision approval
+after the window. No changes to ordinary PR cancellation or production topology are needed.
 
 Collect each completed batch with `python3 -m scripts.ci.benchmark --collect
 STATE --output NEW.json`. Pass all matching receipts after a fresh output
-directory to `python3 -m scripts.ci.benchmark_report`. Review raw observations,
+directory to `python3 -m scripts.ci.benchmark_report`. Keep interrupted
+observations separate from comparable batches. Review raw observations,
 mean developer wait, last-finisher time, queue estimates, runner totals by pool,
 skew and throughput alongside the medians. Check the proposed 10–14 minute
 single-PR and under-20-minute three-PR targets, no sustained throughput loss
