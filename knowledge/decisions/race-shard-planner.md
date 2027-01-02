@@ -33,3 +33,6 @@ sources:
   package lanes with two workers for the next trial, not a default rollout.
   Keep the original single packages lane as the contention control and retain
   [main and publication behavior](ci-scope-and-publication-queues.md).
+- [Paired service runs](../../docs/research/race-services.md) favor weighted
+  thirds for contention testing only. Compare against alternating halves under
+  multi-PR load before changing the default.
