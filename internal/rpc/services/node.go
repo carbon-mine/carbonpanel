@@ -588,7 +588,7 @@ func isNumericAddressPart(part string) bool {
 
 // validateNodeIP allows loopback (a locally exposed Docker daemon) and RFC1918
 // (homelab nodes) while refusing link-local/metadata, unspecified and multicast
-// addresses. utils.ValidateIP is stricter than Docker nodes need (it always
+// addresses. egress.ValidateIP is stricter than Docker nodes need (it always
 // refuses loopback), so the policy lives here.
 func validateNodeIP(ip net.IP) error {
 	if ip == nil {

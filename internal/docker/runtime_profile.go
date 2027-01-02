@@ -11,10 +11,8 @@ import (
 	"github.com/moby/moby/api/types/container"
 )
 
-// The runtime profile and storage checks live in internal/integration/runtimeprofile so callers
-// outside this package can import them. This package is the panel caller: it
-// builds the spec from the server record and runs the public contract before
-// the daemon is asked to create a container.
+// Panel builds the spec from the server record and runs the shared checks in
+// internal/integration/runtimeprofile before asking Docker to create a container.
 
 type (
 	RuntimeIssueSeverity = runtimeprofile.RuntimeIssueSeverity
