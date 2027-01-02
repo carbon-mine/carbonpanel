@@ -15,6 +15,7 @@ import (
 	"time"
 
 	v1 "carbonmine.dev/panel/gen/go/carbonpanel/v1"
+	"carbonmine.dev/panel/internal/activity"
 	"carbonmine.dev/panel/internal/config"
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/operation"
@@ -224,7 +225,15 @@ func TestResumeUnsettledDispositionsAfterWorldRemoval(t *testing.T) {
 			require.FileExists(t, marker, "resolving the lock authorized another world removal")
 			requireSnapshotsKept(t, svc, serverID, archive)
 			require.Zero(t, finished)
-			requireDisposition(t, svc, serverID, db.DispositionDelete, db.DispositionNeedsChoice, world)
+			requireDisposition(t, svc, serverID, db.DispositionOperatorReleased, db.DispositionSettled, world)
+			legacyRows, err := svc.store.ListUnsettledDispositions(ctx)
+			require.NoError(t, err)
+			require.Empty(t, legacyRows, "a predecessor scan must ignore the operator release fence")
+			var deleteAudits int64
+			require.NoError(t, svc.store.DB().Model(&db.ActivityLog{}).
+				Where("subject_id = ? AND event = ?", serverID, activity.EventServerDelete).
+				Count(&deleteAudits).Error)
+			require.Zero(t, deleteAudits, "operator release is not a completed delete audit")
 
 			// Only a new, explicit choice may resume deletion.
 			keep := fault == "outcome-and-note"
@@ -237,6 +246,12 @@ func TestResumeUnsettledDispositionsAfterWorldRemoval(t *testing.T) {
 				require.NoFileExists(t, marker)
 				requireDisposition(t, svc, serverID, db.DispositionDelete, db.DispositionSettled, world)
 			}
+			requireDeleteAudit(t, svc, serverID, keep, false)
+			var history []db.ServerDisposition
+			require.NoError(t, svc.store.DB().Where("server_id = ?", serverID).Order("created_at asc").Find(&history).Error)
+			require.Len(t, history, 2)
+			require.Equal(t, db.DispositionOperatorReleased, history[0].Mode)
+			require.Equal(t, db.DispositionSettled, history[0].Phase)
 		})
 	}
 }
@@ -258,7 +273,7 @@ func TestResolveOperationFencesPendingDeleteAtomically(t *testing.T) {
 	_, err = operator.ResolveOperation(ctx, req)
 	require.NoError(t, err)
 	require.NoError(t, store.AssertNoServerOperation(ctx, f.serverID))
-	f.requirePhase(t, db.DispositionNeedsChoice)
+	requireDisposition(t, f.svc, f.serverID, db.DispositionOperatorReleased, db.DispositionSettled, f.dataPath)
 
 	// A failed, explicit keep-data attempt leaves the new choice retryable.
 	refuseDispositionOutcome(t, f.svc)
@@ -290,7 +305,7 @@ func TestResumeUnsettledDispositionsRejectsScanBeforeResolution(t *testing.T) {
 	require.Zero(t, finished)
 	require.FileExists(t, marker)
 	require.True(t, f.serverStored(t))
-	f.requirePhase(t, db.DispositionNeedsChoice)
+	requireDisposition(t, f.svc, f.serverID, db.DispositionOperatorReleased, db.DispositionSettled, f.dataPath)
 	require.NoError(t, store.AssertNoServerOperation(ctx, f.serverID))
 }
 
@@ -321,31 +336,61 @@ func TestResolveOperationPreservesSafeDeletionRetries(t *testing.T) {
 	}
 }
 
+func TestDeleteServerRefusesResolutionAfterDispositionClaim(t *testing.T) {
+	ctx := t.Context()
+	f := newDeletionFixture(t, "live-claimed", db.DispositionPending, true)
+	marker := writeServerMarker(t, f.dataPath)
+	f.svc.removeData = func(path string) error { return os.RemoveAll(path) }
+	store := f.svc.store
+	operator := NewOperationService(store, f.svc.log)
+	resolved := false
+	var resolveErr error
+	require.NoError(t, store.DB().Callback().Update().After("gorm:commit_or_rollback_transaction").Register("test:resolve-after-claim", func(tx *gorm.DB) {
+		if tx.Statement.Table != "server_dispositions" || resolved {
+			return
+		}
+		active, err := store.ListActiveServerOperations(ctx)
+		require.NoError(t, err)
+		require.Len(t, active, 1)
+		_, resolveErr = operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+			ServerId: f.serverID, OperationId: active[0].ID,
+		}))
+		resolved = true
+	}))
+	require.NoError(t, f.delete(ctx))
+	require.True(t, resolved)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(resolveErr))
+	requireDisposition(t, f.svc, f.serverID, db.DispositionDelete, db.DispositionSettled, f.dataPath)
+	require.NoFileExists(t, marker)
+}
+
 func TestDeleteServerRefusesResolutionBeforeDispositionClaim(t *testing.T) {
 	ctx := t.Context()
 	f := newDeletionFixture(t, "lost-owner", db.DispositionPending, true)
 	marker := writeServerMarker(t, f.dataPath)
+	f.svc.removeData = func(path string) error { return os.RemoveAll(path) }
 	store := f.svc.store
 	operator := NewOperationService(store, f.svc.log)
 	resolved := false
+	var resolveErr error
 	// Resolve the new operation immediately after it enters executing, before
-	// its callback can replace the choice that Resolve just fenced.
+	// its callback can replace the choice that Resolve would fence. The RPC must
+	// be refused by the live lifecycle transition instead of releasing the lock.
 	require.NoError(t, store.DB().Callback().Update().After("gorm:commit_or_rollback_transaction").Register("test:resolve-before-claim", func(tx *gorm.DB) {
 		changes, _ := tx.Statement.Dest.(map[string]any)
 		if tx.Statement.Table == "server_operations" && changes["phase"] == db.ServerOperationExecuting {
 			active, err := store.ListActiveServerOperations(ctx)
 			require.NoError(t, err)
 			require.Len(t, active, 1)
-			_, err = operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
+			_, resolveErr = operator.ResolveOperation(ctx, connect.NewRequest(&v1.ResolveOperationRequest{
 				ServerId: f.serverID, OperationId: active[0].ID,
 			}))
-			require.NoError(t, err)
 			resolved = true
 		}
 	}))
-	err := f.delete(ctx)
+	require.NoError(t, f.delete(ctx))
 	require.True(t, resolved)
-	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
-	f.requirePhase(t, db.DispositionNeedsChoice)
-	require.FileExists(t, marker)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(resolveErr))
+	requireDisposition(t, f.svc, f.serverID, db.DispositionDelete, db.DispositionSettled, f.dataPath)
+	require.NoFileExists(t, marker)
 }

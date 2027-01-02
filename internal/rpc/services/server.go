@@ -3103,7 +3103,7 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 				recordCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), detachedWriteBudget)
 				defer cancel()
 			}
-			if phaseErr := s.store.RecordServerDispositionData(recordCtx, disposition.ID, disposition.WorldRemoved); phaseErr != nil {
+			if phaseErr := operation.RecordDeleteDispositionData(recordCtx, s.store, disposition); phaseErr != nil {
 				// A pending full delete would remove whatever is at the path on
 				// restart. Keep its durable executing lock for operator review,
 				// even if the journal's uncertainty note cannot be written.
@@ -3142,7 +3142,7 @@ func (s *ServerService) deleteServer(ctx context.Context, req *connect.Request[v
 			}
 			cancel()
 		}
-		return false, s.store.SetServerDispositionPhase(ctx, disposition.ID, storage.DispositionSettled)
+		return false, operation.SettleDeleteDisposition(ctx, s.store, disposition)
 	}); err != nil {
 		if errors.Is(err, storage.ErrActiveOperation) || errors.Is(err, operation.ErrInProgress) {
 			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("delete refused while another operation owns the server: %w", err))
@@ -3205,12 +3205,6 @@ func (s *ServerService) ResumeUnsettledDispositions(ctx context.Context) (int, e
 		if err := ctx.Err(); err != nil {
 			return finished, err
 		}
-		if row.Phase == storage.DispositionNeedsChoice {
-			if s.log != nil {
-				s.log.Warn("Deletion of server %q requires a new explicit choice after lock resolution", row.ServerID)
-			}
-			continue
-		}
 		// An unrecognized mode would otherwise default to a full delete.
 		detach := row.Mode == storage.DispositionDetach
 		keepData := detach || row.Mode == storage.DispositionKeepData
@@ -3250,7 +3244,7 @@ func (s *ServerService) settleFinishedDisposition(ctx context.Context, serverID 
 		return false, err
 	}
 	if disp.Phase == storage.DispositionSettled {
-		return true, nil
+		return disp.Mode != storage.DispositionOperatorReleased, nil
 	}
 	if disp.Phase != storage.DispositionDataSettled {
 		return false, nil

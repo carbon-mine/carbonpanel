@@ -190,6 +190,11 @@ func runJournaledOutcome(ctx context.Context, store Journal, log *logger.Logger,
 
 type journalOwnerKey struct{}
 
+func journalOwnerID(ctx context.Context) string {
+	id, _ := ctx.Value(journalOwnerKey{}).(string)
+	return id
+}
+
 // ErrDeleteClaimChanged means the delete lost its lock or the choice that
 // startup scanned is no longer current.
 var ErrDeleteClaimChanged = errors.New("deletion lock or disposition changed")
@@ -198,7 +203,7 @@ var ErrDeleteClaimChanged = errors.New("deletion lock or disposition changed")
 // delete. A resolve between the startup scan and admission may have fenced the
 // old choice. Only an explicit request (no scan) can replace it.
 func ClaimDeleteDisposition(ctx context.Context, store *db.Store, row, scanned *db.ServerDisposition) (*db.ServerDisposition, error) {
-	id, _ := ctx.Value(journalOwnerKey{}).(string)
+	id := journalOwnerID(ctx)
 	if id == "" || row == nil {
 		return nil, ErrDeleteClaimChanged
 	}
@@ -218,7 +223,7 @@ func ClaimDeleteDisposition(ctx context.Context, store *db.Store, row, scanned *
 				return err
 			}
 			if current == nil || current.ID != scanned.ID || current.Phase != scanned.Phase ||
-				current.Phase == db.DispositionNeedsChoice || current.Mode != row.Mode || current.Mode != scanned.Mode ||
+				current.Mode != row.Mode || current.Mode != scanned.Mode ||
 				current.WorldRemoved != scanned.WorldRemoved || !current.UpdatedAt.Equal(scanned.UpdatedAt) {
 				return ErrDeleteClaimChanged
 			}
@@ -229,10 +234,30 @@ func ClaimDeleteDisposition(ctx context.Context, store *db.Store, row, scanned *
 	return disposition, err
 }
 
+// RecordDeleteDispositionData records the world outcome only while this
+// callback still owns the active delete operation.
+func RecordDeleteDispositionData(ctx context.Context, store *db.Store, disposition *db.ServerDisposition) error {
+	id := journalOwnerID(ctx)
+	if id == "" || disposition == nil {
+		return ErrDeleteClaimChanged
+	}
+	return store.RecordServerDispositionDataIfOwned(ctx, disposition.ID, disposition.ServerID, id, disposition.WorldRemoved)
+}
+
+// SettleDeleteDisposition completes the disposition row only while this
+// callback still owns the active delete operation.
+func SettleDeleteDisposition(ctx context.Context, store *db.Store, disposition *db.ServerDisposition) error {
+	id := journalOwnerID(ctx)
+	if id == "" || disposition == nil {
+		return ErrDeleteClaimChanged
+	}
+	return store.SetServerDispositionSettledIfOwned(ctx, disposition.ID, disposition.ServerID, id)
+}
+
 // AssertWorldBindOwner validates the live journal capability carried only
 // inside a running mutation callback. An RPC request ID confers no ownership.
 func AssertWorldBindOwner(ctx context.Context, store *db.Store, server *db.Server) error {
-	id, _ := ctx.Value(journalOwnerKey{}).(string)
+	id := journalOwnerID(ctx)
 	if id == "" {
 		return errors.New("world lifecycle requires the active bind owner")
 	}

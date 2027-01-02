@@ -351,10 +351,12 @@ func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) err
 			return settleResolvedRestores(tx, op.ServerID, op.ID)
 		case "delete":
 			// Releasing a lock neither confirms world removal nor authorizes
-			// another attempt. Even the uncertainty note may have failed.
+			// another attempt. Even the uncertainty note may have failed. Mark
+			// the old full-delete choice settled with a non-deletion mode so
+			// predecessor recovery scans ignore it rather than replaying it.
 			return tx.Model(&ServerDisposition{}).
 				Where("server_id = ? AND mode = ? AND phase = ?", op.ServerID, DispositionDelete, DispositionPending).
-				Update("phase", DispositionNeedsChoice).Error
+				Updates(map[string]any{"mode": DispositionOperatorReleased, "phase": DispositionSettled, "updated_at": time.Now().UTC()}).Error
 		}
 		return nil
 	})

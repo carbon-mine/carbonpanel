@@ -22,7 +22,9 @@ scan, worker launch or planner installation in a route factory.
 
 1. Resume unambiguous server dispositions using their recorded data policy.
    Record removal even after cancellation; a failed write retains the lock.
-   Resolving a pending full delete requires a fresh choice before any replay.
+   Resolution retires a pending full delete as `settled` / `operator_released`,
+   not a successful deletion. Older recovery scans skip it. Only a fresh
+   explicit choice can start a new deletion.
 2. Reconcile interrupted restores without clearing active world locks.
 3. Check retained world bindings on the owning endpoint. Ambiguous state
    requires operator review, not an automatic repeat of the mutation.

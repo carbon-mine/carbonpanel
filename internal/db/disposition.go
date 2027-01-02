@@ -15,17 +15,17 @@ import (
 )
 
 const (
-	DispositionDelete   = "delete"
-	DispositionKeepData = "keep_data"
-	DispositionDetach   = "detach"
+	DispositionDelete           = "delete"
+	DispositionKeepData         = "keep_data"
+	DispositionDetach           = "detach"
+	DispositionOperatorReleased = "operator_released"
 
 	DispositionPending     = "pending"
-	DispositionNeedsChoice = "needs_choice"
 	DispositionDataSettled = "data_settled"
 	DispositionSettled     = "settled"
 )
 
-// dispositionKeeps orders the modes by how much each leaves in place.
+// dispositionKeeps orders the deletion modes by how much each leaves in place.
 var dispositionKeeps = map[string]int{DispositionDelete: 0, DispositionKeepData: 1, DispositionDetach: 2}
 
 // ServerDisposition records what a delete chose to do with a server's
@@ -51,10 +51,11 @@ type ServerDisposition struct {
 
 // BeginServerDisposition inserts the disposition, or returns the unfinished
 // row for this server so a retry continues the same record. A pending row
-// takes the mode of the retry. After manual lock release, only an explicit
-// choice may return a fenced row to pending. Once the world outcome is
-// recorded, a retry can only make the row keep more: delete can become
-// keep_data or detach, and keep_data can become detach, never the other way.
+// takes the mode of the retry. After manual lock release, the fenced row is
+// settled as operator_released; only an explicit choice can create a new row.
+// Once the world outcome is recorded, a retry can only make the row keep more:
+// delete can become keep_data or detach, and keep_data can become detach,
+// never the other way.
 func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDisposition) (*ServerDisposition, error) {
 	if row == nil || row.ServerID == "" || row.Mode == "" {
 		return nil, errors.New("disposition requires a server and a mode")
@@ -70,9 +71,6 @@ func (s *Store) BeginServerDisposition(ctx context.Context, row *ServerDispositi
 		existing.ContainerID = row.ContainerID
 		existing.DataPath = row.DataPath
 		existing.Port = row.Port
-		if existing.Phase == DispositionNeedsChoice {
-			existing.Phase = DispositionPending
-		}
 		if existing.Phase != DispositionDataSettled || dispositionKeeps[row.Mode] > dispositionKeeps[existing.Mode] {
 			existing.Mode = row.Mode
 		}
@@ -120,6 +118,58 @@ func (s *Store) RecordServerDispositionData(ctx context.Context, id string, worl
 	}
 	if res.RowsAffected != 1 {
 		return errors.New("disposition not found")
+	}
+	return nil
+}
+
+// RecordServerDispositionDataIfOwned moves a pending row to data_settled only
+// while the recorded delete operation still owns the server lock.
+func (s *Store) RecordServerDispositionDataIfOwned(ctx context.Context, id, serverID, operationID string, worldRemoved bool) error {
+	if id == "" || serverID == "" || operationID == "" {
+		return errors.New("disposition, server and operation are required")
+	}
+	res := s.db.WithContext(ctx).Model(&ServerDisposition{}).
+		Where("id = ? AND server_id = ? AND phase = ?", id, serverID, DispositionPending).
+		Where(`EXISTS (
+			SELECT 1 FROM server_operations
+			WHERE server_operations.id = ?
+				AND server_operations.server_id = server_dispositions.server_id
+				AND server_operations.active_server = server_dispositions.server_id
+				AND server_operations.kind = ?
+				AND server_operations.phase = ?
+		)`, operationID, "delete", ServerOperationExecuting).
+		Updates(map[string]any{"phase": DispositionDataSettled, "world_removed": worldRemoved, "updated_at": time.Now().UTC()})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return errors.New("disposition no longer owned by active delete")
+	}
+	return nil
+}
+
+// SetServerDispositionSettledIfOwned settles a data_settled row only while the
+// recorded delete operation still owns the server lock.
+func (s *Store) SetServerDispositionSettledIfOwned(ctx context.Context, id, serverID, operationID string) error {
+	if id == "" || serverID == "" || operationID == "" {
+		return errors.New("disposition, server and operation are required")
+	}
+	res := s.db.WithContext(ctx).Model(&ServerDisposition{}).
+		Where("id = ? AND server_id = ? AND phase = ?", id, serverID, DispositionDataSettled).
+		Where(`EXISTS (
+			SELECT 1 FROM server_operations
+			WHERE server_operations.id = ?
+				AND server_operations.server_id = server_dispositions.server_id
+				AND server_operations.active_server = server_dispositions.server_id
+				AND server_operations.kind = ?
+				AND server_operations.phase = ?
+		)`, operationID, "delete", ServerOperationExecuting).
+		Updates(map[string]any{"phase": DispositionSettled, "updated_at": time.Now().UTC()})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected != 1 {
+		return errors.New("disposition no longer owned by active delete")
 	}
 	return nil
 }

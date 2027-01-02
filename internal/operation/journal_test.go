@@ -100,6 +100,73 @@ func TestRunJournaledOutcomeDefiniteFailureReleasesLock(t *testing.T) {
 	}
 }
 
+func TestDeleteDispositionSettlementRequiresActiveOwner(t *testing.T) {
+	ctx := context.Background()
+	store := openJournalStore(t)
+	server := &db.Server{ID: "srv-owned", NodeID: "node"}
+
+	t.Run("data outcome", func(t *testing.T) {
+		disposition, err := store.BeginServerDisposition(ctx, &db.ServerDisposition{ServerID: server.ID, Mode: db.DispositionDelete})
+		if err != nil {
+			t.Fatal(err)
+		}
+		op, _, err := store.BeginServerOperation(ctx, server.ID, server.NodeID, "", "delete-outcome", "delete", Digest("delete", server))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AdvanceServerOperation(ctx, op.ID, db.ServerOperationPrepared, db.ServerOperationExecuting, ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ResolveServerOperation(ctx, op.ID, "operator checked replacement world"); err != nil {
+			t.Fatal(err)
+		}
+		disposition.WorldRemoved = true
+		owned := context.WithValue(ctx, journalOwnerKey{}, op.ID)
+		if err := RecordDeleteDispositionData(owned, store, disposition); err == nil {
+			t.Fatal("recorded a delete outcome after ownership was released")
+		}
+		stored, err := store.LatestServerDisposition(ctx, server.ID)
+		if err != nil || stored == nil {
+			t.Fatalf("LatestServerDisposition: %+v, %v", stored, err)
+		}
+		if stored.Mode != db.DispositionOperatorReleased || stored.Phase != db.DispositionSettled || stored.WorldRemoved {
+			t.Fatalf("disposition after stale outcome = %+v, want operator release without world removal", stored)
+		}
+	})
+
+	t.Run("final settlement", func(t *testing.T) {
+		other := &db.Server{ID: "srv-settle-owned", NodeID: "node"}
+		disposition, err := store.BeginServerDisposition(ctx, &db.ServerDisposition{ServerID: other.ID, Mode: db.DispositionDelete})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.RecordServerDispositionData(ctx, disposition.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		op, _, err := store.BeginServerOperation(ctx, other.ID, other.NodeID, "", "delete-settle", "delete", Digest("delete", other))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AdvanceServerOperation(ctx, op.ID, db.ServerOperationPrepared, db.ServerOperationExecuting, ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ResolveServerOperation(ctx, op.ID, "operator checked replacement world"); err != nil {
+			t.Fatal(err)
+		}
+		owned := context.WithValue(ctx, journalOwnerKey{}, op.ID)
+		if err := SettleDeleteDisposition(owned, store, disposition); err == nil {
+			t.Fatal("settled a delete disposition after ownership was released")
+		}
+		stored, err := store.LatestServerDisposition(ctx, other.ID)
+		if err != nil || stored == nil {
+			t.Fatalf("LatestServerDisposition: %+v, %v", stored, err)
+		}
+		if stored.Phase != db.DispositionDataSettled {
+			t.Fatalf("disposition phase after stale settlement = %s, want data_settled", stored.Phase)
+		}
+	})
+}
+
 func TestRunJournaledDoesNotReplayFailedRequest(t *testing.T) {
 	store := openJournalStore(t)
 	server := &db.Server{ID: "srv", NodeID: "node", ContainerID: "cont"}
