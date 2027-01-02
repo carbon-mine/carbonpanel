@@ -1,4 +1,5 @@
 ARG GO_IMAGE=golang:1.26.12-alpine
+# Temporary Blacksmith runner smoke test; do not merge.
 FROM ${GO_IMAGE} AS builder
 ENV GOTOOLCHAIN=local
 
