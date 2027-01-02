@@ -373,7 +373,7 @@ func (s *ModuleService) prepareBuiltinBlueMap(
 			}
 			s.blueMapStarting[serverID] = moduleID
 			s.blueMapInstallMu.Unlock()
-			go func() {
+			s.jobs.Go(func() {
 				defer func() {
 					s.blueMapInstallMu.Lock()
 					delete(s.blueMapStarting, serverID)
@@ -381,7 +381,7 @@ func (s *ModuleService) prepareBuiltinBlueMap(
 					s.blueMapInstallMu.Unlock()
 				}()
 				s.startManagedBlueMap(moduleID, startImmediately, resumeRuntime)
-			}()
+			})
 		})
 		return commitErr
 	}

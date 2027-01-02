@@ -131,6 +131,9 @@ func TestReplaceNodeDaemonRechecksUnderLock(t *testing.T) {
 		{"retained", func(s *db.Store) error {
 			return s.DB().Create(&db.ServerDisposition{ID: "kept", NodeID: "edge", Mode: db.DispositionKeepData, Phase: db.DispositionSettled}).Error
 		}},
+		{"operator release", func(s *db.Store) error {
+			return s.DB().Create(&db.ServerDisposition{ID: "operator-release", NodeID: "edge", Mode: db.DispositionOperatorReleased, Phase: db.DispositionSettled}).Error
+		}},
 		{"incoming migration", func(s *db.Store) error {
 			id := "server"
 			return s.DB().Create(&db.ServerOperation{ID: "op", Kind: "migrate", NodeID: "other", ServerID: id, ActiveServer: &id, PayloadHash: migrationPayloadDigest("edge", false)}).Error

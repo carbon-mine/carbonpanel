@@ -1909,6 +1909,21 @@ func (c *Client) RemoveContainer(ctx context.Context, containerID string) error 
 	return err
 }
 
+// RemoveStoppedContainer removes a container only if Docker accepts it without
+// force. Callers use this after independently confirming the recorded ID has
+// exited or disappeared, so a running replacement cannot be killed by removal.
+func (c *Client) RemoveStoppedContainer(ctx context.Context, containerID string) error {
+	_, err := c.docker.ContainerRemove(ctx, containerID, client.ContainerRemoveOptions{
+		RemoveVolumes: true,
+	})
+	if err == nil || errdefs.IsNotFound(err) {
+		if c.logStreamer != nil {
+			c.logStreamer.RemoveContainer(containerID)
+		}
+	}
+	return err
+}
+
 // PauseContainer pauses all processes in the container using cgroup freezer (MINE-18)
 func (c *Client) PauseContainer(ctx context.Context, containerID string) error {
 	if _, err := c.docker.ContainerPause(ctx, containerID, client.ContainerPauseOptions{}); err != nil {

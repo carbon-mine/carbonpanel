@@ -138,6 +138,11 @@ func CheckStartCapacity(ctx context.Context, store *db.Store, server *db.Server,
 	if err != nil {
 		return &AdmissionError{InvalidNode, fmt.Errorf("failed to load target node capacity: %w", err)}
 	}
+	// World recovery refuses unknown endpoint generations. Starting anyway
+	// could create a replacement level over unresolved recovery state.
+	if node.EndpointGeneration <= 0 {
+		return &AdmissionError{InvalidNode, fmt.Errorf("node %s has no valid endpoint generation", node.Name)}
+	}
 	hostMemoryMB, err := hostMemory(ctx, server.NodeID)
 	if err != nil {
 		return &AdmissionError{Unavailable, fmt.Errorf("cannot verify memory capacity on node %s: %w", node.Name, err)}

@@ -74,9 +74,10 @@ type Hub struct {
 
 	upgrader websocket.Upgrader
 
-	// Active clients
+	// clientsMu serializes upgrade admission and registration with Stop.
 	clients   map[*Client]bool
 	clientsMu sync.RWMutex
+	workers   sync.WaitGroup // upgrades, pumps and subscription forwarders
 
 	// Register/unregister channels
 	register   chan *Client
@@ -107,13 +108,14 @@ type Client struct {
 	conn *websocket.Conn
 	send chan []byte
 
-	// done is closed exactly once when the client is unregistered. It
+	// done is closed exactly once when the client disconnects. It
 	// signals writePump to exit. send is deliberately NEVER closed: a
 	// forwardLogs goroutine may still be selecting on it while unregister
 	// runs, and a send on a closed channel panics even inside a select.
 	// The send channel is simply garbage-collected once every sender has
 	// stopped observing done.
 	done      chan struct{}
+	cancel    context.CancelFunc
 	closeOnce sync.Once
 
 	// droppedLogs counts log lines discarded because send was full. The
@@ -159,7 +161,8 @@ func NewHub(logStreamer *logger.LogStreamer, authManager *auth.Manager, enforcer
 		log:         log,
 		sender:      sender,
 		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return checkOrigin(r, originPolicy{}) },
+			CheckOrigin:      func(r *http.Request) bool { return checkOrigin(r, originPolicy{}) },
+			HandshakeTimeout: defaultRegisterTimeout,
 		},
 		clients:    make(map[*Client]bool),
 		register:   make(chan *Client),
@@ -180,11 +183,11 @@ func (h *Hub) SetPool(pool *docker.ClientPool) {
 // dockerFor returns the Docker client responsible for the given nodeID.
 // Explicit node IDs must resolve through the pool; using the local daemon as a
 // fallback could inspect or command a different server with the same container ID.
-func (h *Hub) dockerFor(nodeID string) (*docker.Client, error) {
+func (h *Hub) dockerFor(ctx context.Context, nodeID string) (*docker.Client, error) {
 	h.poolMu.RLock()
 	pool := h.pool
 	h.poolMu.RUnlock()
-	return docker.NewLocator(pool, h.docker, h.store).For(context.Background(), nodeID)
+	return docker.NewLocator(pool, h.docker, h.store).For(ctx, nodeID)
 }
 
 // SetCheckOrigin overrides the WebSocket upgrader origin validation function.
@@ -210,6 +213,9 @@ func (h *Hub) SetOriginPolicy(allow []string, trustProxy, requireOrigin bool) {
 // blocking indefinitely when the loop is not running, has stopped, or the
 // request context is already cancelled.
 func (h *Hub) sendRegister(ctx context.Context, client *Client) bool {
+	if ctx.Err() != nil || h.stopped() {
+		return false
+	}
 	timeout := h.registerTimeout
 	if timeout <= 0 {
 		timeout = defaultRegisterTimeout
@@ -241,36 +247,50 @@ func (h *Hub) sendUnregister(client *Client) {
 	}
 }
 
-// Stop terminates the Run loop, closes every connected client's done channel so
-// their pumps exit, and releases anything blocked on register/unregister.
-// Safe to call more than once and safe to call without Run having started.
+func (h *Hub) stopped() bool {
+	select {
+	case <-h.quit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Stop seals admission and interrupts live sockets. It is safe before Run
+// and on repeated calls. The owner joins Run before disposing of dependencies.
 func (h *Hub) Stop() {
 	h.quitOnce.Do(func() {
+		h.clientsMu.Lock()
 		close(h.quit)
+		clients := h.clients
+		h.clients = nil
+		h.clientsMu.Unlock()
 
-		h.clientsMu.RLock()
-		clients := make([]*Client, 0, len(h.clients))
-		for c := range h.clients {
-			clients = append(clients, c)
-		}
-		h.clientsMu.RUnlock()
-
-		for _, c := range clients {
-			if c == nil {
-				continue
-			}
-			c.closeOnce.Do(func() { close(c.done) })
-			// A client can be tracked before its pump has a live connection
-			// (and tests construct clients without one), so nil is expected.
-			if c.conn != nil {
-				_ = c.conn.Close()
-			}
+		for c := range clients {
+			c.close()
 		}
 	})
 }
 
-// Run starts the hub's main loop
+func (c *Client) close() {
+	c.closeOnce.Do(func() {
+		close(c.done)
+		if c.cancel != nil {
+			c.cancel()
+		}
+		if c.conn != nil {
+			_ = c.conn.Close()
+		}
+	})
+}
+
+// Run owns the pumps after the unbuffered registration handoff. By the
+// time it waits, Stop has sealed upgrades and only counted readers can add
+// another forwarder. No hijacked socket worker can outlive Run.
 func (h *Hub) Run() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer h.workers.Wait()
+	defer cancel()
 	for {
 		select {
 		case <-h.quit:
@@ -279,20 +299,27 @@ func (h *Hub) Run() {
 
 		case client := <-h.register:
 			h.clientsMu.Lock()
+			if h.stopped() {
+				h.clientsMu.Unlock()
+				client.close()
+				return
+			}
 			h.clients[client] = true
+			if client.conn != nil {
+				// The HTTP request ends at handoff, not at disconnect.
+				clientCtx, cancelClient := context.WithCancel(ctx)
+				client.cancel = cancelClient
+				h.workers.Go(client.writePump)
+				h.workers.Go(func() { client.readPump(clientCtx) })
+			}
 			h.clientsMu.Unlock()
 			h.log.Debug("WebSocket client connected")
 
 		case client := <-h.unregister:
 			h.clientsMu.Lock()
-			if _, ok := h.clients[client]; ok {
-				delete(h.clients, client)
-				// Never close(client.send): forwardLogs may still send on
-				// it. Signal done instead; writePump exits and the channel
-				// is garbage-collected once all senders stop.
-				client.closeOnce.Do(func() { close(client.done) })
-			}
+			delete(h.clients, client)
 			h.clientsMu.Unlock()
+			client.close()
 			h.log.Debug("WebSocket client disconnected")
 		}
 	}
@@ -408,6 +435,10 @@ func handshakeToken(r *http.Request) string {
 
 // ServeHTTP handles WebSocket upgrade requests
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.stopped() {
+		http.Error(w, "WebSocket hub stopped", http.StatusServiceUnavailable)
+		return
+	}
 	// Authenticate before upgrading (MINE-164): unauthenticated callers
 	// get 401 and never hold a socket. The credential policy matches the
 	// AUTH message path exactly (see authenticateToken).
@@ -416,6 +447,18 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized: "+err.Error(), http.StatusUnauthorized)
 		return
 	}
+
+	// HTTP shutdown no longer owns the connection once Upgrade hijacks it.
+	// Count the handoff before that can happen, even if registration fails.
+	h.clientsMu.RLock()
+	if h.stopped() || r.Context().Err() != nil {
+		h.clientsMu.RUnlock()
+		http.Error(w, "WebSocket unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	h.workers.Add(1)
+	h.clientsMu.RUnlock()
+	defer h.workers.Done()
 
 	conn, err := h.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -436,21 +479,16 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !h.sendRegister(r.Context(), client) {
-		_ = conn.Close()
-		return
+		client.close()
 	}
-
-	// Start read/write pumps
-	go client.writePump()
-	go client.readPump()
 }
 
 // readPump reads messages from the WebSocket connection
-func (c *Client) readPump() {
+func (c *Client) readPump(ctx context.Context) {
 	defer func() {
+		c.close()
 		c.cleanup()
 		c.hub.sendUnregister(c)
-		_ = c.conn.Close()
 	}()
 
 	c.conn.SetReadLimit(maxMessageSize)
@@ -469,17 +507,18 @@ func (c *Client) readPump() {
 			break
 		}
 
-		c.handleMessage(message)
+		if ctx.Err() != nil {
+			return
+		}
+		c.handleMessage(ctx, message)
 	}
 }
 
 // writePump writes messages to the WebSocket connection
 func (c *Client) writePump() {
 	ticker := time.NewTicker(pingPeriod)
-	defer func() {
-		ticker.Stop()
-		c.conn.Close()
-	}()
+	defer ticker.Stop()
+	defer c.close()
 
 	for {
 		select {
@@ -501,7 +540,7 @@ func (c *Client) writePump() {
 }
 
 // handleMessage processes incoming WebSocket messages
-func (c *Client) handleMessage(data []byte) {
+func (c *Client) handleMessage(ctx context.Context, data []byte) {
 	msg := &v1.WebSocketClientMessage{}
 	if err := proto.Unmarshal(data, msg); err != nil {
 		c.hub.log.Error("Failed to unmarshal WebSocket message: %v", err)
@@ -511,13 +550,13 @@ func (c *Client) handleMessage(data []byte) {
 
 	switch msg.Type {
 	case v1.WSMessageType_WS_MESSAGE_TYPE_AUTH:
-		c.handleAuth(msg.GetAuth())
+		c.handleAuth(ctx, msg.GetAuth())
 	case v1.WSMessageType_WS_MESSAGE_TYPE_SUBSCRIBE:
-		c.handleSubscribe(msg.GetSubscribe())
+		c.handleSubscribe(ctx, msg.GetSubscribe())
 	case v1.WSMessageType_WS_MESSAGE_TYPE_UNSUBSCRIBE:
 		c.handleUnsubscribe(msg.GetUnsubscribe())
 	case v1.WSMessageType_WS_MESSAGE_TYPE_COMMAND:
-		c.handleCommand(msg.GetCommand())
+		c.handleCommand(ctx, msg.GetCommand())
 	case v1.WSMessageType_WS_MESSAGE_TYPE_PING:
 		c.sendPong()
 	default:
@@ -527,13 +566,13 @@ func (c *Client) handleMessage(data []byte) {
 
 // handleAuth (re-)authenticates the client over an existing socket using
 // the same policy as the pre-upgrade handshake check.
-func (c *Client) handleAuth(msg *v1.AuthMessage) {
+func (c *Client) handleAuth(ctx context.Context, msg *v1.AuthMessage) {
 	if msg == nil {
 		c.revokeSocketIdentity("missing auth message")
 		return
 	}
 
-	user, err := c.hub.authenticateToken(context.Background(), msg.Token)
+	user, err := c.hub.authenticateToken(ctx, msg.Token)
 	if err != nil {
 		c.revokeSocketIdentity(err.Error())
 		return
@@ -572,7 +611,7 @@ func (c *Client) dropAllSubscriptions() {
 // authorizeServerAction mirrors the Connect interceptor's object-scoped check,
 // including the subuser grant fallback. WebSocket actions must not be more
 // permissive than the RPC equivalent for the same server.
-func (h *Hub) authorizeServerAction(user *auth.AuthenticatedUser, resource, action, serverID string) bool {
+func (h *Hub) authorizeServerAction(ctx context.Context, user *auth.AuthenticatedUser, resource, action, serverID string) bool {
 	if h.enforcer == nil || user == nil {
 		return false
 	}
@@ -584,7 +623,7 @@ func (h *Hub) authorizeServerAction(user *auth.AuthenticatedUser, resource, acti
 		return false
 	}
 	want := resource + "." + action
-	for _, grant := range h.store.SubuserPermissions(context.Background(), serverID, user.ID) {
+	for _, grant := range h.store.SubuserPermissions(ctx, serverID, user.ID) {
 		if grant == want {
 			return true
 		}
@@ -593,7 +632,7 @@ func (h *Hub) authorizeServerAction(user *auth.AuthenticatedUser, resource, acti
 }
 
 // handleSubscribe subscribes to server logs
-func (c *Client) handleSubscribe(msg *v1.SubscribeMessage) {
+func (c *Client) handleSubscribe(ctx context.Context, msg *v1.SubscribeMessage) {
 	if !c.authenticated {
 		c.sendError("not authenticated")
 		return
@@ -606,13 +645,12 @@ func (c *Client) handleSubscribe(msg *v1.SubscribeMessage) {
 
 	// Check permission, including subuser grants, with the same rule the RPC
 	// interceptor uses. Fail closed when the enforcer is unavailable.
-	if !c.hub.authorizeServerAction(c.user, rbac.ResourceServers, rbac.ActionRead, msg.ServerId) {
+	if !c.hub.authorizeServerAction(ctx, c.user, rbac.ResourceServers, rbac.ActionRead, msg.ServerId) {
 		c.sendError("permission denied")
 		return
 	}
 
 	// Get server to find container ID
-	ctx := context.Background()
 	server, err := c.hub.store.GetServer(ctx, msg.ServerId)
 	if err != nil {
 		c.sendError("server not found")
@@ -628,6 +666,10 @@ func (c *Client) handleSubscribe(msg *v1.SubscribeMessage) {
 	}
 
 	c.subscriptionsMu.Lock()
+	if ctx.Err() != nil {
+		c.subscriptionsMu.Unlock()
+		return
+	}
 	// Explicit resubscribe replaces the forwarder before taking its requested
 	// snapshot. An earlier forwarder's recovery cannot overtake the new cut.
 	if sub := c.subscriptions[msg.ServerId]; sub != nil {
@@ -650,9 +692,14 @@ func (c *Client) handleSubscribe(msg *v1.SubscribeMessage) {
 	c.subscriptionsMu.Unlock()
 
 	// Send any availability state after the snapshot and subscription ack.
-	if c.sendSubscriptionStart(msg.ServerId, logs) {
-		go c.forwardLogs(msg.ServerId, forward)
+	if !c.sendSubscriptionStart(msg.ServerId, logs) {
+		return
 	}
+	c.hub.clientsMu.RLock()
+	if !c.hub.stopped() && ctx.Err() == nil {
+		c.hub.workers.Go(func() { c.forwardLogs(msg.ServerId, forward) })
+	}
+	c.hub.clientsMu.RUnlock()
 }
 
 // forwardLogs forwards log entries from the log streamer to the client.
@@ -804,7 +851,7 @@ func (c *Client) handleUnsubscribe(msg *v1.UnsubscribeMessage) {
 }
 
 // handleCommand executes a command on the server
-func (c *Client) handleCommand(msg *v1.CommandMessage) {
+func (c *Client) handleCommand(ctx context.Context, msg *v1.CommandMessage) {
 	if !c.authenticated {
 		c.sendError("not authenticated")
 		return
@@ -821,7 +868,7 @@ func (c *Client) handleCommand(msg *v1.CommandMessage) {
 	}
 
 	// Check command permission with RPC parity, including subuser grants.
-	if !c.hub.authorizeServerAction(c.user, rbac.ResourceServers, rbac.ActionCommand, msg.ServerId) {
+	if !c.hub.authorizeServerAction(ctx, c.user, rbac.ResourceServers, rbac.ActionCommand, msg.ServerId) {
 		c.sendCommandResult(msg.ServerId, false, "", "permission denied")
 		return
 	}
@@ -830,7 +877,6 @@ func (c *Client) handleCommand(msg *v1.CommandMessage) {
 		return
 	}
 
-	ctx := context.Background()
 	server, err := c.hub.store.GetServer(ctx, msg.ServerId)
 	if err != nil {
 		c.sendCommandResult(msg.ServerId, false, "", "server not found")
@@ -855,7 +901,7 @@ func (c *Client) handleCommand(msg *v1.CommandMessage) {
 	}
 
 	// Check server status
-	dockerCli, err := c.hub.dockerFor(server.NodeID)
+	dockerCli, err := c.hub.dockerFor(ctx, server.NodeID)
 	if err != nil || dockerCli == nil {
 		c.sendCommandResult(msg.ServerId, false, "", "node unavailable")
 		return
@@ -954,6 +1000,8 @@ func (c *Client) sendControl(msg *v1.WebSocketServerMessage) bool {
 	select {
 	case c.send <- data:
 		return true
+	case <-c.done:
+		return false
 	case <-time.After(controlSendTimeout):
 		c.hub.log.Warn("Dropped control message to slow WebSocket client (buffer full for %v)", controlSendTimeout)
 		return false
@@ -1021,7 +1069,7 @@ func (c *Client) sendSubscriptionStart(serverID string, logs []*v1.LogEntry) boo
 	}
 	// The read pump cleans up the interrupted subscription. Reconnect starts
 	// a fresh snapshot and acknowledgement before forwarding any live entries.
-	_ = c.conn.Close()
+	c.close()
 	return false
 }
 

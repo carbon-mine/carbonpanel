@@ -16,13 +16,7 @@ import (
 // newUnregisterTestHub builds a hub wired just enough for Run()'s register and
 // unregister branches.
 func newUnregisterTestHub() *Hub {
-	return &Hub{
-		clients:     make(map[*Client]bool),
-		register:    make(chan *Client),
-		unregister:  make(chan *Client),
-		log:         logger.New(),
-		logStreamer: logger.NewLogStreamer(nil, nil, 100),
-	}
+	return NewHub(logger.NewLogStreamer(nil, nil, 100), nil, nil, nil, nil, nil, logger.New())
 }
 
 func newUnregisterTestClient(h *Hub) *Client {
@@ -42,20 +36,19 @@ func newUnregisterTestClient(h *Hub) *Client {
 // channel, and a send on a closed channel panics even inside a select — taking
 // down the entire process, not just the offending connection.
 //
-// The invariant is now: unregister closes done (once), never send, and every
-// send path observes done before writing. This test drives the REAL unregister
+// The invariant is now: unregister closes done (once), never send, and releases
+// blocked control sends. This test drives the REAL unregister
 // path through Hub.Run and then hammers every send path. Against the old code
 // it panics; against the current code it must return cleanly.
 func TestUnregisterThenSendDoesNotPanic(t *testing.T) {
 	for attempt := 0; attempt < 20; attempt++ {
 		h := newUnregisterTestHub()
-		go h.Run()
+		runTestHub(t, h)
 
 		c := newUnregisterTestClient(h)
 		h.register <- c
 
-		// Confirm the hub registered the client before disconnecting; the
-		// unregister branch is a no-op for an unknown client.
+		// Confirm the hub registered the client before disconnecting.
 		deadline := time.Now().Add(2 * time.Second)
 		for {
 			h.clientsMu.RLock()
@@ -72,14 +65,6 @@ func TestUnregisterThenSendDoesNotPanic(t *testing.T) {
 
 		// Real disconnect path.
 		h.unregister <- c
-
-		// Control messages wait for buffer space rather than dropping like log
-		// lines (MINE-165), and sendControl does not observe done. So the
-		// invariant under test is bounded completion, not immediate return.
-		// Shrink the bound so the hammer stays fast.
-		prevTimeout := controlSendTimeout
-		controlSendTimeout = 20 * time.Millisecond
-		defer func() { controlSendTimeout = prevTimeout }()
 
 		// Now hammer every send path. None may panic, and all must finish
 		// within the bounded control-send budget; with send closed the very
@@ -123,7 +108,7 @@ func TestUnregisterThenSendDoesNotPanic(t *testing.T) {
 // produced the crash. Run under -race.
 func TestUnregisterUnderConcurrentForwardingDoesNotPanic(t *testing.T) {
 	h := newUnregisterTestHub()
-	go h.Run()
+	runTestHub(t, h)
 
 	c := newUnregisterTestClient(h)
 	h.register <- c

@@ -8,8 +8,13 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"carbonmine.dev/panel/internal/activity"
 	appconfig "carbonmine.dev/panel/internal/config"
@@ -246,3 +251,98 @@ func interruptedRestoreAudits(t *testing.T, store *storage.Store) []storage.Acti
 }
 
 func stringPtr(value string) *string { return &value }
+
+func TestReconcileInterruptedRestoresCanceledEmptyScan(t *testing.T) {
+	store := setupTestStore(t)
+	svc := NewBackupService(store, nil, nil, appconfig.S3Config{}, logger.New())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reads := 0
+	require.NoError(t, store.DB().Callback().Query().After("gorm:query").Register("test:cancel-empty-scan", func(tx *gorm.DB) {
+		if tx.Statement.Table == "backup_records" {
+			reads++
+			cancel()
+		}
+	}))
+	for range 2 {
+		got, err := svc.ReconcileInterruptedRestores(ctx)
+		require.Zero(t, got)
+		require.ErrorIs(t, err, context.Canceled)
+		require.Equal(t, 1, reads, "already canceled pass must not query again")
+	}
+}
+
+func TestReconcileInterruptedRestoresScanFailure(t *testing.T) {
+	for _, table := range []string{"backup_records", "server_operations"} {
+		for _, stage := range []string{"read fault", "interrupted scan"} {
+			t.Run(table+"/"+stage, func(t *testing.T) {
+				store := setupTestStore(t)
+				svc := NewBackupService(store, nil, nil, appconfig.S3Config{}, logger.New())
+				require.NoError(t, store.CreateBackupRecord(t.Context(), &storage.BackupRecord{
+					ID: "orphan", ServerID: "server", Status: storage.BackupStatusRestoring,
+				}))
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				cause := errors.New("restore read failed")
+				require.NoError(t, store.DB().Callback().Query().After("gorm:query").Register("test:restore-scan", func(tx *gorm.DB) {
+					if tx.Statement.Table == table && tx.Statement.Context == ctx {
+						if stage == "interrupted scan" {
+							cancel()
+						}
+						_ = tx.AddError(cause)
+					}
+				}))
+				got, err := svc.ReconcileInterruptedRestores(ctx)
+				require.Zero(t, got)
+				require.ErrorIs(t, err, cause)
+				if stage == "interrupted scan" {
+					require.ErrorIs(t, err, context.Canceled)
+				}
+				rec, err := store.GetBackupRecord(t.Context(), "orphan")
+				require.NoError(t, err)
+				require.Equal(t, storage.BackupStatusRestoring, rec.Status)
+				require.Empty(t, interruptedRestoreAudits(t, store))
+			})
+		}
+	}
+}
+
+type cancelRestoreAfterWarning struct{ cancel context.CancelFunc }
+
+func (w cancelRestoreAfterWarning) Write(p []byte) (int, error) {
+	w.cancel()
+	return len(p), nil
+}
+
+func TestReconcileInterruptedRestoresCancellationAfterCommit(t *testing.T) {
+	store := setupTestStore(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	log := logger.New()
+	log.SetOutput(cancelRestoreAfterWarning{cancel})
+	svc := NewBackupService(store, nil, nil, appconfig.S3Config{}, log)
+	for i, id := range []string{"orphan", "locked"} {
+		require.NoError(t, store.CreateBackupRecord(ctx, &storage.BackupRecord{
+			ID: id, ServerID: id, Status: storage.BackupStatusRestoring, CreatedAt: time.Unix(int64(i+1), 0),
+		}))
+	}
+	require.NoError(t, store.DB().Create(&storage.ServerOperation{
+		ID: "restore", ServerID: "locked", RequestKey: "request", Kind: "restore",
+		Phase: storage.ServerOperationExecuting, ActiveServer: stringPtr("locked"),
+	}).Error)
+	// The first warning follows the committed update and audit. A locked row
+	// needs no further SQL, so cancellation cannot rely on a driver error.
+	got, err := svc.ReconcileInterruptedRestores(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	require.Equal(t, 1, got)
+	require.Len(t, log.GetRecentLogs(), 1)
+	got, err = svc.ReconcileInterruptedRestores(t.Context())
+	require.NoError(t, err)
+	require.Zero(t, got)
+	rec, err := store.GetBackupRecord(t.Context(), "locked")
+	require.NoError(t, err)
+	require.Equal(t, storage.BackupStatusRestoring, rec.Status)
+	audits := interruptedRestoreAudits(t, store)
+	require.Len(t, audits, 1)
+	require.Equal(t, "orphan", audits[0].SubjectID)
+}

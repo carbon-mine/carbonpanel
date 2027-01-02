@@ -30,6 +30,34 @@ An **unknown** outcome with reason code `executing_stale` or
 blindly. Check the container and world on the node first, then use **Release
 lock** (or `-operations resolve`) if the lock still needs releasing.
 
+## When startup cannot finish recovery
+
+The panel checks unfinished deletions, interrupted restores and world bindings
+before accepting requests. A failed database scan prevents startup. Check the
+database path, permissions and availability, then restart one panel instance.
+Do not run a second recovery process or clear the journal to bypass the check.
+
+If the panel cannot record a completed world removal, the delete lock stays
+in place for review. Verify the node and the files at the recorded path.
+Releasing a delete lock does not authorize a second removal. An unresolved
+full deletion needs a fresh, explicit choice; preserve replacement data
+rather than relying on the previous deletion request.
+
+An interrupted restore may require review even if the panel starts. Check the
+server's operation and backup history before retrying. If a world binding
+cannot be confirmed, preserve both the live and retained files and verify
+the owning node before deciding which copy to use. An invalid stored endpoint
+generation blocks starts that check capacity, world binding and automatic
+container recreation. The panel can still serve other servers. Backup and
+snapshot rollback can restart a server without that check. Verify the node
+and retained files before retrying either operation. Do not start a container
+manually to recreate a missing world.
+
+If a backup was interrupted while the game was running, verify that saves
+are enabled. The panel needs a verified container inventory before it can
+resume saves safely. An inventory failure may leave saving disabled even
+if the JVM is still running.
+
 ## Stop the panel
 
 Before planned maintenance, stop managed servers in the panel and wait for their

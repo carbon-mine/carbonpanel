@@ -50,7 +50,7 @@ func TestResolveBackend_LocalServer(t *testing.T) {
 		Port:        25565,
 	}
 
-	host, port, err := mgr.resolveBackend(server)
+	host, port, err := mgr.resolveBackend(t.Context(), server)
 	if err != nil {
 		t.Fatalf("resolveBackend failed: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestResolveBackend_RemoteServer(t *testing.T) {
 		Port:   25567,
 	}
 
-	host, port, err := mgr.resolveBackend(server)
+	host, port, err := mgr.resolveBackend(t.Context(), server)
 	if err != nil {
 		t.Fatalf("resolveBackend failed: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestResolveBackend_RemoteServer_FallbackToHost(t *testing.T) {
 		Port:   25570,
 	}
 
-	host, port, err := mgr.resolveBackend(server)
+	host, port, err := mgr.resolveBackend(t.Context(), server)
 	if err != nil {
 		t.Fatalf("resolveBackend failed: %v", err)
 	}

@@ -446,6 +446,13 @@ func (s *WorldService) ResolveWorldOperation(ctx context.Context, req *connect.R
 			return nil, connect.NewError(connect.CodeFailedPrecondition, refuseErr)
 		}
 	}
+	// This RPC shares the operation journal with ResolveOperation. Do not
+	// release a live deletion while its owner is still removing data.
+	transition, err := beginServerLifecycleTransition(serverID)
+	if err != nil {
+		return nil, err
+	}
+	defer transition.Release()
 	if err := s.binder.ResolveOperation(ctx, serverID, operationID, req.Msg.GetNote()); err != nil {
 		return nil, worldError(err)
 	}
@@ -869,23 +876,16 @@ func isRecordNotFound(err error) bool {
 	return errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, storage.ErrServerNotFound)
 }
 
-// nodeGenerationForServer reads the real endpoint generation from the owning
-// node row. Legacy single-node deployments without a Node row use generation 1,
-// matching the implicit Node.EndpointGeneration default. Unknown generations
-// fail closed instead of silently binding against a stale daemon endpoint.
+// nodeGenerationForServer matches bind recovery and admission: only a
+// confirmed absent legacy local alias may default to generation one. Stored
+// rows without a usable generation and node read failures stop before bind.
 func (s *WorldService) nodeGenerationForServer(ctx context.Context, server *storage.Server) (int64, error) {
 	if server == nil {
 		return 0, fmt.Errorf("world binding: server is missing")
 	}
-	node, err := s.store.GetNode(ctx, server.NodeID)
-	if err == nil && node.EndpointGeneration > 0 {
-		return node.EndpointGeneration, nil
-	}
-	if nodestorage.IsLegacyLocalNodeID(server.NodeID) {
-		return 1, nil
-	}
+	_, generation, err := worldlib.RecoveryNode(ctx, s.store, server.NodeID)
 	if err != nil {
-		return 0, fmt.Errorf("%w: node %q: %v", worldlib.ErrStaleGeneration, server.NodeID, err)
+		return 0, err
 	}
-	return 0, fmt.Errorf("%w: node %q has no endpoint generation", worldlib.ErrStaleGeneration, server.NodeID)
+	return generation, nil
 }

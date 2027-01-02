@@ -305,6 +305,38 @@ func TestStopManagedContainersRequiresActiveOwner(t *testing.T) {
 	}
 }
 
+func TestTransportHandsInterruptFromRecoveryToServing(t *testing.T) {
+	for _, duringRecovery := range []bool{true, false} {
+		var life lifecycle
+		tr := &transport{quit: make(chan os.Signal, 1)}
+		ctx, finish := tr.watchStartup(t.Context(), &life)
+		if duringRecovery {
+			tr.quit <- os.Interrupt
+			select {
+			case <-ctx.Done():
+			case <-time.After(3 * time.Second):
+				t.Fatal("recovery ignored interrupt")
+			}
+			finish()
+		} else {
+			finish()
+			tr.quit <- os.Interrupt
+			select {
+			case <-tr.quit:
+			default:
+				t.Fatal("startup stole serving signal")
+			}
+			if ctx.Err() != nil {
+				t.Fatal("callback context cancelled at handoff")
+			}
+		}
+		life.close()
+		if ctx.Err() == nil {
+			t.Fatal("startup context outlived dependencies")
+		}
+	}
+}
+
 func TestTransportServeShutdown(t *testing.T) {
 	for _, tc := range []string{"interrupt", "cancel", "panel failure", "node failure"} {
 		t.Run(tc, func(t *testing.T) {
@@ -498,16 +530,80 @@ func (l *transportPipeListener) Close() error {
 
 func (l *transportPipeListener) Addr() net.Addr { return &net.TCPAddr{} }
 
+func TestStartupInterruptReachesSchedulerRecovery(t *testing.T) {
+	boot, life := runtimeFixture(t, nil)
+	boot.cfg.Docker.SyncInterval = 30
+	boot.cfg.Server.Host, boot.cfg.Server.Port = "127.0.0.1", "0"
+	boot.cfg.Storage.DataDir, boot.cfg.Storage.TempDir = t.TempDir(), t.TempDir()
+	boot.cfg.Auth.AllowNoAuth = true
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	interrupts := make(chan os.Signal, 1)
+	var entered atomic.Bool
+	if err := boot.store.DB().Callback().Update().Before("gorm:update").Register("test:interrupt-orphans", func(tx *gorm.DB) {
+		if tx.Statement.Table != "task_executions" || !entered.CompareAndSwap(false, true) {
+			return
+		}
+		interrupts <- os.Interrupt
+		select {
+		case <-tx.Statement.Context.Done():
+		case <-time.After(3 * time.Second):
+			t.Error("interrupt not delivered during scheduler recovery")
+			cancel()
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	err := servePanel(ctx, life, boot, interrupts)
+	if !entered.Load() || !errors.Is(err, context.Canceled) {
+		t.Fatalf("orphan recovery entered=%v, startup error=%v", entered.Load(), err)
+	}
+	for _, line := range boot.log.GetRecentLogs() {
+		if strings.Contains(line, "Task scheduler started") || strings.Contains(line, "Starting Carbon Panel on") {
+			t.Fatal("cancelled startup continued into serving")
+		}
+	}
+}
+
+func TestStartupCancelsOIDCDiscovery(t *testing.T) {
+	boot, life := runtimeFixture(t, nil)
+	boot.cfg.Server.Host, boot.cfg.Server.Port = "127.0.0.1", "0"
+	boot.cfg.Storage.DataDir, boot.cfg.Storage.TempDir = t.TempDir(), t.TempDir()
+	boot.cfg.Auth.AllowNoAuth = true
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var entered atomic.Bool
+	issuer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		entered.Store(true)
+		cancel()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+			t.Error("discovery did not observe startup cancellation")
+		}
+	}))
+	defer issuer.Close()
+	boot.cfg.Auth.OIDC.Enabled = true
+	boot.cfg.Auth.OIDC.IssuerURI = issuer.URL
+	err := servePanel(ctx, life, boot, nil)
+	if !entered.Load() || !errors.Is(err, context.Canceled) {
+		t.Fatalf("discovery entered=%v, startup error=%v", entered.Load(), err)
+	}
+}
+
 func TestTransportForcedDrainWaitsForHandler(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		client, server := net.Pipe()
 		defer func() { _ = client.Close() }()
 		entered := make(chan struct{})
 		release := make(chan struct{})
+		interrupted := make(chan struct{})
 		b := &boundServer{
-			listener: &transportPipeListener{conn: server, closed: make(chan struct{})},
+			interruptJobs: func() { close(interrupted) },
+			listener:      &transportPipeListener{conn: server, closed: make(chan struct{})},
 			server: &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				close(entered)
+				<-interrupted
 				<-release // Local work can continue after connection closure.
 			})},
 		}
@@ -527,6 +623,11 @@ func TestTransportForcedDrainWaitsForHandler(t *testing.T) {
 		go func() { drained <- b.drain(ctx) }()
 		<-ctx.Done()
 		synctest.Wait()
+		select {
+		case <-interrupted:
+		default:
+			t.Fatal("forced drain never interrupted service I/O")
+		}
 		if err := <-served; err != nil {
 			t.Errorf("serve: %v", err)
 		}

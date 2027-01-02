@@ -149,23 +149,20 @@ type FileService struct {
 	streamMu sync.Mutex
 	streams  *controllerStreamState
 
-	// reaperDone lets Stop join cleanup of expired sessions that the
-	// reaper has already removed from the registry.
-	reaperDone chan struct{}
-
-	// cleanupStop terminates the background cleanupExtractions ticker. It was
-	// previously started in the constructor with no way to stop it, leaking one
-	// goroutine (holding a timer) for every FileService ever constructed - which
-	// includes every test that builds one.
-	cleanupStop chan struct{}
+	// lifecycleMu serializes worker startup and write admission with shutdown.
+	// Both completion channels are installed together, only on the first Start.
+	lifecycleMu sync.Mutex
+	cleanupDone chan struct{}
+	reaperDone  chan struct{}
+	writes      sync.WaitGroup
 	stopOnce    sync.Once
 
-	// Detached operations (archive extraction, remote downloads) own their
-	// lifetime: their contexts come from jobCtx, not from the HTTP request.
-	jobCtx      context.Context
-	jobCancel   context.CancelFunc
-	jobWait     sync.WaitGroup
-	jobWaitDone sync.Once
+	// Stream reads are interrupted before HTTP drain. Mapped writes and
+	// detached archive jobs keep their context until grace expires or Stop.
+	streamCtx    context.Context
+	streamCancel context.CancelFunc
+	jobCtx       context.Context
+	jobCancel    context.CancelFunc
 
 	// allowPrivateArchiveEgress is the explicit operator opt-in for remote
 	// archive URLs that target RFC1918 addresses. It defaults to false so a
@@ -191,47 +188,78 @@ func (s *FileService) archiveEgressPolicy(nodeID string) egress.EgressPolicy {
 	return egress.ArchiveEgressPolicy(s.allowPrivateArchiveEgress, nodeID)
 }
 
-// NewFileService creates a new file service
+// NewFileService creates and starts a file service.
 func NewFileService(store *storage.Store, docker *docker.Client, uploadManager *upload.Manager, downloadManager *download.Manager, log *logger.Logger) *FileService {
+	svc := NewUnstartedFileService(store, docker, uploadManager, downloadManager, log)
+	svc.Start()
+	return svc
+}
+
+// NewUnstartedFileService constructs a file service without launching workers.
+func NewUnstartedFileService(store *storage.Store, docker *docker.Client, uploadManager *upload.Manager, downloadManager *download.Manager, log *logger.Logger) *FileService {
 	jobCtx, jobCancel := context.WithCancel(context.Background())
-	svc := &FileService{
+	streamCtx, streamCancel := context.WithCancel(jobCtx)
+	return &FileService{
 		store:           store,
 		docker:          docker,
 		log:             log,
 		uploadManager:   uploadManager,
 		downloadManager: downloadManager,
-		cleanupStop:     make(chan struct{}),
-		reaperDone:      make(chan struct{}),
+		streamCtx:       streamCtx,
+		streamCancel:    streamCancel,
 		jobCtx:          jobCtx,
 		jobCancel:       jobCancel,
 	}
-	go svc.cleanupExtractions()
-	// OSS-387: bounded, owned TTL reaper for controller stream sessions. It
-	// exits with cleanupStop/jobCtx on Stop() and never leaks a goroutine.
-	go svc.reapStreams()
-	return svc
 }
 
-// beginDetached claims a slot for an operation that outlives its RPC. The
-// caller must invoke the release inside the spawned goroutine (or on every
-// early return before handoff).
-func (s *FileService) beginDetached() (context.Context, func()) {
-	s.jobWait.Add(1)
-	return s.jobCtx, s.jobWait.Done
+// Start launches both cleanup loops once. Shutdown is terminal.
+func (s *FileService) Start() {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.cleanupDone != nil || s.streamCtx.Err() != nil {
+		return
+	}
+	s.cleanupDone = make(chan struct{})
+	s.reaperDone = make(chan struct{})
+	go s.cleanupExtractions()
+	go s.reapStreams()
 }
 
-// Stop signals the cleanup goroutines and cancels service-owned work.
-// It waits for the stream reaper and detached operations to finish cleanup.
-// Safe to call more than once.
+func (s *FileService) checkRunningLocked() error {
+	if s.cleanupDone == nil || s.streamCtx.Err() != nil {
+		return connect.NewError(connect.CodeUnavailable, errors.New("file service is not running"))
+	}
+	return nil
+}
+
+// BeginShutdown closes admission and interrupts stream reads without canceling
+// admitted writes while the transport drains.
+func (s *FileService) BeginShutdown() {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	s.streamCancel()
+}
+
+// CancelJobs interrupts service-owned I/O without waiting for writes to finish.
+// After BeginShutdown, call it if HTTP grace expires: handlers may still be
+// opening storage with the job context. Stop must still run after drain.
+func (s *FileService) CancelJobs() {
+	s.jobCancel()
+}
+
+// Stop cancels remaining service work after HTTP drain and joins both cleanup
+// loops and all admitted writes, including jobs that outlived their RPCs.
 func (s *FileService) Stop() {
 	s.stopOnce.Do(func() {
-		close(s.cleanupStop)
-		s.jobCancel()
-
+		s.BeginShutdown()
+		s.CancelJobs()
 		s.StopStreams()
-		<-s.reaperDone
+		if s.cleanupDone != nil {
+			<-s.cleanupDone
+			<-s.reaperDone
+		}
+		s.writes.Wait()
 	})
-	s.jobWaitDone.Do(func() { s.jobWait.Wait() })
 }
 
 // ListFiles lists files in a directory
@@ -430,10 +458,23 @@ func beginDataWrite(serverID string) (func(), error) {
 	}
 }
 
-// beginServerDataWrite admits a direct or staged panel write to the server
-// data path, with the refusals of beginDataWrite.
+// beginServerDataWrite counts the whole write lease, including preparation
+// and any handoff to a detached job. No Add can race Wait after BeginShutdown.
 func (s *FileService) beginServerDataWrite(serverID string) (func(), error) {
-	return beginDataWrite(serverID)
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if err := s.checkRunningLocked(); err != nil {
+		return nil, err
+	}
+	release, err := beginDataWrite(serverID)
+	if err != nil {
+		return nil, err
+	}
+	s.writes.Add(1)
+	return func() {
+		release()
+		s.writes.Done()
+	}, nil
 }
 
 // SaveUploadedFile saves a file from a completed chunked upload session
@@ -835,12 +876,10 @@ func (s *FileService) ExtractArchive(ctx context.Context, req *connect.Request[v
 	op := &extractionOp{State: "extracting", ServerID: server.ID, UserID: userID}
 	s.extractions.Store(opID, op)
 
-	detachedCtx, release := s.beginDetached()
 	writeTransferred = true
 	go func() {
-		defer release()
 		defer releaseWrite()
-		_, err := files.ExtractArchive(detachedCtx, fullArchivePath, destPath, &op.FilesExtracted)
+		_, err := files.ExtractArchive(s.jobCtx, fullArchivePath, destPath, &op.FilesExtracted)
 		if err != nil {
 			op.fail(err.Error())
 			s.log.Error("Extraction %s failed: %v", opID, err)
@@ -878,17 +917,14 @@ func (s *FileService) extractArchiveViaAccessor(ctx context.Context, server *sto
 	}()
 	// The accessor is handed to a detached job: open it with the service-owned
 	// context so a client disconnect cannot kill the worker mid-extraction.
-	detachedCtx, release := s.beginDetached()
-	acc, err := s.resolveAccessor(detachedCtx, info, server)
+	acc, err := s.resolveAccessor(s.jobCtx, info, server)
 	if err != nil {
-		release()
 		return nil, storageError(err)
 	}
 
 	st, err := acc.Stat(msg.Path)
 	if err != nil {
 		_ = acc.Close()
-		release()
 		if os.IsNotExist(err) {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("archive not found"))
 		}
@@ -899,7 +935,6 @@ func (s *FileService) extractArchiveViaAccessor(ctx context.Context, server *sto
 	}
 	if st.IsDir() {
 		_ = acc.Close()
-		release()
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("path is a directory, not an archive"))
 	}
 
@@ -914,10 +949,9 @@ func (s *FileService) extractArchiveViaAccessor(ctx context.Context, server *sto
 
 	writeTransferred = true
 	go func() {
-		defer release()
 		defer releaseWrite()
 		defer func() { _ = acc.Close() }()
-		_, err := nodestorage.ExtractZip(detachedCtx, acc, msg.Path, destRel, &op.FilesExtracted)
+		_, err := nodestorage.ExtractZip(s.jobCtx, acc, msg.Path, destRel, &op.FilesExtracted)
 		if err != nil {
 			op.fail(err.Error())
 			s.log.Error("Extraction %s failed: %v", opID, err)
@@ -1067,15 +1101,13 @@ func (s *FileService) DownloadRemoteArchive(ctx context.Context, req *connect.Re
 
 	// Run download in background with an owned context: the RPC may end while
 	// the archive is still streaming.
-	detachedCtx, release := s.beginDetached()
 	writeTransferred = true
 	go func() {
-		defer op.markCompletedAt()
-		defer release()
 		defer releaseWrite()
+		defer op.markCompletedAt()
 
 		client := egress.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
-		httpReq, err := http.NewRequestWithContext(detachedCtx, http.MethodGet, rawURL, nil)
+		httpReq, err := http.NewRequestWithContext(s.jobCtx, http.MethodGet, rawURL, nil)
 		if err != nil {
 			op.fail(fmt.Sprintf("failed to create HTTP request: %v", err))
 			return
@@ -1169,7 +1201,7 @@ func (s *FileService) DownloadRemoteArchive(ctx context.Context, req *connect.Re
 		// Auto-extract if requested
 		if msg.AutoExtract {
 			op.setStatus("extracting")
-			_, err := files.ExtractArchive(detachedCtx, tmpPath, destPath, nil)
+			_, err := files.ExtractArchive(s.jobCtx, tmpPath, destPath, nil)
 			if err != nil {
 				op.fail(fmt.Sprintf("failed to extract archive: %v", err))
 				return
@@ -1221,14 +1253,7 @@ func (s *FileService) downloadRemoteArchiveViaAccessor(ctx context.Context, serv
 	}()
 	// The accessor is handed to a detached download job: use the service-owned
 	// context so request cancellation cannot strand a half-written archive.
-	detachedCtx, release := s.beginDetached()
-	handedOff := false
-	defer func() {
-		if !handedOff {
-			release()
-		}
-	}()
-	acc, err := s.resolveAccessor(detachedCtx, info, server)
+	acc, err := s.resolveAccessor(s.jobCtx, info, server)
 	if err != nil {
 		return nil, storageError(err)
 	}
@@ -1260,16 +1285,14 @@ func (s *FileService) downloadRemoteArchiveViaAccessor(ctx context.Context, serv
 	s.remoteDownloads.Store(taskID, op)
 
 	archivePolicy := s.archiveEgressPolicy(server.NodeID)
-	handedOff = true
 	writeTransferred = true
 	go func() {
-		defer op.markCompletedAt()
-		defer release()
 		defer releaseWrite()
+		defer op.markCompletedAt()
 		defer func() { _ = acc.Close() }()
 
 		client := egress.NewSafeHTTPClientForEgress(15*time.Minute, archivePolicy)
-		httpReq, err := http.NewRequestWithContext(detachedCtx, http.MethodGet, rawURL, nil)
+		httpReq, err := http.NewRequestWithContext(s.jobCtx, http.MethodGet, rawURL, nil)
 		if err != nil {
 			op.fail(fmt.Sprintf("failed to create HTTP request: %v", err))
 			return
@@ -1359,7 +1382,7 @@ func (s *FileService) downloadRemoteArchiveViaAccessor(ctx context.Context, serv
 		}
 		if msg.AutoExtract {
 			op.setStatus("extracting")
-			if _, err := nodestorage.ExtractZipReader(detachedCtx, acc, tmpFile, downloaded, destRel, nil); err != nil {
+			if _, err := nodestorage.ExtractZipReader(s.jobCtx, acc, tmpFile, downloaded, destRel, nil); err != nil {
 				op.fail(fmt.Sprintf("failed to extract archive: %v", err))
 				return
 			}
@@ -1369,7 +1392,7 @@ func (s *FileService) downloadRemoteArchiveViaAccessor(ctx context.Context, serv
 			if destRel != "." && destRel != "" {
 				targetRel = path.Join(destRel, fileName)
 			}
-			if _, err := nodestorage.WriteFrom(context.Background(), acc, targetRel, tmpFile, maxRemoteDownloadBytes); err != nil {
+			if _, err := nodestorage.WriteFrom(s.jobCtx, acc, targetRel, tmpFile, maxRemoteDownloadBytes); err != nil {
 				op.fail(fmt.Sprintf("failed to save file to destination: %v", err))
 				return
 			}
@@ -1405,11 +1428,12 @@ func (s *FileService) GetRemoteArchiveProgress(ctx context.Context, req *connect
 
 // Rm finished extraction ops after 1 hour.
 func (s *FileService) cleanupExtractions() {
+	defer close(s.cleanupDone)
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for {
 		select {
-		case <-s.cleanupStop:
+		case <-s.jobCtx.Done():
 			return
 		case <-ticker.C:
 			cutoff := time.Now().Add(-1 * time.Hour)

@@ -56,7 +56,7 @@ func newRPCServerFixture(t *testing.T, store *db.Store, daemon http.Handler, adm
 	resolver := nodestorage.NewResolver(nil)
 	sched := scheduler.NewScheduler(store, cli, sender, cfg, collector, log, scheduler.Config{Admission: admission, StorageResolver: resolver})
 	modules := module.NewManagerWithPool(store, cli, pool, sender, cfg, router, log)
-	s, err := NewServer(store, cli, sender, cfg, router, sched, collector, modules, bus, log, pool, docker.NewPlacementEngine(store), resolver, admission)
+	s, err := NewServer(t.Context(), store, cli, sender, cfg, router, sched, collector, modules, bus, log, pool, docker.NewPlacementEngine(store), resolver, admission)
 	if s != nil {
 		t.Cleanup(s.Close)
 	}
@@ -83,6 +83,7 @@ func TestNewServerRejectsIncompleteWiringAndAuthFailure(t *testing.T) {
 func TestServerCloseReleasesTransferSessionsAfterDrain(t *testing.T) {
 	s, err := newRPCServerFixture(t, newTestStore(t), http.NotFoundHandler(), serverruntime.NewAdmissionCoordinator())
 	require.NoError(t, err)
+	require.NoError(t, s.Start(t.Context()))
 	u, err := s.uploadManager.InitSession("fixture.zip", 16, 16)
 	require.NoError(t, err)
 	temp := filepath.Join(s.config.Storage.TempDir, "download.zip")
@@ -141,6 +142,7 @@ func TestNewServerSharesAdmissionAcrossMountedRPCs(t *testing.T) {
 	gate := serverruntime.NewAdmissionCoordinator()
 	s, err := newRPCServerFixture(t, store, daemon, gate)
 	require.NoError(t, err)
+	require.NoError(t, s.Start(t.Context()))
 	call := func(ctx context.Context, procedure, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(ctx, http.MethodPost, procedure, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

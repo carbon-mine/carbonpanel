@@ -162,6 +162,81 @@ func exerciseWorldBindLifecycle(t *testing.T, daemon func(*testing.T, string) (*
 	}
 }
 
+func TestBindWorldRefusesStoredLegacyUnknownGenerationBeforeMutation(t *testing.T) {
+	ctx := ctxWithRole("admin")
+	store := newWorldRPCStore(t)
+	root := t.TempDir()
+	cfg := &config.Config{Storage: config.StorageConfig{DataDir: filepath.Join(root, "controller")}}
+	libraryRoot := WorldLibraryRoot(cfg)
+	server, revision := seedWorldRPC(t, store, filepath.Join(root, "data"), libraryRoot, -1)
+	seedLiveWorldFamilies(t, server.DataPath, revision.StoragePath)
+	client, containerID, stopCalls, killCalls := countingWorldDocker(t)
+	server.ContainerID = containerID
+	server.Memory = 512
+	if err := store.UpdateServer(ctx, server); err != nil {
+		t.Fatal(err)
+	}
+
+	log := logger.New()
+	pool := docker.NewClientPool(store, client, log)
+	pool.RegisterClient(server.NodeID, client)
+	t.Cleanup(func() { _ = pool.Close() })
+	serverService := &ServerService{
+		store: store, docker: client, pool: pool, log: log,
+		admission:    serverruntime.NewAdmissionCoordinator(),
+		hostMemoryMB: func(context.Context, string) (int64, error) { return 4096, nil },
+	}
+	enforcer, err := rbac.NewEnforcer(store.DB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := enforcer.SeedDefaultPolicies(false); err != nil {
+		t.Fatal(err)
+	}
+	resolver := nodestorage.NewResolver(nil)
+	world := NewWorldService(store, cfg, log, resolver, nil, libraryRoot)
+	world.binder = NewWorldBinder(store, cfg, log, resolver, nil, serverService, enforcer)
+	mutated := false
+	world.binder.SetAccessorDecorator(func(acc nodestorage.Accessor) nodestorage.Accessor {
+		return &worldSwapObserver{Accessor: acc, rename: func(from, to string) error {
+			mutated = true
+			return nil
+		}}
+	})
+
+	out, err := world.BindWorld(ctx, connect.NewRequest(&v1.BindWorldRequest{
+		ServerId: server.ID, LevelName: "world", RevisionId: revision.ID, RequestId: "world-invalid-generation",
+	}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "no endpoint generation") {
+		t.Fatalf("bind = %+v, %v, want failed precondition", out, err)
+	}
+	if out != nil {
+		t.Fatalf("refused bind returned a response: %+v", out)
+	}
+	if stopCalls.Load() != 0 || killCalls.Load() != 0 {
+		t.Fatalf("refused bind contacted Docker stop/kill: stop=%d kill=%d", stopCalls.Load(), killCalls.Load())
+	}
+	if mutated {
+		t.Fatal("refused bind reached filesystem mutation")
+	}
+	for _, family := range []string{"world", "world_nether"} {
+		got, readErr := os.ReadFile(filepath.Join(server.DataPath, family, "level.dat"))
+		if readErr != nil || string(got) != "old-"+family {
+			t.Fatalf("%s after refusal = %q, %v", family, got, readErr)
+		}
+	}
+	if _, err := store.GetWorldBinding(ctx, server.ID, "world"); err == nil {
+		t.Fatal("refused bind created a binding")
+	}
+	ops, err := store.ListRecentServerOperations(ctx, server.ID, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 0 {
+		t.Fatalf("refused bind created journal rows: %+v", ops)
+	}
+}
+
 func seedLiveWorldFamilies(t *testing.T, dataRoot, archivePath string) {
 	t.Helper()
 	archive, err := os.Create(archivePath)
@@ -191,10 +266,17 @@ func seedLiveWorldFamilies(t *testing.T, dataRoot, archivePath string) {
 }
 
 func fixtureWorldDocker(t *testing.T, _ string) (*docker.Client, string) {
+	client, id, _, _ := countingWorldDocker(t)
+	return client, id
+}
+
+func countingWorldDocker(t *testing.T) (*docker.Client, string, *atomic.Int32, *atomic.Int32) {
 	t.Helper()
 	const id = "world-container"
 	var running atomic.Bool
 	running.Store(true)
+	stopCalls := &atomic.Int32{}
+	killCalls := &atomic.Int32{}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -209,6 +291,11 @@ func fixtureWorldDocker(t *testing.T, _ string) (*docker.Client, string) {
 				"Id": id, "State": map[string]any{"Status": status, "Running": status == "running"},
 			})
 		case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/containers/"+id+"/stop"):
+			stopCalls.Add(1)
+			running.Store(false)
+			w.WriteHeader(http.StatusNoContent)
+		case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/containers/"+id+"/kill"):
+			killCalls.Add(1)
 			running.Store(false)
 			w.WriteHeader(http.StatusNoContent)
 		case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/containers/"+id+"/start"):
@@ -224,7 +311,7 @@ func fixtureWorldDocker(t *testing.T, _ string) (*docker.Client, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = client.Close() })
-	return client, id
+	return client, id, stopCalls, killCalls
 }
 
 func liveWorldDocker(t *testing.T, dataRoot string) (*docker.Client, string) {

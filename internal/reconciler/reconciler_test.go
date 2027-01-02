@@ -41,17 +41,38 @@ type fakeStore struct {
 	mu         sync.Mutex
 	servers    map[string]*db.Server
 	configs    map[string]*db.ServerConfig
+	nodes      map[string]*db.Node
+	nodeErr    error
 	statuses   []statusUpdate
 	containers []containerUpdate
 }
 
 func newFakeStore(servers ...*db.Server) *fakeStore {
-	f := &fakeStore{servers: map[string]*db.Server{}, configs: map[string]*db.ServerConfig{}}
+	f := &fakeStore{
+		servers: map[string]*db.Server{},
+		configs: map[string]*db.ServerConfig{},
+		nodes:   map[string]*db.Node{},
+	}
 	for _, s := range servers {
 		f.servers[s.ID] = s
+		f.nodes[s.NodeID] = &db.Node{ID: s.NodeID, EndpointGeneration: 1}
 		f.configs[s.ID] = &db.ServerConfig{ServerID: s.ID}
 	}
 	return f
+}
+
+func (f *fakeStore) GetNode(_ context.Context, id string) (*db.Node, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.nodeErr != nil {
+		return nil, f.nodeErr
+	}
+	n, ok := f.nodes[id]
+	if !ok {
+		return nil, db.ErrNodeNotFound
+	}
+	cp := *n
+	return &cp, nil
 }
 
 func (f *fakeStore) GetServer(_ context.Context, id string) (*db.Server, error) {

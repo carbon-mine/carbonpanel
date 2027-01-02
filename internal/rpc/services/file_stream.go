@@ -232,6 +232,12 @@ func (s *FileService) OpenStream(ctx context.Context, req *connect.Request[v1.Op
 	if err != nil {
 		return nil, err
 	}
+	s.lifecycleMu.Lock()
+	err = s.checkRunningLocked()
+	s.lifecycleMu.Unlock()
+	if err != nil {
+		return nil, err
+	}
 	msg := req.Msg
 	if msg.GetServerId() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("server_id is required"))
@@ -278,7 +284,7 @@ func (s *FileService) OpenStream(ctx context.Context, req *connect.Request[v1.Op
 	state.openingByOwner[owner]++
 	state.mu.Unlock()
 
-	sessionCtx, cancel := context.WithTimeout(s.jobCtx, streamSessionTTL)
+	sessionCtx, cancel := context.WithTimeout(s.streamCtx, streamSessionTTL)
 	_, accessor, err := s.openReadOnlyStorage(sessionCtx, server)
 	if err != nil {
 		state.releaseReservation(owner)
@@ -350,7 +356,7 @@ func (s *FileService) openStagedDownloadStream(owner string, server *storage.Ser
 	state.openingByOwner[owner]++
 	state.mu.Unlock()
 
-	sessionCtx, cancel := context.WithTimeout(s.jobCtx, streamSessionTTL)
+	sessionCtx, cancel := context.WithTimeout(s.streamCtx, streamSessionTTL)
 	file, err := openFile(download.FilePath)
 	if err != nil {
 		state.releaseReservation(owner)
@@ -595,8 +601,6 @@ func (s *FileService) reapStreams() {
 	defer ticker.Stop()
 	for {
 		select {
-		case <-s.cleanupStop:
-			return
 		case <-s.jobCtx.Done():
 			return
 		case <-ticker.C:
