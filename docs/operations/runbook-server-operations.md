@@ -36,7 +36,11 @@ Before planned maintenance, stop managed servers in the panel and wait for their
 status to settle. An orderly panel shutdown also attempts to stop active managed
 containers recorded as running or starting, including a boot start that Docker
 accepted just before shutdown. Auto-start is not a condition for stopping a
-running server. Detached servers are left alone.
+running server. Detached servers are left alone. The panel waits for admitted
+requests and scheduled work before checking containers. A retained operation
+lock or an unreadable operation journal prevents the stop. Check the operation
+in **Activity** before deciding how to recover; do not clear a lock just to
+force shutdown.
 
 If the panel cannot confirm a container on its recorded node, check the shutdown
 logs and inspect that node before restarting the panel. Do not stop a similarly

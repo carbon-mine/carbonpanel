@@ -27,9 +27,9 @@ service recovery. Even a disabled proxy needs its manager for configuration;
 freeze and deep sleep report unavailable without their respective managers.
 The panel attaches handlers with the prepared credentials before `startRuntime`.
 Losing NodeControl leaves the panel available. Only [orderly shutdown](../../docs/operations/runbook-server-operations.md#stop-the-panel) stops managed workloads.
-Shutdown fences stream registration and joins handlers, log followers and idle sweeps.
-The pool owns the Docker client, rejects late acquisitions and joins probes and
-network setup before disposing clients. The store closes after the pool.
+Drain admitted handlers and join runtime producers before the final managed stop scan.
+Scheduler and snapshot rollback borrow one pool. Log followers join before it closes.
+The pool fences acquisition and joins probes and network setup before client and store disposal.
 
 The Docker event supervisor refreshes its node set while it runs, including
 each node's endpoint generation. A changed generation replaces that node's
