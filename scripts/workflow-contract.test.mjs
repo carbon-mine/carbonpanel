@@ -286,6 +286,68 @@ function jobSection(source, name) {
   return next < 0 ? body : body.slice(0, next);
 }
 
+test('module version resolution rejects a dispatch input conflicting with the selected tag', () => {
+  const job = jobSection(read('modules.yml'), 'build-modules');
+  const step = job.split(/\n(?=      - )/).find((part) => part.includes('id: version'));
+  assert.ok(step?.includes('MODULE_INPUT: ${{ inputs.version }}'));
+  const script = step.split('        run: |\n')[1];
+  const tag = 'mod-v2.1.0';
+  const resolveVersion = (type, name, input) => spawnSync('bash', ['-e', '-c',
+    process.platform === 'win32' ? script.replace('python3 ', 'python ') : script,
+  ], {
+    cwd: root, encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_REF_TYPE: type, GITHUB_REF_NAME: name, MODULE_INPUT: input },
+  });
+  for (const result of [resolveVersion('branch', 'main', tag), resolveVersion('tag', tag, ''), resolveVersion('tag', tag, tag)]) {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).tag, tag);
+  }
+  const conflict = resolveVersion('tag', tag, 'mod-v2.0.0');
+  assert.equal(conflict.status, 1);
+  assert.match(conflict.stdout, /::error::.*does not match/);
+});
+
+test('module staging and publication require the exact tag at HEAD before login or build', () => {
+  const job = jobSection(read('modules.yml'), 'build-modules');
+  const step = job.split(/\n(?=      - )/).find((part) => part.includes('git show-ref'));
+  assert.ok(step?.includes('MODULE_TAG: ${{ steps.version.outputs.tag }}'));
+  assert.doesNotMatch(step, /^        (if|continue-on-error):/m);
+  for (const command of ['docker/login-action', 'docker buildx build']) {
+    assert.ok(job.indexOf(step) < job.indexOf(command));
+  }
+  const cwd = mkdtempSync(join(tmpdir(), 'module-tag-'));
+  try {
+    const run = (script, tag = '') => spawnSync('bash', ['-e', '-c', script], {
+      cwd, encoding: 'utf8',
+      env: { ...process.env, GIT_DIR: '.git', GIT_WORK_TREE: '.', GIT_INDEX_FILE: '.git/index', MODULE_TAG: tag },
+    });
+    const setup = run(`
+      git init -q
+      git config user.name Fixture
+      git config user.email fixture@example.invalid
+      git commit -qm old --allow-empty --no-gpg-sign
+      git tag --no-sign mod-v2.0.0
+      git commit -qm current --allow-empty --no-gpg-sign
+      git tag --no-sign -a mod-v2.1.0 -m current
+      git branch mod-v2.2.0
+      # An unqualified revision would select this ref instead of the historical tag.
+      git update-ref refs/mod-v2.0.0 HEAD
+    `);
+    assert.equal(setup.status, 0, setup.stderr);
+    const verify = (tag) => run(step.split('        run: |\n')[1], tag);
+    const missing = verify('mod-v2.2.0');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout, /does not exist/);
+    const old = verify('mod-v2.0.0');
+    assert.equal(old.status, 1);
+    assert.match(old.stdout, /does not point at the checked-out commit/);
+    const current = verify('mod-v2.1.0');
+    assert.equal(current.status, 0, current.stderr);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test('backend lint gate compares against a git base instead of the PR diff API', () => {
   const section = jobSection(read('ci.yml'), 'lint-backend');
   const steps = section

@@ -91,21 +91,24 @@ jobs:
           MODULE_INPUT: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ -n "$MODULE_INPUT" && "$MODULE_INPUT" != "$GITHUB_REF_NAME" ]]; then
+              echo "::error::Requested module version does not match the selected tag"
+              exit 1
+            fi
             VERSION="$GITHUB_REF_NAME"
           else
             VERSION="$MODULE_INPUT"
           fi
           python3 scripts/release.py module-version --version "$VERSION"
 
-      # Publication requires an exact, existing Carbon-authored mod-* tag on
+      # Staging and publication require an exact, existing Carbon-authored mod-* tag on
       # this repository (the checks below are the only authority). The retired
       # inherited mod-* tags are no longer here; their already-published OCI
       # images are unchanged. A historical rebuild of an inherited release must
       # use the exact archived/upstream source recorded in release-history.json
       # (OSS-414 bundles and the discohaus/discopanel refs) and must NOT
       # reintroduce the retired remote tag.
-      - name: Verify the exact version tag for publication
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+      - name: Verify the exact module tag at HEAD
         env:
           MODULE_TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -113,7 +116,8 @@ jobs:
             echo "::error::Module version $MODULE_TAG does not exist"
             exit 1
           fi
-          if [ "$(git rev-parse "$MODULE_TAG^{commit}")" != "$(git rev-parse HEAD)" ]; then
+          tag_commit=$(git rev-parse --verify "refs/tags/$MODULE_TAG^{commit}")
+          if [ "$tag_commit" != "$(git rev-parse HEAD)" ]; then
             echo "::error::Module version $MODULE_TAG does not point at the checked-out commit"
             exit 1
           fi
