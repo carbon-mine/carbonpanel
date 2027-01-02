@@ -21,7 +21,7 @@ import (
 )
 
 // everyDeclaredProcedure enumerates the declared proto services, including the
-// unmounted NodeControlService. Declaration comes from descriptors.
+// private NodeControlService, which is not mounted on the public panel mux.
 // Mounting and permissions are checked against their separate production inventories.
 func everyDeclaredProcedure(t *testing.T) map[string]bool {
 	t.Helper()
@@ -300,8 +300,8 @@ func TestFamilyAudit(t *testing.T) {
 			{"surface:healthz", "server.go"},
 			{"surface:readyz", "server.go"},
 			{"surface:health_detail", "server.go"},
-			{"surface:cli_operations", "operations.go"},
-			{"surface:cli_maintenance_flags", "main.go"},
+			{"surface:cli_operations", "internal/app/panel/config_operations.go"},
+			{"surface:cli_maintenance_flags", "internal/app/panel/config.go"},
 			{"surface:worker_protocol_jsonl", "protocol.go"},
 			{"surface:carbon_storage_process", "transport.go"},
 			{"surface:worldstore_blob", "store.go"},

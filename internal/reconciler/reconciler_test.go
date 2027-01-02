@@ -22,6 +22,7 @@ import (
 	"carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/events"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // --- fakes -----------------------------------------------------------------
@@ -359,7 +360,7 @@ func TestObsAliveTreatsRestartingContainerAsAlive(t *testing.T) {
 
 func newTestReconciler(t *testing.T, store Store, cli Client, proxy ProxyRouter, bus EventEmitter) *Reconciler {
 	t.Helper()
-	return New(store, fakeResolver{cli: cli}, proxy, bus, nil, nil, Config{})
+	return New(store, fakeResolver{cli: cli}, proxy, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{})
 }
 
 func TestReconcileStatusTransitionExternalStop(t *testing.T) {
@@ -669,7 +670,7 @@ func TestReconcileSkipsWhenNodeUnavailable(t *testing.T) {
 	store := newFakeStore(server)
 	bus := &fakeBus{}
 
-	r := New(store, fakeResolver{err: errors.New("node offline")}, &fakeProxy{}, bus, nil, nil, Config{})
+	r := New(store, fakeResolver{err: errors.New("node offline")}, &fakeProxy{}, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{})
 	if err := r.ReconcileServer(context.Background(), "s1"); err != nil {
 		t.Fatalf("ReconcileServer: %v", err)
 	}
@@ -759,7 +760,7 @@ func TestSweepConvergesStatusRouteAndLogsWithoutTheEvent(t *testing.T) {
 	proxy := &fakeProxy{}
 	migrator := &fakeLogMigrator{}
 
-	r := New(store, fakeResolver{cli: cli}, proxy, &fakeBus{}, migrator, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, proxy, &fakeBus{}, migrator, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  20 * time.Millisecond,
 		Workers:        1,
@@ -817,7 +818,7 @@ func TestReorderedEventsFollowTheContainerNotTheEventOrder(t *testing.T) {
 	cli := &sequencedClient{}
 	cli.set(&container.Summary{ID: "c1"}, &docker.ContainerState{ContainerID: "c1", Status: db.StatusRunning})
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 15 * time.Millisecond,
 		SweepInterval:  time.Hour,
 		Workers:        1,
@@ -855,7 +856,7 @@ func TestStartConsumesEventsAndConverges(t *testing.T) {
 		state:   &docker.ContainerState{ContainerID: "c1", Status: db.StatusRunning},
 	}
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 10 * time.Millisecond,
 		SweepInterval:  time.Hour,
 	})
@@ -936,7 +937,7 @@ func TestReconcileMigratesLogSubscriptionsOnAdoption(t *testing.T) {
 	}
 	migrator := &fakeLogMigrator{}
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, Config{})
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, serverruntime.NewAdmissionCoordinator(), Config{})
 	if err := r.ReconcileServer(context.Background(), "s1"); err != nil {
 		t.Fatalf("ReconcileServer: %v", err)
 	}
@@ -956,7 +957,7 @@ func TestReconcileMigratesLogSubscriptionsOnSelfHeal(t *testing.T) {
 	cli := &fakeClient{resolveErr: fmt.Errorf("%w: s1", docker.ErrContainerNotResolved)}
 	migrator := &fakeLogMigrator{}
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, Config{})
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, serverruntime.NewAdmissionCoordinator(), Config{})
 	if err := r.ReconcileServer(context.Background(), "s1"); err != nil {
 		t.Fatalf("ReconcileServer: %v", err)
 	}
@@ -1024,7 +1025,7 @@ func TestReconcileMigratesLogSubscriptionsWhenDBAlreadyUpdated(t *testing.T) {
 	}
 	migrator := &fakeLogMigrator{}
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, Config{})
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, migrator, nil, serverruntime.NewAdmissionCoordinator(), Config{})
 
 	// Prime the backend cache with the container the subscribers are registered
 	// against.
@@ -1393,7 +1394,7 @@ func TestDieEventsFeedTheRestartLoopDetector(t *testing.T) {
 	// consume() is driven directly (no Start, no workers): a started pass
 	// would consume the tally the moment it crosses the threshold, which is
 	// the production behaviour but useless for observing the feed itself.
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour,
 		Workers:        1,
@@ -1441,7 +1442,7 @@ func TestOrphanedStopIsAnnouncedAfterOneSweep(t *testing.T) {
 		state:   &docker.ContainerState{ContainerID: "c1", Status: db.StatusStopped, HasExited: true, ExitCode: 0},
 	}
 	bus := &fakeBus{}
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		SweepInterval: 20 * time.Millisecond,
 	})
 
@@ -1478,7 +1479,7 @@ func TestDeferredStopAnnouncementIsDroppedWhenTheServerStartsAgain(t *testing.T)
 		state:   &docker.ContainerState{ContainerID: "c1", Status: db.StatusStopped, HasExited: true, ExitCode: 0},
 	}
 	bus := &fakeBus{}
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		SweepInterval: 20 * time.Millisecond,
 	})
 
@@ -1512,7 +1513,7 @@ func TestPendingStopIsDroppedForRestartingContainer(t *testing.T) {
 		state:   &docker.ContainerState{ContainerID: "c1", Status: db.StatusStarting, Running: true},
 	}
 	bus := &fakeBus{}
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		SweepInterval: 20 * time.Millisecond,
 	})
 	r.rememberPendingStop("s1", db.StatusStopped, "")
@@ -1559,7 +1560,7 @@ func TestJournalReadFailureDefersStopAnnouncement(t *testing.T) {
 		state:   &docker.ContainerState{ContainerID: "c1", Status: db.StatusStopped, HasExited: true, ExitCode: 0},
 	}
 	bus := &fakeBus{}
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, bus, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		SweepInterval: 20 * time.Millisecond,
 	})
 
@@ -1592,7 +1593,7 @@ func TestTransitionEndTriggersConvergenceWithoutTheSweep(t *testing.T) {
 	cli := &sequencedClient{}
 	cli.set(&container.Summary{ID: "c1"}, &docker.ContainerState{ContainerID: "c1", Status: db.StatusRunning})
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour, // the sweep must not be what converges here
 		Workers:        1,
@@ -1657,7 +1658,7 @@ func TestReconcilerPassDoesNotNudgeItself(t *testing.T) {
 	})
 	t.Cleanup(func() { docker.SetTransitionEndNotifier(nil) })
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour, // never the reason a follow-up pass runs here
 		Workers:        1,
@@ -1794,7 +1795,7 @@ func TestReconcilerTransientFailureRequestsOneRetry(t *testing.T) {
 	})
 	t.Cleanup(func() { docker.SetTransitionEndNotifier(nil) })
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour,
 		Workers:        1,
@@ -1835,7 +1836,7 @@ func TestReconcilerDeletedServerNoOpDoesNotRetry(t *testing.T) {
 	})
 	t.Cleanup(func() { docker.SetTransitionEndNotifier(nil) })
 
-	r := New(store, fakeResolver{cli: &sequencedClient{}}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: &sequencedClient{}}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour,
 		Workers:        1,
@@ -1887,7 +1888,7 @@ func TestNotifyTransitionEndedNudgesTheActiveReconciler(t *testing.T) {
 	cli := &sequencedClient{}
 	cli.set(&container.Summary{ID: "c1"}, &docker.ContainerState{ContainerID: "c1", Status: db.StatusStopped, HasExited: true, ExitCode: 0})
 
-	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, Config{
+	r := New(store, fakeResolver{cli: cli}, &fakeProxy{}, &fakeBus{}, nil, nil, serverruntime.NewAdmissionCoordinator(), Config{
 		DebounceWindow: 5 * time.Millisecond,
 		SweepInterval:  time.Hour,
 		Workers:        1,

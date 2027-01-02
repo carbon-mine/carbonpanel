@@ -20,6 +20,7 @@ import (
 	"carbonmine.dev/panel/internal/nodestorage"
 	"carbonmine.dev/panel/internal/nodestorage/testmount"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 )
 
@@ -60,7 +61,7 @@ func newMigrationFixture(t *testing.T) *migrationFixture {
 
 	svc := NewServerService(store, nil, nil, &config.Config{
 		Storage: config.StorageConfig{DataDir: filepath.Join(base, "panel-data")},
-	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil)
+	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 
 	node1 := &db.Node{
 		ID: "node-1", Name: "Node 1", Host: "tcp://192.168.0.10:2376",
@@ -157,7 +158,7 @@ func TestServerService_MigrateServer_Validation(t *testing.T) {
 	defer func() { _ = store.Close() }()
 
 	log := logger.New()
-	svc := NewServerService(store, nil, nil, nil, nil, nil, nil, nil, nil, log, nil, nil, nil)
+	svc := NewServerService(store, nil, nil, nil, nil, nil, nil, nil, nil, log, nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 	ctx := context.Background()
 
 	// 1. Missing IDs
@@ -320,7 +321,7 @@ func TestServerService_MigrateServerRefusesUntransferableWorld(t *testing.T) {
 
 	svc := NewServerService(store, nil, nil, &config.Config{
 		Storage: config.StorageConfig{DataDir: t.TempDir()},
-	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil)
+	}, nil, nil, nil, nil, nil, logger.New(), nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 
 	// Remote nodes without reachable storage: identical-path assumptions must
 	// not silently skip the world transfer.

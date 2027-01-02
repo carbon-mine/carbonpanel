@@ -756,6 +756,24 @@ func (s *TaskService) ToggleTask(ctx context.Context, req *connect.Request[v1.To
 	}), nil
 }
 
+func (s *TaskService) triggerError(err error) error {
+	if errors.Is(err, scheduler.ErrTaskAlreadyRunning) {
+		return connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("task is already running"))
+	}
+	if errors.Is(err, storage.ErrScheduledTaskNotFound) {
+		return connect.NewError(connect.CodeNotFound, errors.New("scheduled task not found"))
+	}
+	if errors.Is(err, operation.ErrDataBeingReplaced) {
+		return connect.NewError(connect.CodeAborted, err)
+	}
+	if errors.Is(err, context.Canceled) {
+		// Cancellation may also carry an actionable rollback failure.
+		return connect.NewError(connect.CodeCanceled, err)
+	}
+	s.log.Error("Failed to trigger task: %v", err)
+	return connect.NewError(connect.CodeInternal, fmt.Errorf("failed to trigger task: %v", err))
+}
+
 // TriggerTask manually triggers a task execution
 func (s *TaskService) TriggerTask(ctx context.Context, req *connect.Request[v1.TriggerTaskRequest]) (*connect.Response[v1.TriggerTaskResponse], error) {
 	task, err := s.store.GetScheduledTask(ctx, req.Msg.Id)
@@ -769,17 +787,7 @@ func (s *TaskService) TriggerTask(ctx context.Context, req *connect.Request[v1.T
 
 	execution, err := s.scheduler.TriggerTask(ctx, req.Msg.Id)
 	if err != nil {
-		if errors.Is(err, scheduler.ErrTaskAlreadyRunning) {
-			return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("task is already running"))
-		}
-		if errors.Is(err, storage.ErrScheduledTaskNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("scheduled task not found"))
-		}
-		if errors.Is(err, operation.ErrDataBeingReplaced) {
-			return nil, connect.NewError(connect.CodeAborted, err)
-		}
-		s.log.Error("Failed to trigger task: %v", err)
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("failed to trigger task: %v", err))
+		return nil, s.triggerError(err)
 	}
 
 	writeAudit(ctx, s.store, s.log, auditFields{

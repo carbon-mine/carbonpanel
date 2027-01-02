@@ -49,7 +49,7 @@ func TestUpdateServerRoutingClaimsHostnameGlobally(t *testing.T) {
 	create("alpha", "play.example.com", "primary")
 	create("beta", "beta.example.com", "secondary")
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:        "beta",
 		ProxyHostname:   "play.example.com",
@@ -85,7 +85,7 @@ func TestUpdateServerRoutingHostnameOnlyStillClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	resp, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:      "alpha",
 		ProxyHostname: "NEW.Example.com",
@@ -129,7 +129,7 @@ func TestUpdateServerRoutingClaimConflictAfterPreCheck(t *testing.T) {
 	create("alpha", "Play.Example.COM", "primary")
 	create("beta", "beta.example.com", "secondary")
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:        "beta",
 		ProxyHostname:   "play.example.com",
@@ -270,7 +270,7 @@ func TestUpdateServerRoutingRestoresPriorRoutingWhenRecreationFailsDefinitely(t 
 		t.Fatal(err)
 	}
 
-	svc := NewProxyService(store, client, pool, nil, &config.Config{}, nil, log)
+	svc := NewProxyService(store, client, pool, nil, &config.Config{}, nil, log, serverruntime.NewAdmissionCoordinator())
 	if _, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:        "alpha",
 		ProxyHostname:   "new.example.com",

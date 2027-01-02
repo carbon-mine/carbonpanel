@@ -26,6 +26,7 @@ import (
 	"carbonmine.dev/panel/internal/rbac"
 	"carbonmine.dev/panel/internal/rpc/services"
 	"carbonmine.dev/panel/internal/serverarchive"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 )
@@ -72,7 +73,7 @@ func TestCreateOnlyPrincipalCanChooseArchiveDestinationWithoutListNodes(t *testi
 	cfg.Docker.Host = dockerHost
 	dockerClient, err := docker.NewClient(dockerHost, log)
 	require.NoError(t, err)
-	svc := services.NewServerService(store, dockerClient, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, enforcer)
+	svc := services.NewServerService(store, dockerClient, nil, cfg, nil, nil, nil, nil, nil, log, nil, nil, enforcer, serverruntime.NewAdmissionCoordinator())
 	svc.SetStorageResolver(nodestorage.NewResolver(nil))
 	uploads := upload.NewManager(t.TempDir(), time.Hour, 32<<20, log)
 	t.Cleanup(uploads.Stop)

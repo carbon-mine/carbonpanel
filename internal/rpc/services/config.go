@@ -62,21 +62,12 @@ func (s *ConfigService) SetStorageResolver(resolver *nodestorage.Resolver) {
 	s.storageResolver = resolver
 }
 
-// SetAdmissionCoordinator supplies the shared in-process start gate. Config
-// recreation can start a replacement container, so it contends with ordinary
-// starts on the same node (OSS-405).
-func (s *ConfigService) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	if c != nil {
-		s.admission = c
-	}
-}
-
 type configContainerRecreator interface {
 	RecreateContainer(context.Context, string, *storage.Server, *storage.ServerConfig) (*docker.RecreateContainerResult, error)
 }
 
 // Creates new config service
-func NewConfigService(store *storage.Store, cfg *config.Config, dockerCli *docker.Client, pool *docker.ClientPool, log *logger.Logger) *ConfigService {
+func NewConfigService(store *storage.Store, cfg *config.Config, dockerCli *docker.Client, pool *docker.ClientPool, log *logger.Logger, admission *serverruntime.AdmissionCoordinator) *ConfigService {
 	if pool == nil && dockerCli != nil {
 		pool = docker.NewClientPool(store, dockerCli, log)
 	}
@@ -85,7 +76,7 @@ func NewConfigService(store *storage.Store, cfg *config.Config, dockerCli *docke
 		config:    cfg,
 		docker:    dockerCli,
 		pool:      pool,
-		admission: serverruntime.NewAdmissionCoordinator(),
+		admission: admission,
 		log:       log,
 	}
 }

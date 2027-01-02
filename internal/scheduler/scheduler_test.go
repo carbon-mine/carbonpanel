@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,6 +20,17 @@ import (
 	"carbonmine.dev/panel/internal/platform/logger"
 	"github.com/google/uuid"
 )
+
+func TestSchedulerSharesPoolWithSnapshotRollback(t *testing.T) {
+	pool := docker.NewClientPool(nil, nil, nil)
+	defer func() { _ = pool.Close() }()
+	s := NewScheduler(nil, nil, nil, &config.Config{}, nil, nil, Config{ClientPool: pool})
+	// Check constructor identity without exposing a production accessor for
+	// the snapshot engine's private pool or touching a live Docker daemon.
+	if s.clientPool != pool || s.snapshotEngine == nil || reflect.ValueOf(s.snapshotEngine).Elem().FieldByName("pool").Pointer() != reflect.ValueOf(pool).Pointer() {
+		t.Fatal("scheduler and snapshot rollback must borrow the same runtime pool")
+	}
+}
 
 func setupTestStore(t *testing.T) *storage.Store {
 	return setupTestStoreAt(t, ":memory:")

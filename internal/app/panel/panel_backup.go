@@ -3,8 +3,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
-package main
+package panel
 
 import (
 	"context"
@@ -21,7 +20,7 @@ import (
 // startPanelDBBackup writes a daily VACUUM INTO snapshot of the panel
 // database. database.panel_backup=off skips it. Restore is manual: stop the
 // panel, replace the database file with the snapshot, and start again.
-func startPanelDBBackup(ctx context.Context, store *db.Store, cfg *config.Config, log *logger.Logger) {
+func startPanelDBBackup(ctx context.Context, life *lifecycle, store *db.Store, cfg *config.Config, log *logger.Logger) {
 	schedule := strings.ToLower(strings.TrimSpace(cfg.Database.PanelBackup))
 	if schedule == "" || schedule == "off" || schedule == "disabled" {
 		log.Info("Panel database backup is off")
@@ -33,7 +32,7 @@ func startPanelDBBackup(ctx context.Context, store *db.Store, cfg *config.Config
 	}
 	dir := filepath.Join(cfg.Storage.DataDir, "backups")
 	keep := cfg.Database.PanelBackupKeep
-	go func() {
+	life.worker(ctx, func(ctx context.Context) {
 		run := func() {
 			path, err := store.RunPanelBackup(ctx, dir, keep, time.Now().UTC())
 			if err != nil {
@@ -57,5 +56,5 @@ func startPanelDBBackup(ctx context.Context, store *db.Store, cfg *config.Config
 				run()
 			}
 		}
-	}()
+	})
 }

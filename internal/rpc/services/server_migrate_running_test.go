@@ -25,6 +25,7 @@ import (
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/operation"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 )
 
@@ -266,7 +267,7 @@ func newRunningMigrationFixture(t *testing.T) *runningMigrationFixture {
 
 	svc := NewServerService(store, dockerCli, nil, &config.Config{
 		Storage: config.StorageConfig{DataDir: filepath.Join(base, "panel-data")},
-	}, nil, nil, nil, nil, nil, log, nil, nil, nil)
+	}, nil, nil, nil, nil, nil, log, nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 
 	// Both nodes are remote with reachable shared storage: the mapping model
 	// from ADR 0005, with each host seeing its own mount at the same logical

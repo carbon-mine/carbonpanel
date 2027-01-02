@@ -23,6 +23,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/minecraft"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // failReadsOf makes every store read of table fail with err and counts them.
@@ -47,7 +48,7 @@ func newProxyReadErrorFixture(t *testing.T) (*ProxyService, *storage.Store) {
 	store := newRoutingRPCFixture(t, "read-errors", "old.example.com", "primary")
 	createRoutingRPCListener(t, store, "primary", 25565)
 	require.NoError(t, store.SetSystemSetting(context.Background(), minecraft.SettingVelocitySecret, "fixture-secret"))
-	return NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New()), store
+	return NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New(), serverruntime.NewAdmissionCoordinator()), store
 }
 
 // TestProxyHandlersReportAFailedReadByItsCause covers every handler in

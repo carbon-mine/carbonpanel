@@ -123,6 +123,17 @@ type JournalOutcome struct {
 // not advance to failed, so the UI cannot offer a blind retry. A completion or
 // a definite failure follows the same path as RunJournaled.
 func RunJournaledOutcome(ctx context.Context, store Journal, log *logger.Logger, server *db.Server, kind, requestID, payloadHash string, mutate func(context.Context) (uncertain bool, err error)) (JournalOutcome, error) {
+	return runJournaledOutcome(ctx, store, log, server, kind, requestID, payloadHash, "", mutate)
+}
+
+// RunShutdownStop marks the stop as uncertain in the executing transition.
+// If the panel exits during the stop or cannot record the later error note,
+// recovery must still confirm exit of the recorded container before release.
+func RunShutdownStop(ctx context.Context, store Journal, log *logger.Logger, server *db.Server, mutate func(context.Context) (uncertain bool, err error)) (JournalOutcome, error) {
+	return runJournaledOutcome(ctx, store, log, server, "stop", "", "", UncertainOutcomeMarker, mutate)
+}
+
+func runJournaledOutcome(ctx context.Context, store Journal, log *logger.Logger, server *db.Server, kind, requestID, payloadHash, executingDetail string, mutate func(context.Context) (uncertain bool, err error)) (JournalOutcome, error) {
 	if err := ValidateRequestID(requestID); err != nil {
 		return JournalOutcome{}, err
 	}
@@ -151,7 +162,7 @@ func RunJournaledOutcome(ctx context.Context, store Journal, log *logger.Logger,
 			return JournalOutcome{OperationID: op.ID}, fmt.Errorf("lifecycle operation %s is in phase %s; retry with a new request_id", op.ID, op.Phase)
 		}
 	}
-	if err := store.AdvanceServerOperation(ctx, op.ID, op.Phase, db.ServerOperationExecuting, ""); err != nil {
+	if err := store.AdvanceServerOperation(ctx, op.ID, op.Phase, db.ServerOperationExecuting, executingDetail); err != nil {
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = store.AdvanceServerOperation(releaseCtx, op.ID, op.Phase, db.ServerOperationFailed, "could not enter executing phase: "+err.Error())

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 package rpc
 
 import (
@@ -100,22 +104,30 @@ type nodeControlService struct {
 	store     *storage.Store
 }
 
-// NodeControlHandler builds the dedicated TLS 1.3 / mTLS HTTP handler and
-// tls.Config for managed-node enrollment and runtime control RPCs.
-func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlConfig) (http.Handler, *tls.Config, error) {
-	if s.store == nil {
-		return nil, nil, errors.New("node control store unavailable")
+// PreparedNodeControlTLS binds the listener credentials and enrollment authority
+// to the same store used by the node control RPCs.
+type PreparedNodeControlTLS struct {
+	store     *storage.Store
+	authority *enroll.EnrollmentAuthority
+	tlsConfig *tls.Config
+}
+
+// PrepareNodeControlTLS validates the enabled listener before NewServer starts
+// workers. Authority initialization also checks CA validity and key matching.
+func PrepareNodeControlTLS(ctx context.Context, store *storage.Store, cfg config.NodeControlConfig) (*PreparedNodeControlTLS, error) {
+	if store == nil {
+		return nil, errors.New("node control store unavailable")
 	}
 	serverCert, err := tls.LoadX509KeyPair(cfg.ServerCertFile, cfg.ServerKeyFile)
 	if err != nil {
-		return nil, nil, fmt.Errorf("load node control server certificate: %w", err)
+		return nil, fmt.Errorf("load node control server certificate: %w", err)
 	}
 	caCert, caKey, caPool, err := loadNodeControlCA(cfg.ClientCAFile, cfg.ClientCAKeyFile)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if err := validateNodeControlServerCert(serverCert, caCert, caKey); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	topology := enroll.TopologyDirectTLS
 	if strings.TrimSpace(cfg.Topology) == "l4_passthrough" {
@@ -125,12 +137,11 @@ func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlC
 		Topology:           topology,
 		SigningCertificate: caCert,
 		SigningKey:         caKey,
-		Store:              s.store.NodeEnrollmentStateStore(),
+		Store:              store.NodeEnrollmentStateStore(),
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("initialize node enrollment authority: %w", err)
+		return nil, fmt.Errorf("initialize node enrollment authority: %w", err)
 	}
-	boundary := &enroll.Boundary{Authority: authority}
 	tlsCfg := &tls.Config{
 		MinVersion:   tls.VersionTLS13,
 		Certificates: []tls.Certificate{serverCert},
@@ -141,7 +152,29 @@ func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlC
 		ClientCAs:  caPool,
 		NextProtos: []string{"h2", "http/1.1"},
 	}
-	return s.newNodeControlHandler(boundary, authority), tlsCfg, nil
+	return &PreparedNodeControlTLS{store: store, authority: authority, tlsConfig: tlsCfg}, nil
+}
+
+// PreparedNodeControlHandler attaches the dedicated handler without reopening
+// credential files or reloading enrollment state.
+func (s *Server) PreparedNodeControlHandler(prepared *PreparedNodeControlTLS) (http.Handler, *tls.Config, error) {
+	if prepared == nil || prepared.authority == nil || prepared.tlsConfig == nil {
+		return nil, nil, errors.New("node control TLS not prepared")
+	}
+	if s.store != prepared.store {
+		return nil, nil, errors.New("node control store differs from prepared authority")
+	}
+	boundary := &enroll.Boundary{Authority: prepared.authority}
+	return s.newNodeControlHandler(boundary, prepared.authority), prepared.tlsConfig, nil
+}
+
+// NodeControlHandler prepares and attaches the dedicated listener in one step.
+func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlConfig) (http.Handler, *tls.Config, error) {
+	prepared, err := PrepareNodeControlTLS(ctx, s.store, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.PreparedNodeControlHandler(prepared)
 }
 
 func (s *Server) newNodeControlHandler(boundary *enroll.Boundary, authority *enroll.EnrollmentAuthority) http.Handler {

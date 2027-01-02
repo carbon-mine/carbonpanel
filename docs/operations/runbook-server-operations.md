@@ -30,6 +30,30 @@ An **unknown** outcome with reason code `executing_stale` or
 blindly. Check the container and world on the node first, then use **Release
 lock** (or `-operations resolve`) if the lock still needs releasing.
 
+## Stop the panel
+
+Before planned maintenance, stop managed servers in the panel and wait for their
+status to settle. An orderly panel shutdown also attempts to stop active managed
+containers recorded as running or starting, including a boot start that Docker
+accepted just before shutdown. Auto-start is not a condition for stopping a
+running server. Detached servers are left alone. The panel waits for admitted
+requests and scheduled work before checking containers. A retained operation
+lock or an unreadable operation journal prevents the stop. Check the operation
+in **Activity** before deciding how to recover; do not clear a lock just to
+force shutdown.
+
+Allow time for a server to save its world. Once a stop is dispatched, the
+panel gives it a separate save window. If Docker loses the reply and the
+outcome is unknown, the operation stays locked for recovery. A running server
+may still be saving. Automatic recovery needs confirmation that the recorded
+container exited on the original node. Inspect the node and operation before
+retrying; a replacement container is not evidence that the old one stopped.
+
+If the panel cannot confirm a container on its recorded node, check the shutdown
+logs and inspect that node before restarting the panel. Do not stop a similarly
+named local container or remove a world directory to resolve an identity mismatch.
+A failed panel startup is not a request to stop existing servers.
+
 ## Verify a remote shared storage mount
 
 Before upgrading a controller that uses remote shared storage, create a
@@ -56,10 +80,11 @@ directory. Schedule remounts with shared-storage operations paused.
 
 ## When a server stays locked
 
-If the panel restarts while a mutation is in progress, startup reads the
-container from Docker and releases the lock when that read succeeds. If the
-daemon cannot be reached, the lock stays and the panel retries the read until
-the daemon answers. Nothing is deleted while the outcome is unknown.
+On restart the panel checks interrupted operations against Docker. If the
+daemon is unavailable, the panel keeps the lock and retries. For an uncertain
+shutdown stop, a successful read alone is not enough: the recorded container
+must have exited on its original node. Nothing is deleted while the outcome
+is unknown.
 
 ## List and release a lock
 

@@ -2162,8 +2162,10 @@ func (c *Client) RecreateContainer(ctx context.Context, oldContainerID string, s
 // state with observed reality without inspecting twice.
 type ContainerState struct {
 	ContainerID string
-	Status      models.ServerStatus
-	Running     bool
+	// IDInferred distinguishes a lookup-key fallback from an ID confirmed by Docker.
+	IDInferred bool `json:"-"`
+	Status     models.ServerStatus
+	Running    bool
 	// ExitCode is the container process's last exit code. Only meaningful when
 	// HasExited is true.
 	ExitCode int
@@ -2266,6 +2268,7 @@ func (c *Client) ObserveContainer(ctx context.Context, containerID string) (*Con
 	}
 	if st.ContainerID == "" {
 		st.ContainerID = containerID
+		st.IDInferred = true
 	}
 	if inspect.State != nil {
 		st.StartedAt = parseDockerTime(inspect.State.StartedAt)

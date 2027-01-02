@@ -81,7 +81,7 @@ func TestUpdateServerAdmissionDuringCommitLeavesConsistentPair(t *testing.T) {
 	require.Empty(t, rows, "the injected admission rolled back with the refused pair")
 
 	// The pair is still readable through the normal config entry point.
-	configSvc := NewConfigService(svc.store, nil, nil, nil, logger.New())
+	configSvc := NewConfigService(svc.store, nil, nil, nil, logger.New(), svc.admission)
 	_, err = configSvc.GetServerConfig(ctx, connect.NewRequest(&v1.GetServerConfigRequest{ServerId: server.ID}))
 	require.NoError(t, err)
 }

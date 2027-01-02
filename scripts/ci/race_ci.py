@@ -14,6 +14,8 @@ PACKAGE_PATTERNS = (
     "./internal/scheduler/", "./internal/docker/", "./internal/activity/",
     "./internal/metrics/", "./internal/proxy/", "./internal/db/", "./internal/ws/",
     "./internal/s3/", "./internal/snapshot/", "./internal/module/",
+    "./internal/app/panel/...", "./internal/integration/routing/", "./internal/platform/logger/",
+    "./internal/operation/",
 )
 TEST_FLAGS = ("-race", "-timeout", "35m", "-count=1")
 

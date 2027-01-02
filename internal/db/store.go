@@ -96,6 +96,7 @@ func NewSQLiteStore(cfg *config.Config) (*Store, error) {
 
 	if cfg.Database.AutoMigrate {
 		if err := store.Migrate(); err != nil {
+			_ = sqlDB.Close()
 			return nil, fmt.Errorf("failed to migrate database: %w", err)
 		}
 	}

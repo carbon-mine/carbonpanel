@@ -16,6 +16,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/proxy"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -66,7 +67,7 @@ func TestStageServerRoutingHoldsListenerChangeInExistingBatch(t *testing.T) {
 	createRoutingRPCListener(t, store, "secondary", 25566)
 	batch := openRoutingRPCBatch(t, store, "stage-ok")
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	resp, err := svc.StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
 		ServerId:              "stage-ok",
 		ProxyHostname:         "NEW.example.com",
@@ -100,7 +101,7 @@ func TestStageServerRoutingRefusesLiveCapableChange(t *testing.T) {
 	createRoutingRPCListener(t, store, "primary", 25565)
 	batch := openRoutingRPCBatch(t, store, "stage-live")
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_, err := svc.StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
 		ServerId:        "stage-live",
 		ProxyHostname:   "new.example.com",
@@ -124,7 +125,7 @@ func TestStageServerRoutingRequiresExistingBatch(t *testing.T) {
 	createRoutingRPCListener(t, store, "primary", 25565)
 	createRoutingRPCListener(t, store, "secondary", 25566)
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_, err := svc.StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
 		ServerId:        "stage-nobatch",
 		ProxyHostname:   "new.example.com",
@@ -153,7 +154,7 @@ func TestStageServerRoutingRefusesHostnameConflict(t *testing.T) {
 	}))
 	batch := openRoutingRPCBatch(t, store, "stage-other")
 
-	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	_, err := svc.StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
 		ServerId:        "stage-other",
 		ProxyHostname:   "play.example.com",
@@ -178,7 +179,7 @@ func TestUpdateServerRoutingReportsListenerFailure(t *testing.T) {
 	cfg.Proxy.Enabled = true
 	manager := proxy.NewManager(store, cfg, logger.New())
 
-	svc := NewProxyService(store, nil, nil, manager, cfg, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, manager, cfg, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	resp, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:        "live-fail",
 		ProxyHostname:   "new.example.com",
@@ -271,7 +272,8 @@ func TestStageServerRoutingReportsWhyTheBatchRefused(t *testing.T) {
 			batch := openRoutingRPCBatch(t, store, serverID)
 			reviewedID, reviewedRevision := tc.arrange(t, store, batch)
 
-			_, err := NewProxyService(store, nil, nil, nil, nil, nil, logger.New()).StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
+			admission := serverruntime.NewAdmissionCoordinator()
+			_, err := NewProxyService(store, nil, nil, nil, nil, nil, logger.New(), admission).StageServerRouting(ctx, connect.NewRequest(&v1.StageServerRoutingRequest{
 				ServerId:              serverID,
 				ProxyHostname:         "play.example.com",
 				ProxyListenerId:       "secondary",
@@ -285,7 +287,7 @@ func TestStageServerRoutingReportsWhyTheBatchRefused(t *testing.T) {
 			assert.Equal(t, strings.ReplaceAll(tc.want, "{batch}", batch.ID), refusal.Message())
 
 			if tc.stagedConfig {
-				_, err = NewConfigService(store, &config.Config{}, nil, nil, logger.New()).UpdateServerConfig(ctx, connect.NewRequest(&v1.UpdateServerConfigRequest{
+				_, err = NewConfigService(store, &config.Config{}, nil, nil, logger.New(), admission).UpdateServerConfig(ctx, connect.NewRequest(&v1.UpdateServerConfigRequest{
 					ServerId:              serverID,
 					Updates:               map[string]string{"motd": "later"},
 					Stage:                 true,

@@ -12,7 +12,7 @@ code_refs:
   - deploy/mcp/Dockerfile.mcp
   - deploy/panel/panel-image-smoke.sh
   - deploy/panel/compose/rehearse_panel_image.py
-  - cmd/carbon-panel/healthcheck.go
+  - internal/app/panel/config_healthcheck.go
   - .github/dependabot.yml
   - scripts/panel-image-smoke.sh
 sources:

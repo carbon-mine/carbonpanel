@@ -16,9 +16,11 @@ import (
 type locatorStore struct {
 	nodes map[string]*models.Node
 	err   error
+	reads int
 }
 
 func (s *locatorStore) GetNode(_ context.Context, id string) (*models.Node, error) {
+	s.reads++
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -106,6 +108,58 @@ func TestLocatorExecutorFor(t *testing.T) {
 
 	if _, err := loc.ExecutorFor(ctx, "remote"); !errors.Is(err, ErrUnknownNode) {
 		t.Fatalf("ExecutorFor(remote) error = %v, want ErrUnknownNode", err)
+	}
+}
+
+func TestLocatorClosedPoolRejectsFallback(t *testing.T) {
+	store := &locatorStore{nodes: map[string]*models.Node{
+		"local-id": {ID: "local-id", IsLocal: true},
+	}}
+	local := &Client{}
+	pool := NewClientPool(store, local, nil)
+	clients := NewLocator(pool, local, nil)
+	executors := NewExecutorLocator(pool, &locatorExecutor{}, nil)
+	if got, err := clients.For(t.Context(), "local-id"); err != nil || got != local {
+		t.Fatalf("stored local node did not resolve to the pool default: %p, %v", got, err)
+	}
+	if err := pool.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reads := store.reads
+	for _, id := range []string{"", "local", pool.GetDefaultNodeID(), "local-id", "missing"} {
+		if got, err := clients.For(t.Context(), id); got != nil || !errors.Is(err, errClientPoolClosed) {
+			t.Errorf("For(%q) after Close = %p, %v; want nil, errClientPoolClosed", id, got, err)
+		}
+		if got, err := executors.ExecutorFor(t.Context(), id); got != nil || !errors.Is(err, errClientPoolClosed) {
+			t.Errorf("ExecutorFor(%q) after Close = %T, %v; want nil, errClientPoolClosed", id, got, err)
+		}
+	}
+	if store.reads != reads {
+		t.Errorf("got %d node lookups after Close, want none", store.reads-reads)
+	}
+}
+
+func TestLocatorOpenPoolLookupFailure(t *testing.T) {
+	lookupErr := errors.New("lookup failed")
+	pool := NewClientPool(&locatorStore{err: lookupErr}, nil, nil)
+	local, executor := &Client{}, &locatorExecutor{}
+	clients := NewLocator(pool, local, nil)
+	executors := NewExecutorLocator(pool, executor, nil)
+	if got, err := clients.For(t.Context(), "local"); err != nil || got != local {
+		t.Errorf("For(local) = %p, %v; want local fallback", got, err)
+	}
+	if got, err := executors.ExecutorFor(t.Context(), "local"); err != nil || got != executor {
+		t.Errorf("ExecutorFor(local) = %T, %v; want local fallback", got, err)
+	}
+	if got, err := clients.For(t.Context(), "remote"); got != nil || !errors.Is(err, ErrUnknownNode) || !errors.Is(err, lookupErr) {
+		t.Errorf("For(remote) = %p, %v; want nil, ErrUnknownNode wrapping lookup error", got, err)
+	}
+	if got, err := executors.ExecutorFor(t.Context(), "remote"); got != nil || !errors.Is(err, ErrUnknownNode) || !errors.Is(err, lookupErr) {
+		t.Errorf("ExecutorFor(remote) = %T, %v; want nil, ErrUnknownNode wrapping lookup error", got, err)
+	}
+	if err := pool.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -61,7 +61,7 @@ func NewExecutorLocator(pool *ClientPool, local Executor, store NodeStore) *Loca
 }
 
 // For resolves the Docker client for nodeID. A specified remote node never
-// falls back to the local daemon: the caller gets ErrUnknownNode instead.
+// falls back to the local daemon. A closed pool stops resolution for all nodes.
 func (l *Locator) For(ctx context.Context, nodeID string) (*Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -73,6 +73,9 @@ func (l *Locator) For(ctx context.Context, nodeID string) (*Client, error) {
 		cli, err := l.pool.GetClientStrictContext(ctx, nodeID)
 		if cancelErr := ctx.Err(); cancelErr != nil {
 			return nil, cancelErr
+		}
+		if errors.Is(err, errClientPoolClosed) {
+			return nil, err
 		}
 		if err == nil && cli != nil {
 			return cli, nil
@@ -105,6 +108,9 @@ func (l *Locator) ExecutorFor(ctx context.Context, nodeID string) (Executor, err
 		cli, err := l.pool.GetClientStrictContext(ctx, nodeID)
 		if cancelErr := ctx.Err(); cancelErr != nil {
 			return nil, cancelErr
+		}
+		if errors.Is(err, errClientPoolClosed) {
+			return nil, err
 		}
 		if err == nil && cli != nil {
 			return cli, nil

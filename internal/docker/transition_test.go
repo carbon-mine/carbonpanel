@@ -133,6 +133,34 @@ func TestReleaseNotifiesButQuietReleaseDoesNot(t *testing.T) {
 	reacquired.Release()
 }
 
+func TestTransitionNotifierCanResetDuringRelease(t *testing.T) {
+	t.Cleanup(func() { SetTransitionEndNotifier(nil) })
+	// Reentry proves the callback does not run under the transition lock.
+	notified := false
+	SetTransitionEndNotifier(func(string) { SetTransitionEndNotifier(nil); notified = true })
+	first, err := TryBeginServerTransition(t.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Release()
+	if !notified {
+		t.Fatal("missing release notification")
+	}
+
+	// Race detector: a final in-flight release can overlap panel teardown.
+	for range 100 {
+		tr, err := TryBeginServerTransition(t.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		SetTransitionEndNotifier(func(string) {})
+		done := make(chan struct{})
+		go func() { tr.Release(); close(done) }()
+		SetTransitionEndNotifier(nil)
+		<-done
+	}
+}
+
 func TestWaitForServerTransitionWaitsUntilReleased(t *testing.T) {
 	transition, err := TryBeginServerTransition("srv-wait")
 	if err != nil {

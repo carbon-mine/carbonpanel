@@ -149,7 +149,9 @@ To avoid CSS specificity regressions, all styling is strictly compiled inside Ta
 
 ## 4. Backend Service Architecture (Go)
 
-The backend daemon in `cmd/carbon-panel` coordinates several loosely-coupled subsystems:
+`cmd/carbon-panel` exits with the status returned by `panel.Run`. The daemon's
+composition root is `internal/app/panel`: it owns startup, shared dependencies
+and shutdown.
 
 ```
 carbon-panel/
@@ -159,6 +161,7 @@ carbon-panel/
 │   └── status/           # CLI health probe utility
 ├── internal/
 │   ├── alias/            # DNS and host alias resolution
+│   ├── app/panel/        # Daemon composition and resource lifetime
 │   ├── auth/             # Token issue, validation, OIDC, and password hashing
 │   ├── cache/            # In-memory LRU and object caching
 │   ├── command/          # Server command queue and executor
@@ -264,6 +267,13 @@ Five internal seams concentrate node-to-daemon resolution, lifecycle ownership, 
 [ADR 0061](docs/adr/0061-repository-layout.md) defines the proposed layout.
 The following are current entry points, not proposed package names:
 
+- **Daemon startup:** [Run](internal/app/panel/app.go) handles the result of
+  [configuration and offline commands](internal/app/panel/config.go). For a
+  serving panel it reserves [listeners](internal/app/panel/transport.go), then
+  passes one [node admission coordinator](docs/adr/0014-in-process-admission.md)
+  to [runtime assembly](internal/app/panel/runtime.go), [RPC construction](internal/rpc/server.go)
+  and [reconciliation](internal/app/panel/reconcile.go). The [lifecycle](internal/app/panel/lifecycle.go)
+  releases registered resources in reverse order, including on startup errors.
 - **Scheduled start:** follow `executeStartTask` in [the scheduler](internal/scheduler/scheduler.go).
   [TestScheduledStartPreservesRoutingClaim](internal/scheduler/scheduled_lifecycle_claim_test.go)
   checks that the start preserves the routing claim.

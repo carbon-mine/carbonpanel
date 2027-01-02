@@ -24,6 +24,7 @@ import (
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/platform/upload"
 	"carbonmine.dev/panel/internal/serverarchive"
+	"carbonmine.dev/panel/internal/serverruntime"
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -743,7 +744,7 @@ func newArchiveRecoveryService(t *testing.T, store *db.Store, env *archiveRecove
 	cfg.Docker.Host = env.dockerHost
 	dockerCli, err := docker.NewClient(env.dockerHost, env.log)
 	require.NoError(t, err)
-	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, env.log, nil, nil, nil)
+	svc := NewServerService(store, dockerCli, nil, cfg, nil, nil, nil, nil, nil, env.log, nil, nil, nil, serverruntime.NewAdmissionCoordinator())
 	svc.hostPortBound = func(int) bool { return false }
 	svc.hostMemoryMB = func(context.Context, string) (int64, error) { return 16 * 1024, nil }
 	uploads := upload.NewManager(uploadDir, time.Hour, 32<<20, env.log)

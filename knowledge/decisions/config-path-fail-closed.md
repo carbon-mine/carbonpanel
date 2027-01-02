@@ -7,7 +7,7 @@ owners: [oss-runtime]
 code_refs:
   - internal/config/config.go
   - internal/config/config_path_test.go
-  - cmd/carbon-panel/main.go
+  - internal/app/panel/config.go
 sources:
   - title: Configuration guide
     resource: ../../website/src/content/docs/configuration.mdx
@@ -25,8 +25,9 @@ refused before it is opened. When nothing is found there, startup and every offl
 mode (`-restore-panel-backup`, `-operations`) stop with an error that names
 the path. Only an omitted `-config` searches `config.DefaultSearchPaths`
 (`.`, `./config`, `/etc/carbon-panel`) and may run on defaults plus
-`CARBONPANEL_*` overrides. `main` detects an explicit flag with `flag.Visit`
-and logs `Config.Source()`, or warns when no file was found.
+`CARBONPANEL_*` overrides. `parseCommand` detects an explicit flag with
+`FlagSet.Visit`. `configure` refuses an explicit blank path before loading.
+`configureLogger` logs `Config.Source()` or warns when no file was found.
 
 # Alternatives
 

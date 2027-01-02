@@ -44,17 +44,8 @@ type ProxyService struct {
 	logStreamer  *logger.LogStreamer
 }
 
-// SetAdmissionCoordinator supplies the shared in-process start gate. A routing
-// change that recreates a running container can start it on the node, so it
-// must contend with ordinary starts there (OSS-405).
-func (s *ProxyService) SetAdmissionCoordinator(c *serverruntime.AdmissionCoordinator) {
-	if c != nil {
-		s.admission = c
-	}
-}
-
 // NewProxyService creates a new proxy service
-func NewProxyService(store *storage.Store, dockerClient *docker.Client, pool *docker.ClientPool, proxyManager *proxy.Manager, cfg *config.Config, logStreamer *logger.LogStreamer, log *logger.Logger) *ProxyService {
+func NewProxyService(store *storage.Store, dockerClient *docker.Client, pool *docker.ClientPool, proxyManager *proxy.Manager, cfg *config.Config, logStreamer *logger.LogStreamer, log *logger.Logger, admission *serverruntime.AdmissionCoordinator) *ProxyService {
 	if pool == nil && dockerClient != nil {
 		pool = docker.NewClientPool(store, dockerClient, log)
 	}
@@ -64,7 +55,7 @@ func NewProxyService(store *storage.Store, dockerClient *docker.Client, pool *do
 		pool:         pool,
 		proxyManager: proxyManager,
 		config:       cfg,
-		admission:    serverruntime.NewAdmissionCoordinator(),
+		admission:    admission,
 		log:          log,
 		logStreamer:  logStreamer,
 	}

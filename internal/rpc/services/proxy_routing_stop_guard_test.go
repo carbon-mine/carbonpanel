@@ -23,6 +23,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 // newProxyRoutingDockerFixture points ProxyService at a loopback Docker API
@@ -62,7 +63,7 @@ func newProxyRoutingDockerFixture(t *testing.T, containerID, containerState stri
 	t.Cleanup(func() { _ = cli.Close() })
 
 	pool := docker.NewClientPool(store, cli, logger.New())
-	svc := NewProxyService(store, cli, pool, nil, &config.Config{}, nil, logger.New())
+	svc := NewProxyService(store, cli, pool, nil, &config.Config{}, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 	// Client construction and version negotiation are fixture setup.
 	atomic.StoreInt32(&calls.inspections, 0)
 	atomic.StoreInt32(&calls.mutations, 0)
@@ -198,7 +199,7 @@ func TestUpdateServerRoutingRequireStoppedAllowsConfirmedStoppedModeSwitch(t *te
 		ProxyHostname: "old.example.com", ProxyListenerID: "primary",
 	}
 	createRoutingGuardServer(t, store, server)
-	svc := NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 
 	resp, err := svc.UpdateServerRouting(ctx, connect.NewRequest(&v1.UpdateServerRoutingRequest{
 		ServerId:       server.ID,
@@ -274,7 +275,7 @@ func TestUpdateServerRoutingLegacyCallerSkipsBrowserGuard(t *testing.T) {
 		ProxyHostname: "old.example.com", ProxyListenerID: "primary",
 	}
 	createRoutingGuardServer(t, store, server)
-	svc := NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New())
+	svc := NewProxyService(store, nil, nil, nil, &config.Config{}, nil, logger.New(), serverruntime.NewAdmissionCoordinator())
 
 	transition, err := beginServerLifecycleTransition(server.ID)
 	require.NoError(t, err)

@@ -63,6 +63,7 @@ on:
       - 'internal/config/**'
       - 'internal/buildinfo/**'
       - 'cmd/carbon-panel/**'
+      - 'internal/app/panel/**'
       - 'cmd/carbon-storage/**'
       - 'proto/carbonpanel/v1/server.proto'
       - 'proto/carbonpanel/v1/common.proto'

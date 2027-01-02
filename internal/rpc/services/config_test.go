@@ -24,6 +24,7 @@ import (
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
+	"carbonmine.dev/panel/internal/serverruntime"
 )
 
 func setupConfigTestService(t *testing.T) (*ConfigService, *storage.Store) {
@@ -44,7 +45,7 @@ func setupConfigTestService(t *testing.T) (*ConfigService, *storage.Store) {
 	if err := store.Migrate(); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}
-	return NewConfigService(store, &config.Config{}, nil, nil, logger.New()), store
+	return NewConfigService(store, &config.Config{}, nil, nil, logger.New(), serverruntime.NewAdmissionCoordinator()), store
 }
 
 func mountConfigTestClient(t *testing.T, svc *ConfigService) carbonpanelv1connect.ConfigServiceClient {
