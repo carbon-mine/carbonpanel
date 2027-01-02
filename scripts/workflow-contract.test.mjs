@@ -543,6 +543,94 @@ test('PR cross-engine smoke can omit the unused component fixture', () => {
   assert.throws(() => parseA11yOptions(['--packaged-routes-only']), /requires Firefox or WebKit route smoke/);
 });
 
+test('Chromium trials run the original six journeys once, never a subset selected by scope', () => {
+  const jobs = Bun.YAML.parse(read('ci.yml')).jobs;
+  const select = jobs.scope.steps.find(step => step.id === 'chromium');
+  assert.equal(select.if, "github.event_name == 'pull_request'");
+  assert.equal(select.env.HEAD_REPOSITORY, '${{ github.event.pull_request.head.repo.full_name }}');
+  assert.equal(select.run, 'python3 -m scripts.ci.chromium_trial select >> "$GITHUB_OUTPUT"');
+  for (const key of ['chromium_layout', 'chromium_matrix']) {
+    assert.equal(jobs.scope.outputs[key], '${{ steps.chromium.outputs.' + key + ' }}');
+  }
+  const browser = jobs['test-frontend-a11y'];
+  assert.deepEqual(browser.needs, ['scope', 'chromium-build']);
+  assert.equal(browser.strategy['fail-fast'], false);
+  const include = browser.strategy.matrix.include.match(/^\$\{\{ fromJSON\(github\.event_name != 'pull_request' && '([^']+)' \|\| needs\.scope\.outputs\.chromium_matrix\) \}\}$/);
+  assert.ok(include);
+  const install = browser.steps.findIndex(step => step.run === 'bunx playwright install --with-deps chromium');
+  assert.ok(install > 0);
+  assert.equal(browser.steps[install].if, undefined);
+  assert.match(browser.steps[0].run, /PLAYWRIGHT_BROWSERS_PATH=\$RUNNER_TEMP\//);
+  const journeys = browser.steps.slice(install + 1);
+  const harness = 'scripts/manual-review/e2e';
+  assert.deepEqual(journeys.map(step => [step['working-directory'], step.run, step.env]), [
+    [harness, 'node a11y-check.mjs', undefined],
+    [harness, 'node native-map-viewport-check.mjs', undefined],
+    [harness, 'node worldview-scoped-denial-check.mjs', undefined],
+    [harness, 'node worldview-five-state-matrix.mjs', undefined],
+    ['web', 'node e2e/oidc-admin-linking.mjs', undefined],
+    ['web', 'bun test --conditions=browser e2e/oss-245-diagnostics-reconnect.spec.ts', { OSS245_LIVE_BROWSER: '1' }],
+  ]);
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  for (const [index, layout] of ['A', 'B', 'C'].entries()) {
+    const result = spawnSync(python, ['-m', 'scripts.ci.chromium_trial', 'select'], {
+      cwd: root, encoding: 'utf8', env: {
+        ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_RUN_ATTEMPT: String(index + 1),
+        HEAD_REPOSITORY: 'carbon-mine/carbonpanel', GITHUB_REPOSITORY: 'carbon-mine/carbonpanel',
+        GITHUB_HEAD_REF: 'ci/oss-600-chromium-experiment', GITHUB_BASE_REF: 'ci/oss-588-current-base',
+      },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const [variant, output] = result.stdout.trim().split(/\r?\n/);
+    assert.equal(variant, `chromium_layout=${layout}`);
+    const rows = JSON.parse(output.match(/^chromium_matrix=(.+)$/)[1]);
+    if (layout === 'A') assert.deepEqual(rows, JSON.parse(include[1]), 'main keeps the combined lane');
+    assert.deepEqual(rows.map(row => browser.name.replace('${{ matrix.suite }}', row.suite)), layout === 'A'
+      ? ['Browser / Accessibility, World View, OIDC & Recovery']
+      : ['Browser / Accessibility', 'Browser / World View, OIDC & Recovery']);
+    const assignments = rows.map(row => journeys.filter(step => step.if.match(/^matrix\.lane != '([a-z]+)'$/)[1] !== row.lane));
+    assert.deepEqual(assignments, layout === 'A' ? [journeys] : [journeys.slice(0, 1), journeys.slice(1)]);
+  }
+});
+
+test('only Chromium C consumes a verified same-attempt build before any browser command', () => {
+  const jobs = Bun.YAML.parse(read('ci.yml')).jobs;
+  const producer = jobs['chromium-build'];
+  const browser = jobs['test-frontend-a11y'];
+  const shared = "needs.scope.outputs.chromium_layout == 'C'";
+  assert.equal(producer.needs, 'scope');
+  assert.equal(producer.if, `github.event_name == 'pull_request' && ${shared}`);
+  assert.equal(producer.outputs.digest, '${{ steps.build.outputs.digest }}');
+  for (const job of [producer, browser]) {
+    assert.equal(job['runs-on'], 'ubuntu-24.04');
+    assert.equal(job['continue-on-error'], undefined);
+    assert.ok(job.steps.every(step => !('continue-on-error' in step)));
+    const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+    assert.deepEqual(checkout.with, { ref: '${{ github.sha }}', 'persist-credentials': false });
+  }
+  const local = browser.steps.findIndex(step => step.run === 'bun run build');
+  const [build, download, verify, harness] = browser.steps.slice(local);
+  assert.equal(build.if, "needs.scope.outputs.chromium_layout != 'C'");
+  assert.deepEqual(producer.steps.slice(0, -3), browser.steps.slice(1, local));
+  const [production, fingerprint, upload] = producer.steps.slice(-3);
+  assert.deepEqual({ ...production, if: build.if }, build);
+  assert.equal(production.if, undefined);
+  assert.equal(fingerprint.id, 'build');
+  assert.equal(fingerprint.run, 'python3 -m scripts.ci.chromium_trial fingerprint');
+  assert.match(upload.uses, /^actions\/upload-artifact@[a-f0-9]{40}$/);
+  assert.equal(upload.with.name, 'chromium-build-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}');
+  assert.equal(upload.with.path, 'web/build');
+  assert.equal(upload.with['include-hidden-files'], true);
+  assert.equal(upload.with['if-no-files-found'], 'error');
+  assert.equal(download.if, shared);
+  assert.match(download.uses, /^actions\/download-artifact@[a-f0-9]{40}$/);
+  assert.deepEqual(download.with, { name: upload.with.name, path: '${{ runner.temp }}/chromium-build' });
+  assert.equal(verify.if, shared);
+  assert.equal(verify.env.BUILD_DIGEST, '${{ needs.chromium-build.outputs.digest }}');
+  assert.equal(verify.run, 'python3 -m scripts.ci.chromium_trial verify');
+  assert.equal(harness.run, 'bun install --frozen-lockfile');
+});
+
 test('developer launcher skips only on affirmative verified PR scope', () => {
   const source = read('build-inputs.yml');
   const inspector = jobSection(source, 'module-scope');
@@ -586,7 +674,8 @@ test('fixed CI job IDs retain distinct category and suite names and the required
     'lint-proto': 'Protocol / Lint',
     'proto-breaking': 'Protocol / Breaking Changes',
     'test-frontend': 'Frontend / Quality & Build',
-    'test-frontend-a11y': 'Browser / Accessibility, World View, OIDC & Recovery',
+    'chromium-build': 'Browser / Chromium Build',
+    'test-frontend-a11y': 'Browser / ${{ matrix.suite }}',
     'test-frontend-a11y-cross-engine': 'Browser / Firefox & WebKit',
     'test-landing': 'Documentation / Landing Page',
     knowledge: 'Documentation / Knowledge Base',
@@ -605,11 +694,17 @@ test('merge groups run the unfiltered CI gate on the exact combined commit', () 
   assert.match(gate, /^    if: always\(\) && \(github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\)$/m);
   assert.match(gate, /^    permissions: \{\}$/m);
   const dependencies = [...gate.matchAll(/^      - ([a-z][a-z0-9-]*)$/gm)].map(([, id]) => id);
-  assert.deepEqual(dependencies.sort(), [...byId.keys()].filter((id) => id !== 'merge-queue-gate').sort());
+  assert.equal(dependencies.length, 17);
+  assert.deepEqual(dependencies.sort(), [...byId.keys()].filter((id) => !['merge-queue-gate', 'chromium-build'].includes(id)).sort());
 
   const prAndMainOnly = [];
   for (const [id, block] of byId) {
-    if (id === 'merge-queue-gate') continue;
+    if (id === 'merge-queue-gate' || id === 'chromium-build') continue;
+    if (id === 'test-frontend-a11y') {
+      assert.match(block, /^    if: >-\n      !cancelled\(\) && github\.event_name != 'merge_group' && needs\.scope\.result == 'success' &&\n      needs\.chromium-build\.result == \(needs\.scope\.outputs\.chromium_layout == 'C' && 'success' \|\| 'skipped'\)$/m);
+      prAndMainOnly.push(id);
+      continue;
+    }
     const jobCondition = block.match(/^    if: (.+)$/m)?.[1];
     if (!jobCondition) continue;
     const expected = "github.event_name != 'merge_group'" +
@@ -675,7 +770,7 @@ test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', ()
     return result;
   };
 
-  const passing = { scope: 'success', 'test-backend': 'success', 'test-race': 'success' };
+  const passing = Object.fromEntries([...gate.matchAll(/^      - ([a-z][a-z0-9-]*)$/gm)].map(([, id]) => [id, 'success']));
   const scheduledSkips = { ...passing, 'test-race': 'skipped' };
   assert.equal(evaluate('pull_request', passing).status, 0);
   assert.equal(evaluate('merge_group', scheduledSkips).status, 0);
@@ -687,6 +782,18 @@ test('the CI gate refuses failed, cancelled, or unexpectedly skipped checks', ()
   }
   assert.equal(evaluate('merge_group', { ...passing, 'test-race': 'cancelled' }).status, 1);
   assert.equal(evaluate('merge_group', {}).status, 1);
+  const browsers = ['test-frontend-a11y', 'test-frontend-a11y-cross-engine'];
+  const noBrowsers = { ...scheduledSkips, ...Object.fromEntries(browsers.map(id => [id, 'skipped'])) };
+  assert.equal(evaluate('merge_group', noBrowsers).status, 0);
+  assert.equal(evaluate('pull_request', noBrowsers, 'true').status, 1);
+  for (const job of ['scope', ...browsers]) {
+    const missing = { ...passing };
+    delete missing[job];
+    assert.equal(evaluate('pull_request', missing).status, 1);
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(evaluate('pull_request', { ...passing, [job]: result }, 'true').status, 1);
+    }
+  }
   assert.equal(evaluate('pull_request', scheduledSkips, 'true').status, 0);
   assert.equal(evaluate('pull_request', { ...scheduledSkips, scope: 'failure' }, 'true').status, 1);
   assert.equal(evaluate('pull_request', { ...scheduledSkips, 'test-backend': 'skipped' }, 'true').status, 1);

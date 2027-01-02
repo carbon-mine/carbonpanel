@@ -9,7 +9,7 @@ code_refs: [
   .github/workflows/registry-mirror.yml, .github/workflows/build-inputs.yml,
   scripts/ci/module_build_scope.py, scripts/ci/test_module_build_scope.py,
   scripts/ci/ci_scope.py, scripts/ci/test_ci_scope.py, scripts/ci/race_matrix.py,
-  scripts/ci/race_ci.py, scripts/ci/test_race_ci.py,
+  scripts/ci/race_ci.py, scripts/ci/test_race_ci.py, scripts/ci/chromium_trial.py, scripts/ci/test_chromium_trial.py,
   scripts/workflow-contract.test.mjs, scripts/ci/python-discovery.test.mjs]
 sources:
   - title: GitHub required status check behavior
@@ -31,9 +31,10 @@ sources:
   parents and the diff to its base touches only allowlisted presentation files.
   Count both sides of a rename. A missing object, unrecognized path, empty diff
   or unavailable comparison retains full PR checks.
-- Frontend scope is observation-only. Report internal test and Go candidates
-  from the same verified diff, requiring regular files without mode changes.
-  Keep the active frontend scope full; candidate summaries never authorize skips.
+- Frontend scope stays full. Only report internal test and Go candidates from
+  the same verified diff, requiring regular files without mode changes.
+- Scope Chromium trials to the exact same-repository PR pair. Keep six journeys
+  under `test-frontend-a11y`; verify shared builds against a revision and attempt digest.
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
   checks, publication contracts and the established merge-group policy.
   Partition the long services race package on PRs from its compiled test inventory.
