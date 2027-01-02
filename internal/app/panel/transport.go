@@ -24,6 +24,7 @@ import (
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
+	"carbonmine.dev/panel/internal/operation"
 	"carbonmine.dev/panel/internal/platform/logger"
 	"carbonmine.dev/panel/internal/rpc"
 	"github.com/moby/moby/api/types/container"
@@ -303,6 +304,10 @@ func stopManagedContainer(ctx context.Context, log *logger.Logger, store *storag
 	if current.NodeID != server.NodeID || current.ContainerID != server.ContainerID || server.ContainerID == "" {
 		return errors.New("container identity missing or changed")
 	}
+	// Recovery can retain a durable lock without an in-process transition.
+	if err := store.AssertNoServerOperation(ctx, current.ID); err != nil {
+		return err
+	}
 	cli, err := pool.GetClientForShutdown(ctx, server.NodeID)
 	if err != nil {
 		return err
@@ -328,10 +333,14 @@ func stopManagedContainer(ctx context.Context, log *logger.Logger, store *storag
 	if state == nil || !state.Running || state.Paused || state.Dead || (state.Status != container.StateRunning && state.Status != container.StateRestarting) {
 		return errors.New("container is not confirmed active")
 	}
-	if err := ctx.Err(); err != nil {
+	// Inspection leaves time for another operation to claim the server.
+	// Only the journal owner may issue the stop commands.
+	return operation.RunJournaled(ctx, store, log, current, "stop", "", func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		log.Info("Stopping managed container for server: %s", current.Name)
+		_, err := cli.StopContainer(ctx, actual.ID)
 		return err
-	}
-	log.Info("Stopping managed container for server: %s", current.Name)
-	_, err = cli.StopContainer(ctx, actual.ID)
-	return err
+	})
 }
