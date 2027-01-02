@@ -12,7 +12,7 @@ const root = resolve(import.meta.dir, '../..');
 // These scripts need arguments or a direct __main__ call. Importing them
 // with unittest would silently select zero tests.
 const standalone = new Map([
-	['scripts/test_node_installer_fixture.py', 'scripts/test_node_installer_fixture.py'],
+	['-m deploy.node.installer.test_node_installer_fixture', 'deploy/node/installer/test_node_installer_fixture.py'],
 	['scripts/test-ignore-policies.py --docker', 'scripts/test-ignore-policies.py'],
 	['scripts/test_mcp_real_binary.py --help | grep -F -- --binary', 'scripts/test_mcp_real_binary.py'],
 	['-m scripts.mcp.test_mcp_real_binary --binary "$RUNNER_TEMP/carbonpanel-mcp" --evidence validation/mcp/mcp-real-binary-smoke.json', 'scripts/mcp/test_mcp_real_binary.py']
@@ -27,6 +27,10 @@ function registrations(workflows) {
 				// Require literal commands; do not interpret heredocs as shell code.
 				if (!run || run.includes('<<')) continue;
 				for (const line of run.replace(/\\\r?\n/g, ' ').split('\n')) {
+					if (line.trim() === 'bash deploy/node/lxc/run-fixtures.sh') {
+						paths.add('deploy/node/lxc/tests/test_node_lxc.py');
+						continue;
+					}
 					const command = line.trim().match(/^python3?\s+(.+)$/)?.[1];
 					if (!command) continue;
 					if (standalone.has(command)) {
@@ -36,7 +40,7 @@ function registrations(workflows) {
 					const args = command.split(/\s+/);
 					if (args[0] !== '-m' || args[1] !== 'unittest') continue;
 					const names = args.slice(2).filter(name => name !== '-v');
-					if (!names.every(name => /^scripts(?:\.\w+)*\.test_\w+$/.test(name))) continue;
+					if (!names.every(name => /^(?:scripts|deploy)(?:\.\w+)*\.test_\w+$/.test(name))) continue;
 					for (const name of names) {
 						const path = name.replaceAll('.', '/') + '.py';
 						if (!standalonePaths.has(path)) paths.add(path);
@@ -65,7 +69,7 @@ test('partial runs, standalone commands passed to unittest and heredocs do not r
 	const commands = [
 		'python3 scripts/website/test_showcase_assets.py ShowcaseAssetsTest',
 		'python3 -m unittest scripts.mcp.test_mcp_real_binary',
-		'python3 -m unittest scripts.test_node_installer_fixture',
+		'python3 -m unittest deploy.node.installer.test_node_installer_fixture',
 		'python3 -m unittest scripts.test_pilot -k only_one',
 		"cat <<'EOF'\npython3 -m unittest scripts.test_pilot\nEOF"
 	];
@@ -89,11 +93,27 @@ test('demo workflow selects its Python family, not unrelated files', () => {
 	}
 });
 
-test('tracked script test suites have explicit workflow commands', () => {
-	const tracked = execFileSync('git', ['ls-files', '-z', '--', '.github/workflows', 'scripts'], {
+test('deployment registration distinguishes unittest modules from standalone fixtures', () => {
+	const run = [
+		'python3 -m unittest deploy.node.vm.test_node_vm_build scripts.node.test_node_vm_arm64_acceptance',
+		'python3 -m unittest deploy.node.installer.test_node_installer_fixture',
+		'# bash deploy/node/lxc/run-fixtures.sh',
+	].join('\n');
+	const commands = text => [...registrations([{ jobs: { checks: { steps: [{ run: text }] } } }])];
+	assert.deepEqual(commands(run), [
+		'deploy/node/vm/test_node_vm_build.py', 'scripts/node/test_node_vm_arm64_acceptance.py'
+	]);
+	assert.deepEqual(commands('python3 -m deploy.node.installer.test_node_installer_fixture'),
+		['deploy/node/installer/test_node_installer_fixture.py']);
+	assert.deepEqual(commands('bash deploy/node/lxc/run-fixtures.sh'),
+		['deploy/node/lxc/tests/test_node_lxc.py']);
+});
+
+test('tracked script and deployment test suites have explicit workflow commands', () => {
+	const tracked = execFileSync('git', ['ls-files', '-z', '--', '.github/workflows', 'scripts', 'deploy'], {
 		cwd: root, encoding: 'utf8'
 	}).split('\0');
-	const suites = tracked.filter(path => path.startsWith('scripts/') && /\/(?:test[_-].+|.+\.test)\.py$/.test(path));
+	const suites = tracked.filter(path => /^(scripts|deploy)\//.test(path) && /\/(?:test[_-].+|.+\.test)\.py$/.test(path));
 	assert.ok(suites.length > 0, 'empty Python test inventory');
 	const workflows = tracked.filter(path => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path));
 	const registered = registrations(workflows.map(path => Bun.YAML.parse(readFileSync(resolve(root, path), 'utf8'))));

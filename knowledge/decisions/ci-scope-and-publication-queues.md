@@ -27,7 +27,9 @@ sources:
 # Decision
 
 - Move PR and main toolchain path filters with the generated console client.
-- Register Python suites in workflow commands; path filters alone do not run tests.
+- Register `scripts/` and `deploy/` Python suites in workflow commands. Use the
+  installer fixture’s module entry point and LXC’s offline runner; importing a
+  standalone check with unittest does not run it. Filters alone are not coverage.
 - Always trigger Continuous Integration for pull requests and merge groups.
   Keep the single required Merge Queue Gate and its explicit dependency checks.
 - Skip PR-only Go race and Windows checks for presentation changes only when
