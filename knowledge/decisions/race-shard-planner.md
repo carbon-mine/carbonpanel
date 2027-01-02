@@ -29,5 +29,7 @@ sources:
   with bounded concurrency. Compare the union against baseline events; command
   times and per-process peak RSS are not additive runner costs.
 
-Keep the [PR and publication policy](ci-scope-and-publication-queues.md)
-unchanged until paired hosted runs prove coverage and timing improvements.
+- [Hosted package comparisons](../../docs/research/race-packages.md) favor two
+  package lanes with two workers for the next trial, not a default rollout.
+  Keep the original single packages lane as the contention control and retain
+  [main and publication behavior](ci-scope-and-publication-queues.md).
