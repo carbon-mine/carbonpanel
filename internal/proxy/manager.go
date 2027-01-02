@@ -867,6 +867,11 @@ func routableModulePort(port *v1.ModulePort) bool {
 // AddModuleRoute adds a proxy route for a module's ports
 // Modules use their own ports on the same hostname as their parent server
 func (m *Manager) AddModuleRoute(module *db.Module, server *db.Server) error {
+	return m.AddModuleRouteContext(context.Background(), module, server)
+}
+
+// AddModuleRouteContext restores a module's routes using the caller's inspection budget.
+func (m *Manager) AddModuleRouteContext(ctx context.Context, module *db.Module, server *db.Server) error {
 	if !m.config.Enabled || server.ProxyHostname == "" || !slices.ContainsFunc(module.Ports, routableModulePort) {
 		return nil
 	}
@@ -875,17 +880,23 @@ func (m *Manager) AddModuleRoute(module *db.Module, server *db.Server) error {
 	defer m.mu.Unlock()
 
 	// Get the container IP first
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if module.ContainerID == "" {
 		return fmt.Errorf("module has no container ID")
 	}
 
-	containerIP, err := m.GetContainerIP(module.ContainerID)
+	containerIP, err := GetContainerIPContext(ctx, m.dockerClient, module.ContainerID, m.networkName)
 	if err != nil {
 		return fmt.Errorf("failed to get module container IP: %w", err)
 	}
 
 	// Add routes for all proxy-enabled ports
 	for _, port := range module.Ports {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if !routableModulePort(port) {
 			continue
 		}

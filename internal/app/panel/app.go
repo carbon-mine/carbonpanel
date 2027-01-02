@@ -28,20 +28,23 @@ func Run() int {
 	if boot == nil {
 		return code
 	}
-	if err := servePanel(ctx, &life, boot); err != nil {
+	if err := servePanel(ctx, &life, boot, nil); err != nil {
 		boot.log.Error("Panel failed: %v", err)
 		return 1
 	}
 	return 0
 }
 
-func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap) error {
+func servePanel(ctx context.Context, life *lifecycle, boot *bootstrap, interrupts chan os.Signal) error {
 	if life == nil || boot == nil || boot.cfg == nil || boot.log == nil || boot.store == nil || boot.dockerClient == nil {
 		return fmt.Errorf("incomplete panel bootstrap")
 	}
 	listeners, err := bindTransport(ctx, life, boot.cfg)
 	if err != nil {
 		return err
+	}
+	if interrupts != nil {
+		listeners.quit = interrupts
 	}
 	startupCtx, finishStartup := listeners.watchStartup(ctx, life)
 	defer finishStartup()

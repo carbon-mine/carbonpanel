@@ -196,7 +196,7 @@ func TestMalformedNodeControlFailsBeforeRuntimeAndRPC(t *testing.T) {
 	}
 	cfg.NodeControl.ServerCertFile, cfg.NodeControl.ServerKeyFile = invalid, invalid
 	cfg.NodeControl.ClientCAFile, cfg.NodeControl.ClientCAKeyFile = invalid, invalid
-	err := servePanel(t.Context(), life, boot)
+	err := servePanel(t.Context(), life, boot, nil)
 	life.close()
 	if err == nil || !strings.Contains(err.Error(), "load node control server certificate") {
 		t.Fatalf("expected certificate refusal, got %v", err)

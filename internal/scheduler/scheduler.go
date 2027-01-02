@@ -414,7 +414,7 @@ func (s *Scheduler) StartContext(ctx context.Context) error {
 	// publication, a running task row has no recovery retry in the loop.
 	if s.store != nil {
 		if count, err := s.store.FailOrphanedTaskExecutions(ctx, "interrupted by panel restart; run the task again after the server is idle"); err != nil {
-			return fmt.Errorf("recover orphaned task executions: %w", err)
+			return fmt.Errorf("recover orphaned task executions: %w", errors.Join(ctx.Err(), err))
 		} else if count > 0 {
 			s.log.Warn("Recovered %d orphaned task execution(s) from prior session", count)
 		}

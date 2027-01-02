@@ -536,21 +536,25 @@ func TestStartupInterruptReachesSchedulerRecovery(t *testing.T) {
 	boot.cfg.Server.Host, boot.cfg.Server.Port = "127.0.0.1", "0"
 	boot.cfg.Storage.DataDir, boot.cfg.Storage.TempDir = t.TempDir(), t.TempDir()
 	boot.cfg.Auth.AllowNoAuth = true
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
+	interrupts := make(chan os.Signal, 1)
 	var entered atomic.Bool
 	if err := boot.store.DB().Callback().Update().Before("gorm:update").Register("test:interrupt-orphans", func(tx *gorm.DB) {
 		if tx.Statement.Table != "task_executions" || !entered.CompareAndSwap(false, true) {
 			return
 		}
-		cancel()
-		if tx.Statement.Context.Err() == nil {
-			t.Error("scheduler recovery lost startup cancellation")
+		interrupts <- os.Interrupt
+		select {
+		case <-tx.Statement.Context.Done():
+		case <-time.After(3 * time.Second):
+			t.Error("interrupt not delivered during scheduler recovery")
+			cancel()
 		}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	err := servePanel(ctx, life, boot)
+	err := servePanel(ctx, life, boot, interrupts)
 	if !entered.Load() || !errors.Is(err, context.Canceled) {
 		t.Fatalf("orphan recovery entered=%v, startup error=%v", entered.Load(), err)
 	}
@@ -581,7 +585,7 @@ func TestStartupCancelsOIDCDiscovery(t *testing.T) {
 	defer issuer.Close()
 	boot.cfg.Auth.OIDC.Enabled = true
 	boot.cfg.Auth.OIDC.IssuerURI = issuer.URL
-	err := servePanel(ctx, life, boot)
+	err := servePanel(ctx, life, boot, nil)
 	if !entered.Load() || !errors.Is(err, context.Canceled) {
 		t.Fatalf("discovery entered=%v, startup error=%v", entered.Load(), err)
 	}

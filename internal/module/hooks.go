@@ -98,7 +98,7 @@ func (m *Manager) stopLifecycleModules(ctx context.Context, serverID string) {
 
 	for _, module := range modules {
 		if module.Status == storage.ModuleStatusRunning && !module.Detached {
-			if err := m.StopModule(ctx, module.ID); err != nil {
+			if err := m.stopModuleWithGate(ctx, module.ID, workerStop); err != nil {
 				m.logger.Error("Failed to stop module %s on server stop: %v", module.Name, err)
 			} else {
 				m.logger.Info("Stopped module %s with server", module.Name)
@@ -166,12 +166,12 @@ func (m *Manager) executeHook(ctx context.Context, module *storage.Module, hook 
 		}
 
 	case v1.ModuleEventAction_MODULE_EVENT_ACTION_STOP:
-		if err := m.StopModule(ctx, module.ID); err != nil {
+		if err := m.stopModuleWithGate(ctx, module.ID, workerStop); err != nil {
 			m.logger.Error("Hook failed to stop module %s: %v", module.Name, err)
 		}
 
 	case v1.ModuleEventAction_MODULE_EVENT_ACTION_RESTART:
-		if err := m.RestartModule(ctx, module.ID); err != nil {
+		if err := m.restartModule(ctx, module.ID, workerStop); err != nil {
 			m.logger.Error("Hook failed to restart module %s: %v", module.Name, err)
 		}
 

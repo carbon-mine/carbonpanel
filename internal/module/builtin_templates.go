@@ -18,8 +18,11 @@ import (
 // InitBuiltinTemplates creates/updates built-in module templates
 // Only includes templates with real, working Docker images
 func InitBuiltinTemplates(store *storage.Store) error {
-	ctx := context.Background()
+	return InitBuiltinTemplatesContext(context.Background(), store)
+}
 
+// InitBuiltinTemplatesContext updates built-in templates within the startup context.
+func InitBuiltinTemplatesContext(ctx context.Context, store *storage.Store) error {
 	templates := []storage.ModuleTemplate{
 		{
 			ID:                "builtin-geyser",

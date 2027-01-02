@@ -246,29 +246,29 @@ func startRuntime(ctx context.Context, life *lifecycle, boot *bootstrap, rt *run
 	rt.deepSleepMgr.Start(ctx, 60*time.Second)
 	life.deferClose(rt.deepSleepMgr.Stop)
 	startPanelDBBackup(ctx, life, store, boot.cfg, log)
-	startModules(boot, rt.moduleManager)
+	startModules(ctx, boot, rt.moduleManager)
 }
 
 // Start launches no worker. Stop shuts down running workloads, so
 // the caller invokes it only on orderly shutdown, not on startup failure.
-func startModules(boot *bootstrap, moduleManager *module.Manager) {
+func startModules(ctx context.Context, boot *bootstrap, moduleManager *module.Manager) {
 	log, store := boot.log, boot.store
 	// Initialize builtin module templates
-	if err := module.InitBuiltinTemplates(store); err != nil {
+	if err := module.InitBuiltinTemplatesContext(ctx, store); err != nil {
 		log.Error("Failed to initialize builtin module templates: %v", err)
 	}
 	// Grandfather modules that were already provisioned with the named
 	// host-extension profile before the persisted approval gate existed. This
 	// writes system-attributed markers only; it never creates a container.
-	if err := module.MigrateHostExtensionApprovals(context.Background(), store, log); err != nil {
+	if err := module.MigrateHostExtensionApprovals(ctx, store, log); err != nil {
 		log.Error("Failed to migrate host-extension module approvals: %v", err)
 	}
 
 	// Initialize builtin server blueprints (MINE-143)
-	if err := blueprint.InitBuiltinBlueprints(store); err != nil {
+	if err := blueprint.InitBuiltinBlueprints(ctx, store); err != nil {
 		log.Error("Failed to initialize builtin server blueprints: %v", err)
 	}
-	if err := moduleManager.Start(); err != nil {
+	if err := moduleManager.StartContext(ctx); err != nil {
 		log.Error("Failed to start module manager: %v", err)
 	}
 }
