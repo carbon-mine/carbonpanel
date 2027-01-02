@@ -8,8 +8,8 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # Go module migration notice
 
 **Keep your existing pin.** This is a Go source break, not a protocol change
-or a release announcement. The new paths describe this source tree. Independent
-direct and proxy builds of an obtainable new revision are still pending.
+or a release announcement. A successful build from a branch does not qualify a
+release. Verify the exact revision you intend to use by both routes below.
 
 | Contract | Previous path | New path |
 | --- | --- | --- |
@@ -75,6 +75,14 @@ build together. Before release, revert the Panel module, generated outputs,
 callers, build settings and checks as one change. After release, retain the old
 URL, tags, checksums and vanity discovery; coordinate a corrective version
 rather than moving a tag. No world or database migration is involved.
+
+## Existing Windows checkouts
+
+The transition check compares the protobuf sources, `buf.yaml` and `buf.lock`
+with the archived base. An existing checkout can retain CRLF on an unchanged
+lockfile even after the LF attributes land. Check `git ls-files --eol buf.lock`.
+If it shows `w/crlf`, run the check in a fresh checkout of the same revision
+rather than overwriting local changes. Do not regenerate the lockfile.
 
 ## TypeScript stays with the console
 
