@@ -196,7 +196,7 @@ func TestMalformedNodeControlFailsBeforeRuntimeAndRPC(t *testing.T) {
 	}
 	cfg.NodeControl.ServerCertFile, cfg.NodeControl.ServerKeyFile = invalid, invalid
 	cfg.NodeControl.ClientCAFile, cfg.NodeControl.ClientCAKeyFile = invalid, invalid
-	err := servePanel(t.Context(), life, boot)
+	err := servePanel(t.Context(), life, boot, nil)
 	life.close()
 	if err == nil || !strings.Contains(err.Error(), "load node control server certificate") {
 		t.Fatalf("expected certificate refusal, got %v", err)
@@ -231,9 +231,10 @@ func requireCallBefore(t *testing.T, positions map[string]token.Pos, first, seco
 // metrics collector start and the scheduler run loop.
 func TestStartupInstallsModUpdatePlannerBeforeEventProducers(t *testing.T) {
 	positions := assemblyCallPositions(t)
-	requireCallBefore(t, positions, "rpc.NewServer", "taskScheduler.Start")
-	requireCallBefore(t, positions, "taskScheduler.Start", "subscribe-task-scheduler")
-	requireCallBefore(t, positions, "taskScheduler.Start", "metricsCollector.Start")
+	requireCallBefore(t, positions, "rpc.NewServer", "rpcServer.Start")
+	requireCallBefore(t, positions, "rpcServer.Start", "taskScheduler.StartContext")
+	requireCallBefore(t, positions, "taskScheduler.StartContext", "subscribe-task-scheduler")
+	requireCallBefore(t, positions, "taskScheduler.StartContext", "metricsCollector.Start")
 	requireCallBefore(t, positions, "rpc.NewServer", "subscribe-task-scheduler")
 	requireCallBefore(t, positions, "rpc.NewServer", "metricsCollector.Start")
 }

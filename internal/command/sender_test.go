@@ -9,15 +9,19 @@
 package command
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"testing/synctest"
+
 	"carbonmine.dev/panel/internal/config"
 	storage "carbonmine.dev/panel/internal/db"
 	"carbonmine.dev/panel/internal/docker"
 	"carbonmine.dev/panel/internal/platform/logger"
-	"context"
-	"errors"
-	"fmt"
-	"strings"
-	"testing"
+	"github.com/moby/moby/client"
 )
 
 type fakeExecutor struct {
@@ -100,11 +104,58 @@ func TestSendCommand_RCONDisabledFallsBackToExec(t *testing.T) {
 	}
 }
 
+// Expose only the IP inspect to the Docker SDK, not the optional pause check.
+type ipLookupExecutor struct {
+	fakeExecutor
+	cli        *client.Client
+	cancel     context.CancelFunc
+	request    string
+	inspectErr error
+}
+
+func (e *ipLookupExecutor) GetDockerClient() *client.Client { return e.cli }
+
+func (e *ipLookupExecutor) RoundTrip(r *http.Request) (*http.Response, error) {
+	e.request = r.Method + " " + r.URL.Path
+	e.cancel()
+	<-r.Context().Done()
+	e.inspectErr = r.Context().Err()
+	return nil, e.inspectErr
+}
+
+func TestSendCommandCancelsContainerIPLookupWithoutFallback(t *testing.T) {
+	store := newSenderTestStore(t)
+	makeServer(t, store, "srv-ip", "game")
+	on := true
+	if err := store.SaveServerConfig(t.Context(), &storage.ServerConfig{ServerID: "srv-ip", EnableRCON: &on}); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		exec := &ipLookupExecutor{cancel: cancel}
+		cli, err := client.New(client.WithAPIVersion("1.45"), client.WithHTTPClient(&http.Client{Transport: exec}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = cli.Close() }()
+		exec.cli = cli
+		_, err = NewSender(store, nil, exec, nil).SendCommand(ctx, "srv-ip", "list")
+		synctest.Wait()
+		if exec.request != "GET /v1.45/containers/game/json" || !errors.Is(exec.inspectErr, context.Canceled) {
+			t.Errorf("IP inspect = %q, %v; want command cancellation", exec.request, exec.inspectErr)
+		}
+		if !errors.Is(err, context.Canceled) || exec.calls != 0 {
+			t.Errorf("command error = %v, exec calls = %d; want cancellation without fallback", err, exec.calls)
+		}
+	})
+}
+
 func TestResolveExecutor_DefaultWithoutPool(t *testing.T) {
 	exec := &fakeExecutor{}
 	s := NewSender(newSenderTestStore(t), &config.Config{}, exec, nil)
 
-	if got, err := s.resolveExecutor(""); err != nil || got != DockerExecutor(exec) {
+	if got, err := s.resolveExecutor(t.Context(), ""); err != nil || got != DockerExecutor(exec) {
 		t.Error("nil pool must resolve to the default executor")
 	}
 }
@@ -119,7 +170,7 @@ func TestResolveExecutor_PersistedLocalNodeWithoutPool(t *testing.T) {
 	exec := &fakeExecutor{}
 	s := NewSender(store, &config.Config{}, exec, nil)
 
-	got, err := s.resolveExecutor("local-node")
+	got, err := s.resolveExecutor(t.Context(), "local-node")
 	if err != nil || got != DockerExecutor(exec) {
 		t.Fatalf("resolveExecutor() = (%T, %v), want configured local executor", got, err)
 	}
@@ -320,7 +371,7 @@ func TestSendCommandExecErrorPropagates(t *testing.T) {
 func TestResolveExecutorFallback(t *testing.T) {
 	exec := &fakeExecutor{}
 	s := NewSender(nil, &config.Config{}, exec, nil)
-	if got, err := s.resolveExecutor("local"); err != nil || got != DockerExecutor(exec) {
+	if got, err := s.resolveExecutor(t.Context(), "local"); err != nil || got != DockerExecutor(exec) {
 		t.Fatal("nil pool must resolve the default executor")
 	}
 }

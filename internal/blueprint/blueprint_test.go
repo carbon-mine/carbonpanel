@@ -50,11 +50,16 @@ func TestSeedCountAndEnv(t *testing.T) {
 
 func TestInitIdempotent(t *testing.T) {
 	store := testStore(t)
-	ctx := context.Background()
-	if err := InitBuiltinBlueprints(store); err != nil {
+	ctx := t.Context()
+	stopped, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := InitBuiltinBlueprints(stopped, store); err == nil {
+		t.Fatal("cancelled startup initialized blueprints")
+	}
+	if err := InitBuiltinBlueprints(ctx, store); err != nil {
 		t.Fatal(err)
 	}
-	if err := InitBuiltinBlueprints(store); err != nil {
+	if err := InitBuiltinBlueprints(ctx, store); err != nil {
 		t.Fatalf("second init: %v", err)
 	}
 	list, err := store.ListBlueprints(ctx)

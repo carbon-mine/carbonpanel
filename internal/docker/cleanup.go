@@ -19,6 +19,19 @@ import (
 	"github.com/moby/moby/client"
 )
 
+// ReconcileScanError distinguishes incomplete database ownership information
+// from a daemon that cannot currently list its containers.
+type ReconcileScanError struct {
+	Scan string
+	Err  error
+}
+
+func (e *ReconcileScanError) Error() string {
+	return fmt.Sprintf("list %s for container reconciliation: %v", e.Scan, e.Err)
+}
+
+func (e *ReconcileScanError) Unwrap() error { return e.Err }
+
 // ReconcileStore is the subset of *db.Store that startup reconciliation needs. It exists so
 // the adopt-vs-orphan decision can be exercised in tests against an in-memory fake, without
 // standing up a real database. *db.Store satisfies this interface.
@@ -192,11 +205,17 @@ func ReconcileAndCleanupContainers(ctx context.Context, store ReconcileStore, do
 	servers, err := store.ListServers(ctx)
 	if err != nil {
 		log.Error("Reconciliation aborted: failed to list servers, refusing to purge any containers: %v", err)
+		return &ReconcileScanError{Scan: "servers", Err: err}
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	modules, err := store.ListModules(ctx)
 	if err != nil {
 		log.Error("Reconciliation aborted: failed to list modules, refusing to purge any containers: %v", err)
+		return &ReconcileScanError{Scan: "modules", Err: err}
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	log.Info("Reconciling containers against %d known servers and %d known modules", len(servers), len(modules))
@@ -224,6 +243,9 @@ func ReconcileAndCleanupContainers(ctx context.Context, store ReconcileStore, do
 	stagedPublicationServers, err := serversWithActiveStagedPublication(ctx, store)
 	if err != nil {
 		log.Error("Reconciliation aborted: failed to list active staged publications, refusing to adopt or purge any containers: %v", err)
+		return &ReconcileScanError{Scan: "active staged publications", Err: err}
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 

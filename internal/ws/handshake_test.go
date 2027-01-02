@@ -78,7 +78,7 @@ func newHandshakeTestHub(t *testing.T, anonymousAccess bool) (*Hub, string) {
 	}
 
 	hub := NewHub(nil, authManager, nil, store, nil, nil, logger.New())
-	go hub.Run()
+	runTestHub(t, hub)
 	return hub, token
 }
 

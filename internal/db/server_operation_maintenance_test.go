@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 func TestResolveServerOperationReleasesLockWithoutDeletingHistory(t *testing.T) {
@@ -45,6 +47,45 @@ func TestResolveServerOperationReleasesLockWithoutDeletingHistory(t *testing.T) 
 	}
 	if err := store.ResolveServerOperation(ctx, "missing", ""); err == nil {
 		t.Fatal("expected a missing operation to fail")
+	}
+}
+
+// A write that another connection sends while ResolveServerOperation is
+// between its journal read and recovery write does not fail the resolution.
+func TestResolveServerOperationIsNotFailedByAWriteDuringItsLookup(t *testing.T) {
+	ctx := context.Background()
+	store, competing := openOperationStores(t)
+
+	op, _, err := store.BeginServerOperation(ctx, "srv-1", "node-1", "cont-1", "resolve-key", "start", "digest-resolve")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AdvanceServerOperation(ctx, op.ID, ServerOperationPrepared, ServerOperationExecuting, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	var competingErr error
+	fired := afterOperationRead(t, store, true, func(*gorm.DB) {
+		competingErr = competingWrite(competing.DB(), "during-resolve")
+	})
+	if err := store.ResolveServerOperation(ctx, op.ID, "operator confirmed the container is stopped"); err != nil {
+		t.Fatalf("ResolveServerOperation failed while the competing write returned %v: %v", competingErr, err)
+	}
+	if !fired.Load() {
+		t.Fatal("the competing write must run inside the resolve transaction")
+	}
+	if competingErr == nil || !strings.Contains(competingErr.Error(), "database is locked") {
+		t.Fatalf("competing write error = %v, want database is locked", competingErr)
+	}
+	resolved, err := store.GetServerOperation(ctx, op.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Phase != ServerOperationRecovered || resolved.ActiveServer != nil {
+		t.Fatalf("resolved operation = %+v", resolved)
+	}
+	if err := competingWrite(competing.DB(), "after-resolve"); err != nil {
+		t.Fatalf("writer lock not released after resolve: %v", err)
 	}
 }
 

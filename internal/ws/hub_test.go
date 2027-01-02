@@ -67,12 +67,12 @@ func TestHubDockerFor_OnlyUsesLocalClientForLocalAliases(t *testing.T) {
 	defaultCli := &docker.Client{}
 	h := &Hub{docker: defaultCli}
 
-	if got, err := h.dockerFor("node-1"); err == nil || got != nil {
+	if got, err := h.dockerFor(t.Context(), "node-1"); err == nil || got != nil {
 		t.Fatalf("explicit node without pool = (%v, %v), want (nil, error)", got, err)
 	}
 
 	for _, nodeID := range []string{"", "local", "default"} {
-		got, err := h.dockerFor(nodeID)
+		got, err := h.dockerFor(t.Context(), nodeID)
 		if err != nil || got != defaultCli {
 			t.Fatalf("local alias %q = (%v, %v), want configured default client", nodeID, got, err)
 		}
@@ -84,7 +84,7 @@ func TestHubDockerForRejectsUnresolvedPooledNode(t *testing.T) {
 	h := &Hub{docker: defaultCli}
 	h.SetPool(docker.NewClientPool(nil, defaultCli, nil))
 
-	if got, err := h.dockerFor("missing-remote-node"); err == nil || got != nil {
+	if got, err := h.dockerFor(t.Context(), "missing-remote-node"); err == nil || got != nil {
 		t.Fatalf("unresolved remote node = (%v, %v), want (nil, error)", got, err)
 	}
 }
@@ -136,7 +136,7 @@ func TestHandleCommandDoesNotInspectLocalDockerForUnavailableRemote(t *testing.T
 		hub: h, authenticated: true, user: &auth.AuthenticatedUser{Roles: []string{"admin"}},
 		send: make(chan []byte, 4), subscriptions: make(map[string]*subscription),
 	}
-	c.handleCommand(&v1.CommandMessage{ServerId: "remote-server", Command: "list"})
+	c.handleCommand(t.Context(), &v1.CommandMessage{ServerId: "remote-server", Command: "list"})
 
 	if got := inspectRequests.Load(); got != 0 {
 		t.Fatalf("local Docker inspect requests = %d, want 0", got)
@@ -235,7 +235,7 @@ func TestHandleCommand_StatusAwareRejections(t *testing.T) {
 				t.Fatalf("set status: %v", err)
 			}
 
-			c.handleCommand(&v1.CommandMessage{ServerId: "s1", Command: "list"})
+			c.handleCommand(t.Context(), &v1.CommandMessage{ServerId: "s1", Command: "list"})
 			msgs := drainClient(t, c)
 			if len(msgs) != 1 {
 				t.Fatalf("messages = %v, want one command result", msgs)
@@ -269,7 +269,7 @@ func TestHandleCommand_RefusesSaveOnWhileBackupOwnsServer(t *testing.T) {
 		t.Fatalf("BeginServerOperation: %v", err)
 	}
 
-	c.handleCommand(&v1.CommandMessage{ServerId: "s1", Command: "/save-on"})
+	c.handleCommand(t.Context(), &v1.CommandMessage{ServerId: "s1", Command: "/save-on"})
 	msgs := drainClient(t, c)
 	if len(msgs) != 1 {
 		t.Fatalf("messages = %v, want one command result", msgs)

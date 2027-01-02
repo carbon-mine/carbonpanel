@@ -3,7 +3,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
 package ws
 
 import (
@@ -42,13 +41,13 @@ func drainClient(t *testing.T, c *Client) []*v1.WebSocketServerMessage {
 func TestHandleMessage_InvalidAndUnknown(t *testing.T) {
 	c := newHandlerTestClient()
 
-	c.handleMessage([]byte("not-proto"))
+	c.handleMessage(t.Context(), []byte("not-proto"))
 	msgs := drainClient(t, c)
 	if len(msgs) != 1 || msgs[0].GetError() == nil {
 		t.Fatalf("invalid bytes = %v", msgs)
 	}
 
-	c.handleMessage(mustMarshalMsg(t, &v1.WebSocketClientMessage{}))
+	c.handleMessage(t.Context(), mustMarshalMsg(t, &v1.WebSocketClientMessage{}))
 	msgs = drainClient(t, c)
 	if len(msgs) != 1 || msgs[0].GetError() == nil {
 		t.Fatalf("empty message = %v", msgs)
@@ -69,7 +68,7 @@ func TestHandleMessage_Dispatches(t *testing.T) {
 	c.authenticated = true
 
 	// PING -> PONG without any store/docker.
-	c.handleMessage(mustMarshalMsg(t, &v1.WebSocketClientMessage{
+	c.handleMessage(t.Context(), mustMarshalMsg(t, &v1.WebSocketClientMessage{
 		Type: v1.WSMessageType_WS_MESSAGE_TYPE_PING,
 	}))
 	msgs := drainClient(t, c)
@@ -78,7 +77,7 @@ func TestHandleMessage_Dispatches(t *testing.T) {
 	}
 
 	// UNSUBSCRIBE with no subscription still acks.
-	c.handleMessage(mustMarshalMsg(t, &v1.WebSocketClientMessage{
+	c.handleMessage(t.Context(), mustMarshalMsg(t, &v1.WebSocketClientMessage{
 		Type:    v1.WSMessageType_WS_MESSAGE_TYPE_UNSUBSCRIBE,
 		Payload: &v1.WebSocketClientMessage_Unsubscribe{Unsubscribe: &v1.UnsubscribeMessage{ServerId: "s1"}},
 	}))
@@ -89,7 +88,7 @@ func TestHandleMessage_Dispatches(t *testing.T) {
 
 	// SUBSCRIBE while unauthenticated is rejected (no store touched).
 	c.authenticated = false
-	c.handleMessage(mustMarshalMsg(t, &v1.WebSocketClientMessage{
+	c.handleMessage(t.Context(), mustMarshalMsg(t, &v1.WebSocketClientMessage{
 		Type:    v1.WSMessageType_WS_MESSAGE_TYPE_SUBSCRIBE,
 		Payload: &v1.WebSocketClientMessage_Subscribe{Subscribe: &v1.SubscribeMessage{ServerId: "s1"}},
 	}))
@@ -103,7 +102,7 @@ func TestHandleCommand_Guards(t *testing.T) {
 	c := newHandlerTestClient()
 
 	// Unauthenticated.
-	c.handleCommand(&v1.CommandMessage{ServerId: "s1", Command: "list"})
+	c.handleCommand(t.Context(), &v1.CommandMessage{ServerId: "s1", Command: "list"})
 	msgs := drainClient(t, c)
 	if len(msgs) != 1 || msgs[0].GetError() == nil {
 		t.Fatalf("unauth command = %v", msgs)
@@ -111,15 +110,15 @@ func TestHandleCommand_Guards(t *testing.T) {
 
 	// Authenticated but invalid payload.
 	c.authenticated = true
-	c.handleCommand(nil)
-	c.handleCommand(&v1.CommandMessage{})
+	c.handleCommand(t.Context(), nil)
+	c.handleCommand(t.Context(), &v1.CommandMessage{})
 	msgs = drainClient(t, c)
 	if len(msgs) != 2 {
 		t.Fatalf("expected 2 errors, got %v", msgs)
 	}
 
 	// No enforcer -> permission denied without touching docker.
-	c.handleCommand(&v1.CommandMessage{ServerId: "s1", Command: "list"})
+	c.handleCommand(t.Context(), &v1.CommandMessage{ServerId: "s1", Command: "list"})
 	msgs = drainClient(t, c)
 	if len(msgs) != 1 || msgs[0].GetCommandResult() == nil {
 		t.Fatalf("no-enforcer command = %v", msgs)

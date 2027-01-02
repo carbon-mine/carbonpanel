@@ -122,6 +122,14 @@ func takeServerOperationWriterLock(tx *gorm.DB, serverID, key string) error {
 		UpdateColumn("request_key", gorm.Expr("request_key")).Error
 }
 
+// Resolve also reads before its first state update, so it takes the writer
+// lock first for the same reason as BeginServerOperation. The UPDATE changes
+// nothing and zero rows is normal when the requested operation does not exist.
+func takeServerOperationResolveWriterLock(tx *gorm.DB, id string) error {
+	return tx.Model(&ServerOperation{}).Where("id = ?", id).
+		UpdateColumn("request_key", gorm.Expr("request_key")).Error
+}
+
 type nodeBinding struct {
 	generation int64
 	daemonID   string
@@ -321,8 +329,8 @@ func (s *Store) ListRecentServerOperations(ctx context.Context, serverID string,
 }
 
 // ResolveServerOperation releases an active lifecycle lock without touching Docker.
-// For an interrupted restore, settling its server's restoring backups is
-// part of the same transaction. An already-released operation is left unchanged.
+// Settling interrupted restores and fencing unfinished full deletes happen
+// in the same transaction. An already-released operation is left unchanged.
 func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) error {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -336,6 +344,9 @@ func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) err
 		note = note[:500]
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := takeServerOperationResolveWriterLock(tx, id); err != nil {
+			return err
+		}
 		op, err := getServerOperation(tx, id)
 		if err != nil || op.ActiveServer == nil {
 			return err
@@ -346,8 +357,17 @@ func (s *Store) ResolveServerOperation(ctx context.Context, id, note string) err
 		if err := advanceServerOperation(tx, op.ID, op.Phase, ServerOperationRecovered, note); err != nil {
 			return err
 		}
-		if op.Kind == "restore" {
+		switch op.Kind {
+		case "restore":
 			return settleResolvedRestores(tx, op.ServerID, op.ID)
+		case "delete":
+			// Releasing a lock neither confirms world removal nor authorizes
+			// another attempt. Even the uncertainty note may have failed. Mark
+			// the old full-delete choice settled with a non-deletion mode so
+			// predecessor recovery scans ignore it rather than replaying it.
+			return tx.Model(&ServerDisposition{}).
+				Where("server_id = ? AND mode = ? AND phase = ?", op.ServerID, DispositionDelete, DispositionPending).
+				Updates(map[string]any{"mode": DispositionOperatorReleased, "phase": DispositionSettled, "updated_at": time.Now().UTC()}).Error
 		}
 		return nil
 	})

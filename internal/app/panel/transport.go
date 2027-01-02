@@ -43,9 +43,10 @@ type boundServer struct {
 	server   *http.Server
 	listener net.Listener
 
-	mu       sync.Mutex
-	stopping bool
-	handlers sync.WaitGroup
+	mu            sync.Mutex
+	stopping      bool
+	handlers      sync.WaitGroup
+	interruptJobs func()
 }
 
 func bindServer(ctx context.Context, life *lifecycle, server *http.Server) (*boundServer, error) {
@@ -62,6 +63,27 @@ func bindServer(ctx context.Context, life *lifecycle, server *http.Server) (*bou
 		}
 	})
 	return bound, nil
+}
+
+// watchStartup gives recovery the same signal source as the HTTP loop.
+// At handoff either recovery was cancelled, or the buffered signal belongs
+// to serve. Keep the context alive for callbacks installed by buildRuntime.
+func (t *transport) watchStartup(parent context.Context, life *lifecycle) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(parent)
+	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
+	handoff, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-t.quit:
+			cancel()
+		case <-ctx.Done():
+		case <-handoff:
+		}
+	}()
+	finish := sync.OnceFunc(func() { close(handoff); <-done })
+	life.deferClose(func() { signal.Stop(t.quit); cancel(); finish() })
+	return ctx, finish
 }
 
 // Reserve both addresses before constructing any workers. Only prepare can
@@ -140,6 +162,7 @@ func (t *transport) prepare(rpcServer *rpc.Server) error {
 		t.node.listener = tls.NewListener(t.node.listener, tlsConfig)
 	}
 	t.panel.server.Handler = rpcServer.Handler()
+	t.panel.interruptJobs = rpcServer.CancelFileJobs
 	return nil
 }
 
@@ -178,6 +201,17 @@ func (b *boundServer) stopAdmission() {
 }
 
 func (b *boundServer) drain(ctx context.Context) error {
+	// Forced connection closure cannot interrupt a handler waiting on
+	// service-owned I/O. Cancel that work only after its grace period.
+	if b.interruptJobs != nil {
+		done := make(chan struct{})
+		stop := context.AfterFunc(ctx, func() { defer close(done); b.interruptJobs() })
+		defer func() {
+			if !stop() {
+				<-done
+			}
+		}()
+	}
 	// Close interrupts connections, not handlers doing local work. Their
 	// dependencies must outlive them even when graceful shutdown times out.
 	defer b.handlers.Wait()
@@ -193,8 +227,6 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		log == nil || store == nil || pool == nil || beginShutdown == nil || shutdownRPC == nil || joinWorkers == nil {
 		return errors.New("incomplete panel transport dependencies")
 	}
-	signal.Notify(t.quit, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(t.quit)
 	panelDone := make(chan error, 1)
 	log.Info("Starting Carbon Panel on %s", t.panel.listener.Addr())
 	t.panel.start(panelDone)
@@ -233,9 +265,9 @@ func (t *transport) serve(ctx context.Context, log *logger.Logger, store *storag
 		t.node.stopAdmission()
 	}
 	log.Info("Shutting down server...")
-	beginShutdown(orderly)
 	shutdownCtx, finish := context.WithTimeout(context.Background(), 30*time.Second)
 	defer finish()
+	beginShutdown(orderly)
 	// Give node control a clean shutdown window before slow container stops.
 	if t.node != nil {
 		ncCtx, ncCancel := context.WithTimeout(shutdownCtx, 5*time.Second)

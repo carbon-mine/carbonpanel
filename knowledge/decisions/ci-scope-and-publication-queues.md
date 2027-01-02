@@ -37,8 +37,8 @@ sources:
 - Keep ordinary Go tests, lint, security checks, full MCP coverage, frontend
   quality, publication contracts and the established merge-group policy.
   Partition the long services race package on PRs from its compiled test inventory.
-  Run other packages, including panel assembly, operation recovery, routing and log streaming, in parallel. Main retains the unsharded
-  race command for exact-commit publication qualification.
+  Run other packages (including startup, commands and admission) in parallel.
+  Main retains unsharded race execution for exact-commit qualification.
 - Keep the module selector's old and current paths and package initializers in
   both build-input filters and shared controls; they require both images and the launcher.
 - Select Status for generated Go changes on either side of the move. Only

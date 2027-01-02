@@ -123,6 +123,12 @@ func (s *OperationService) ResolveOperation(ctx context.Context, req *connect.Re
 	}
 
 	if op.ActiveServer != nil {
+		transition, err := beginServerLifecycleTransition(op.ServerID)
+		if err != nil {
+			return nil, err
+		}
+		defer transition.Release()
+
 		if err := s.store.ResolveServerOperation(ctx, op.ID, note); err != nil {
 			if errors.Is(err, storage.ErrRestoreNotInterrupted) {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, err)

@@ -112,6 +112,9 @@ type PlayerService struct {
 	skins      skinProvider
 	deep       deepProvider
 
+	startOnce sync.Once
+	stopOnce  sync.Once
+
 	// usercache resolves player names to online UUIDs through each server's
 	// own usercache.json, so offline-mode and name-only identities can still
 	// resolve a skin without any third-party name lookup.
@@ -179,16 +182,19 @@ func (s *PlayerService) SetSkinProvider(p skinProvider)         { s.skins = p }
 func (s *PlayerService) SetDeepDataReader(r deepProvider)       { s.deep = r }
 func (s *PlayerService) SetEdition(edition string)              { s.edition = strings.TrimSpace(edition) }
 
-// Stop releases long-lived owned resources (skin cache janitor).
+// Stop joins the skin cache janitor and retires management adapters. Active
+// leases own their adapter until the last request releases it.
 func (s *PlayerService) Stop() {
-	if s.skins != nil {
-		s.skins.Close()
-	}
-	// A management-protocol adapter owns a background WebSocket reader; its
-	// lifetime belongs to the controller, not to an individual RPC.
-	if closer, ok := s.negotiator.(interface{ Close() }); ok {
-		closer.Close()
-	}
+	s.stopOnce.Do(func() {
+		// Fence a late Start or wait for the winning Start to finish.
+		s.startOnce.Do(func() {})
+		if closer, ok := s.negotiator.(interface{ Close() }); ok {
+			closer.Close()
+		}
+		if s.skins != nil {
+			s.skins.Close()
+		}
+	})
 }
 
 func (s *PlayerService) server(ctx context.Context, id string) (*storage.Server, error) {

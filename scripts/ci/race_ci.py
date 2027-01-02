@@ -33,7 +33,9 @@ PACKAGE_PATTERNS = (
     "./internal/metrics/", "./internal/proxy/", "./internal/db/", "./internal/ws/",
     "./internal/s3/", "./internal/snapshot/", "./internal/module/",
     "./internal/app/panel/...", "./internal/integration/routing/", "./internal/platform/logger/",
-    "./internal/operation/",
+    "./internal/operation/", "./internal/worldlib/", "./internal/playeradapters/",
+    "./internal/command/", "./internal/serverruntime/",
+    "./internal/platform/download/", "./internal/platform/upload/",
 )
 TEST_FLAGS = ("-race", "-timeout", "35m", "-count=1")
 GNU_TIME = "/usr/bin/time" if sys.platform == "linux" and os.access("/usr/bin/time", os.X_OK) else None
