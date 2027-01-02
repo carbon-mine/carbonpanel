@@ -723,7 +723,7 @@ test('merge-group CI cannot qualify as a main publication trigger', () => {
   }
 });
 
-test('registry mirror deploy serialization matches its mutating job eligibility', () => {
+test('registry mirror deploy serialization matches its mutating job eligibility', { timeout: 30000 }, () => {
   const source = read('registry-mirror.yml');
   assert.match(source, /^permissions: \{\}$/m);
   assert.doesNotMatch(source, /^concurrency:/m);
