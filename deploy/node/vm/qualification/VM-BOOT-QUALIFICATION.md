@@ -519,14 +519,13 @@ What is real in the fixture:
 - Controller-owned endpoint generation is supplied by the fixture controller's
   node record; the enrollment authority itself does not own that field.
 
-Exact isolated run used for this evidence (Windows host, static Linux test
-binary, disposable container with networking disabled). This records the
-historical package path. To reproduce on the current tree, compile
-`./internal/transport/connect/nodecontrol` instead of `./internal/rpc`:
+Reproduce the isolated run (Windows host, static Linux test binary,
+disposable container with networking disabled). The original run compiled
+`./internal/rpc`; the command below uses the current fixture package:
 
 ```sh
 # compile from the checkout (C scratch output, not committed)
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/rpc -o oss377-fixture.test
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c ./internal/transport/connect/nodecontrol -o oss377-fixture.test
 
 # run with a local alpine:3.20 image and /tmp as the only writable path
 docker run --pull never --rm --network none --read-only --cap-drop ALL \
