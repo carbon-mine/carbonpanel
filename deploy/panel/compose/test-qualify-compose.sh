@@ -90,6 +90,7 @@ case "$1 $2" in
   'compose -p')
     case "$6" in
       up)
+        [[ $(grep -Fxc '    user: "${SMOKE_USER}"' "$5") == 2 ]]
         for service in default custom; do
           for dir in data backups tmp; do
             [[ -d "$SMOKE_ROOT/$service/$dir" ]]
@@ -120,8 +121,10 @@ case "$1 $2" in
         mounts+=',{"Type":"volume","Destination":"/other","RW":true}'
       fi
     fi
+    actual_user="$SMOKE_USER"
+    if [[ $scenario == wrong-user && $4 == custom ]]; then actual_user="65534:65533"; fi
     ./inspect.exe "$3" <<JSON
-{"Config":{"User":"$SMOKE_USER"},"HostConfig":{"Privileged":false,"CapAdd":null},"Mounts":[$mounts]}
+{"Config":{"User":"$actual_user"},"HostConfig":{"Privileged":false,"CapAdd":null},"Mounts":[$mounts]}
 JSON
     ;;
   *) exit 2 ;;
@@ -129,7 +132,7 @@ esac
 SH
 chmod +x docker
 export PATH="$work:$PATH" scenario
-for scenario in missing replaced transient extra; do
+for scenario in missing replaced transient extra wrong-user; do
   if bash "$root/scripts/panel-image-smoke.sh" panel:smoke >smoke.log 2>&1; then
     echo "unexpectedly accepted $scenario smoke storage" >&2
     exit 1

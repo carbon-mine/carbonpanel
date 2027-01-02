@@ -16,7 +16,8 @@ set -euo pipefail
 
 panel_image="${1:?usage: panel-image-smoke.sh <panel image>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-work="$(mktemp -d -t panel-image-smoke.XXXXXXXXXX)"
+# Data must be on disk. Prefer the same scratch area as the recovery check.
+work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/panel-image-smoke.XXXXXXXXXX")"
 project="panel-image-smoke-$(printf '%s' "${work##*.}" | tr '[:upper:]' '[:lower:]')"
 release_image="${project}:release"
 
@@ -27,6 +28,14 @@ cleanup() {
 	rm -rf -- "${work}"
 }
 trap cleanup EXIT
+if [[ $OSTYPE == linux* ]]; then
+	case "$(stat -f -c %T "$work")" in
+		tmpfs|ramfs)
+			echo 'FAIL panel smoke needs disk-backed RUNNER_TEMP or TMPDIR' >&2
+			exit 1
+			;;
+	esac
+fi
 
 platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "${panel_image}")"
 arch="${platform#*/}"
