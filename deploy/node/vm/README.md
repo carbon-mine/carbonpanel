@@ -109,14 +109,14 @@ package rather than add a second encoder.
 
 ## Controller and managed agent fixture
 
-`internal/rpc/oss377_managed_fixture_test.go` exercises the shared enrollment
+`internal/transport/connect/nodecontrol/oss377_managed_fixture_test.go` exercises the shared enrollment
 authority and managed agent over loopback TLS 1.3. The Linux fixture covers
 enrollment, scoped mTLS, preflight, a periodic heartbeat, credential reuse
 after an agent restart and daemon health against a test-owned Docker HTTP API.
 See the [fixture results and remaining VM checks](qualification/VM-BOOT-QUALIFICATION.md#17-controlleragent-fixture-for-managed-enrollment-and-health-2026-11-26).
 
 ```sh
-go test ./internal/rpc -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
+go test ./internal/transport/connect/nodecontrol -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
 ```
 
 ## Build / verify (offline only)

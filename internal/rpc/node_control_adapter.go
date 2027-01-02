@@ -3,12 +3,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// This file is the forwarding adapter that keeps the existing rpc.Server node
-// control entry points while the NodeControlService transport lives in
-// internal/transport/connect/nodecontrol. Its consumers are internal/app/panel
-// and the shared rpc enrollment fixture. Replace it when internal/app/panel
-// constructs nodecontrol.Listener directly and remove it then; the nodecontrol
-// and rpc test suites are its regression coverage.
+// This file is the forwarding adapter that keeps the rpc.Server node control
+// entry points used by internal/app/panel while the NodeControlService
+// transport lives in internal/transport/connect/nodecontrol. Replace it when
+// internal/app/panel constructs nodecontrol.Listener directly and remove it
+// then. internal/rpc/node_control_adapter_test.go is its regression coverage;
+// the moved transport is covered by the nodecontrol test suite.
 package rpc
 
 import (
@@ -43,9 +43,4 @@ func (s *Server) nodeControlListener() *nodecontrol.Listener {
 // credential files or reloading enrollment state.
 func (s *Server) PreparedNodeControlHandler(prepared *PreparedNodeControlTLS) (http.Handler, *tls.Config, error) {
 	return s.nodeControlListener().PreparedHandler(prepared)
-}
-
-// NodeControlHandler prepares and attaches the dedicated listener in one step.
-func (s *Server) NodeControlHandler(ctx context.Context, cfg config.NodeControlConfig) (http.Handler, *tls.Config, error) {
-	return s.nodeControlListener().Handler(ctx, cfg)
 }

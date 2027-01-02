@@ -413,7 +413,7 @@ issuer after restart or an unavailable state store fails closed.
 
 - `buf lint` and `buf format -d` are clean for the new file;
   `bun scripts/proto-generate.mjs --check` regenerates identical Go and TS.
-- `internal/transport/connect/nodecontrol/node_control_contract_test.go` exercises all nine RPCs through
+- `internal/transport/connect/nodecontrol/node_control_contract_test.go` exercises all ten RPCs through
   the real interceptor across five authentication scenarios and checks the
   generated descriptor for secret fields in every response message.
 - `internal/db/node_control_contract_migration_test.go` applies, re-applies and

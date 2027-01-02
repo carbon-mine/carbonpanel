@@ -501,7 +501,7 @@ managed node agent over loopback TLS. It mounts the shared enrollment service
 and a fixture-owned control service in its own listener. The preceding QEMU
 boot results cover the VM image separately.
 
-Fixture: `internal/rpc/oss377_managed_fixture_test.go`
+Fixture: `internal/transport/connect/nodecontrol/oss377_managed_fixture_test.go`
 (`//go:build linux`, `TestOSS377ManagedControllerAgentFixture`).
 
 What is real in the fixture:
@@ -520,7 +520,9 @@ What is real in the fixture:
   node record; the enrollment authority itself does not own that field.
 
 Exact isolated run used for this evidence (Windows host, static Linux test
-binary, disposable container with networking disabled):
+binary, disposable container with networking disabled). This records the
+historical package path. To reproduce on the current tree, compile
+`./internal/transport/connect/nodecontrol` instead of `./internal/rpc`:
 
 ```sh
 # compile from the checkout (C scratch output, not committed)
@@ -539,7 +541,7 @@ The fixture passed three consecutive runs. On a disposable Linux runner it can
 also run directly:
 
 ```sh
-go test ./internal/rpc -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
+go test ./internal/transport/connect/nodecontrol -run '^TestOSS377ManagedControllerAgentFixture$' -count=1 -v
 ```
 
 Coverage limits, stated plainly:
