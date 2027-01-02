@@ -31,7 +31,9 @@ A failed mandatory scan or cancelled start does not admit traffic. Close the
 instance and start a fresh one; concurrent starts share the first attempt.
 After recovery, start transfer cleanup, file and player workers and the hub.
 The panel then starts runtime producers, scheduling, metrics and serving.
-Keep the startup signal watcher active through synchronous scheduler recovery.
+Keep the startup signal watcher active through module route restoration and
+synchronous scheduler recovery. Missing endpoint generations block both
+start admission and reconciler recreation; do not create replacement worlds.
 
 On shutdown, fence new work, end hijacked connections and stream sessions,
 drain admitted requests before retiring player adapters, then join the jobs
@@ -39,3 +41,9 @@ handlers launched. If HTTP grace expires, interrupt service-owned file I/O
 before waiting for handlers. Release transfer managers and log followers
 before closing the pool or database. A deadline is not evidence that a
 worker has exited.
+
+`module.Manager.CloseWorkers` fences and joins hooks and delayed init on
+all exits. An interrupted start retains pending setup. Admitted worker stops
+keep their graceful window; cancellation is not permission to force-kill.
+Only orderly shutdown calls workload `Stop`, including observation of
+unresolved starts against their exact recorded container.
